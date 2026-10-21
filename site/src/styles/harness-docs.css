@@ -1,0 +1,119 @@
+/* harness-docs — custom styles layered on top of Starlight.
+ *
+ * Three concerns:
+ *   1. Use more of a wide monitor — widen the content column and sidebars.
+ *   2. Mermaid diagram appearance (container frame, light + dark theme colors).
+ *   3. Make Mermaid diagrams zoomable (styles for the lightbox that
+ *      public/mermaid-zoom.js opens on click).
+ */
+
+/* ---- 1. Wider layout on large screens -------------------------------------
+ * Starlight defaults: --sl-content-width 45rem, --sl-sidebar-width 18.75rem. */
+:root {
+  --sl-content-width: 52rem;
+  --sl-sidebar-width: 20rem;
+}
+
+/* ---- 2. Mermaid diagram containers ---------------------------------------- */
+
+/* Light mode: soft card frame */
+pre.mermaid {
+  background: var(--sl-color-gray-7, #f8fafc);
+  border: 1px solid var(--sl-color-gray-5, #e2e8f0);
+  border-radius: 0.5rem;
+  padding: 1.5rem 1rem;
+  overflow-x: auto;
+  text-align: center;
+  /* a subtle left accent stripe to signal "diagram" at a glance */
+  border-left: 3px solid var(--sl-color-accent, #2563eb);
+}
+
+/* Dark mode: deep surface so blue nodes read clearly against the page */
+[data-theme="dark"] pre.mermaid {
+  background: #0d1117;
+  border-color: #21262d;
+  border-left-color: var(--sl-color-accent, #60a5fa);
+}
+
+/* Loading state — before mermaid renders, the raw text is visible */
+pre.mermaid:not([data-processed]) {
+  font-size: 0.75rem;
+  color: var(--sl-color-gray-3, #6b7280);
+  text-align: left;
+  min-height: 3rem;
+}
+
+/* Rendered SVG: fill the container, center vertically */
+pre.mermaid[data-processed] {
+  cursor: zoom-in;
+}
+pre.mermaid[data-processed] svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+/* ---- 3. Mermaid zoom lightbox (opened by public/mermaid-zoom.js) ----------- */
+.harness-zoom-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--sl-color-black, #000) 88%, transparent);
+  backdrop-filter: blur(2px);
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+/* Positioned at the overlay's top-left; JS drives translate()+scale() with a
+   top-left transform origin so the zoom-about-a-point math stays exact. */
+.harness-zoom-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  cursor: grab;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.harness-zoom-stage:active {
+  cursor: grabbing;
+}
+.harness-zoom-stage svg {
+  /* let the diagram grow well past its inline size when zoomed */
+  max-width: none !important;
+  display: block;
+}
+.harness-zoom-toolbar {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  display: flex;
+  gap: 0.4rem;
+}
+.harness-zoom-toolbar button {
+  width: 2.4rem;
+  height: 2.4rem;
+  font-size: 1.1rem;
+  line-height: 1;
+  border: 1px solid var(--sl-color-gray-4, #888);
+  border-radius: 0.4rem;
+  background: var(--sl-color-gray-6, #1c1f24);
+  color: var(--sl-color-white, #fff);
+  cursor: pointer;
+}
+.harness-zoom-toolbar button:hover {
+  background: var(--sl-color-gray-5, #2a2e35);
+}
+.harness-zoom-hint {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.8rem;
+  color: var(--sl-color-gray-2, #ccc);
+  background: color-mix(in srgb, var(--sl-color-black, #000) 60%, transparent);
+  padding: 0.3rem 0.7rem;
+  border-radius: 0.4rem;
+}

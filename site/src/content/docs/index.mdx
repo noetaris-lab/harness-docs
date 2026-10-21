@@ -1,0 +1,63 @@
+---
+title: What is Noetaris Harness?
+description: The TypeScript agent framework built on the formula agent = llm + harness.
+---
+
+import { Card, CardGrid, Badge } from '@astrojs/starlight/components';
+
+# What is Noetaris Harness?
+
+**Noetaris Harness** is a TypeScript agent framework built on one formula:
+
+```
+agent = llm + harness
+```
+
+The **harness** is the reusable artifact: execution loop, state management, routing, and provider abstraction.
+The **LLM** is a swappable commodity — you bring your own.
+
+## Why a harness?
+
+Most agent frameworks tangle the execution engine with the LLM client. When the model changes (or the provider changes their API), you rewrite the agent. Noetaris Harness separates these concerns cleanly.
+
+<CardGrid>
+  <Card title="Provider-agnostic" icon="puzzle">
+    Agent code depends only on the `LLM` contract from `@noetaris/harness-types`.
+    Swap Anthropic for OpenAI — or Ollama for local runs — without touching agent logic.
+  </Card>
+  <Card title="Zero LLM dependency in core" icon="approve-check-circle">
+    `@noetaris/harness` has **zero runtime dependencies**. It never calls the LLM directly.
+    You wire in a provider adapter; the harness calls the contract.
+  </Card>
+  <Card title="Deterministic by default" icon="seti:test-ts">
+    CI runs samples with mock providers (`MockClaude`, `MockOpenAI`).
+    No API keys needed; results are stable.
+  </Card>
+  <Card title="Production-ready" icon="rocket">
+    Session stores (in-memory, Postgres, Redis), OpenTelemetry, prompt caching,
+    multi-agent fork/join, and graceful cancellation — all included.
+  </Card>
+</CardGrid>
+
+## The ecosystem
+
+| Package | Purpose |
+|---------|---------|
+| `@noetaris/harness` | Execution engine, public API |
+| `@noetaris/harness-types` | Shared LLM type contract (`LLM`, `Message`, `Tool`, …) |
+| `@noetaris/harness-store` | In-memory session store |
+| `@noetaris/harness-store-postgres` | PostgreSQL session store |
+| `@noetaris/harness-store-redis` | Redis session store |
+| `@noetaris/harness-anthropic` | Anthropic Claude adapter |
+| `@noetaris/harness-openai` | OpenAI adapter |
+| `@noetaris/harness-google` | Google Gemini adapter |
+| `@noetaris/harness-ollama` | Ollama adapter |
+| `@noetaris/harness-otel` | OpenTelemetry lifecycle bridge |
+| `@noetaris/harness-mcp` | MCP server integration |
+| `@noetaris/harness-testing` | Testing utilities for harness agents |
+
+## Next steps
+
+- **New here?** Start with [Your first agent](/getting-started/first-agent/).
+- **Want to understand the design?** Read [Architecture](/concepts/architecture/).
+- **Ready to build?** Jump into the [Tutorial](/tutorial/ch-01/).

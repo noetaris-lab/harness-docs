@@ -1,0 +1,118 @@
+---
+// No frontmatter needed — this component only injects a client script.
+---
+
+<script>
+import mermaid from 'mermaid';
+
+// ── Palettes ──────────────────────────────────────────────────────────────────
+// Light: soft pastels on white, dark text — easy on the eyes
+const LIGHT = {
+  startOnLoad: false,
+  theme: 'base' as const,
+  themeVariables: {
+    primaryColor: '#dbeafe',         // blue-100
+    primaryBorderColor: '#3b82f6',   // blue-500
+    primaryTextColor: '#1e3a5f',     // dark navy text
+
+    secondaryColor: '#d1fae5',       // emerald-100
+    secondaryBorderColor: '#059669', // emerald-600
+    secondaryTextColor: '#064e3b',
+
+    tertiaryColor: '#ede9fe',        // violet-100
+    tertiaryBorderColor: '#7c3aed',  // violet-600
+    tertiaryTextColor: '#2e1065',
+
+    lineColor: '#64748b',            // slate-500
+    edgeLabelBackground: 'rgba(255,255,255,0.85)',
+
+    clusterBkg: 'rgba(219, 234, 254, 0.3)',  // blue-100 tint
+    clusterBorder: '#93c5fd',                 // blue-300
+
+    fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+    fontSize: '14px',
+  },
+  flowchart: { curve: 'basis' },
+};
+
+// Dark: saturated-but-not-too-dark fills on a near-black surface, white text
+const DARK = {
+  startOnLoad: false,
+  theme: 'base' as const,
+  themeVariables: {
+    primaryColor: '#1e40af',         // blue-800 — visible on dark bg
+    primaryBorderColor: '#60a5fa',   // blue-400 — bright border
+    primaryTextColor: '#dbeafe',     // blue-100 — soft white text
+
+    secondaryColor: '#065f46',       // emerald-800
+    secondaryBorderColor: '#34d399', // emerald-400
+    secondaryTextColor: '#d1fae5',
+
+    tertiaryColor: '#4c1d95',        // violet-900
+    tertiaryBorderColor: '#a78bfa',  // violet-400
+    tertiaryTextColor: '#ede9fe',
+
+    lineColor: '#94a3b8',            // slate-400
+    edgeLabelBackground: 'rgba(15, 23, 42, 0.85)', // slate-900 tint
+
+    clusterBkg: 'rgba(30, 64, 175, 0.15)',   // blue-800 tint
+    clusterBorder: '#3b82f6',                  // blue-500
+
+    background: '#0d1117',           // matches container background in CSS
+
+    fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+    fontSize: '14px',
+  },
+  flowchart: { curve: 'basis' },
+};
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function currentConfig() {
+  return document.documentElement.getAttribute('data-theme') === 'dark'
+    ? DARK
+    : LIGHT;
+}
+
+async function renderAll() {
+  const config = currentConfig();
+  mermaid.initialize(config);
+
+  for (const el of document.querySelectorAll<HTMLElement>('pre.mermaid')) {
+    // Always re-render (remove the processed flag set by astro-mermaid)
+    el.removeAttribute('data-processed');
+
+    const src =
+      el.getAttribute('data-diagram') ?? el.textContent ?? '';
+    if (!src.trim()) continue;
+
+    const id = 'mermaid-' + Math.random().toString(36).slice(2, 9);
+    try {
+      const { svg } = await mermaid.render(id, src);
+      el.innerHTML = svg;
+      el.setAttribute('data-processed', 'true');
+    } catch (err) {
+      console.error('[mermaid-theme] render error', err);
+    }
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+// Defer until the DOM is ready; astro-mermaid may also be rendering, so we
+// let it finish first then re-render with our palette.
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', renderAll);
+} else {
+  // Small timeout so astro-mermaid's own initMermaid() stores data-diagram
+  // attributes before we read them.
+  setTimeout(renderAll, 0);
+}
+
+// Re-render when Starlight switches light ↔ dark
+new MutationObserver(renderAll).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-theme'],
+});
+
+// Re-render after Astro view transitions
+document.addEventListener('astro:after-swap', renderAll);
+</script>

@@ -1,0 +1,8 @@
+---
+// Thin wrapper around Starlight's default Head to inject MermaidTheme.
+import Default from '@astrojs/starlight/components/Head.astro';
+import MermaidTheme from './MermaidTheme.astro';
+---
+
+<Default {...Astro.props}><slot /></Default>
+<MermaidTheme />

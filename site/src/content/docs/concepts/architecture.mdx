@@ -1,0 +1,137 @@
+---
+title: Architecture
+description: How the harness and LLM relate, and why core never calls the LLM directly.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+# Architecture
+
+## The core idea
+
+Noetaris Harness separates **what an agent does** from **which model it uses**:
+
+```mermaid
+graph LR
+  A[Your agent code] -->|calls| B[harness API]
+  B -->|drives| C[Execution loop]
+  C -->|LLM contract| D[LLM adapter]
+  D -->|HTTP| E[Anthropic / OpenAI / Gemini / Ollama]
+```
+
+The harness owns the loop. The LLM adapter owns the wire. Agent code touches neither.
+
+## Package boundaries
+
+```mermaid
+graph TD
+  subgraph "Agent code (yours)"
+    Y["agent.ts"]
+  end
+
+  subgraph "@noetaris/harness"
+    H["harness — loop, state, routing"]
+  end
+
+  subgraph "@noetaris/harness-types"
+    T["LLM contract — Message, Tool, LLMResponse"]
+  end
+
+  subgraph "Provider adapters"
+    PA["@noetaris/harness-anthropic"]
+    PO["@noetaris/harness-openai"]
+    PG["@noetaris/harness-google"]
+    PL["@noetaris/harness-ollama"]
+  end
+
+  Y --> H
+  H --> T
+  PA --> T
+  PO --> T
+  PG --> T
+  PL --> T
+```
+
+<Aside type="note" title="Zero runtime dependencies">
+`@noetaris/harness` has **zero runtime dependencies**. It imports only from
+`@noetaris/harness-types` (the contract), never from a provider package.
+Providers are injected at runtime through `runtime()` or hardcoded with a
+provider factory function.
+</Aside>
+
+## The LLM contract
+
+All provider adapters implement the `LLM` interface from `@noetaris/harness-types`:
+
+```ts
+interface LLM {
+  invoke(messages: Message[], options?: InvokeOptions): Promise<LLMResponse>;
+}
+```
+
+`InvokeOptions` carries everything the harness needs to pass to a model:
+
+| Option | Purpose |
+|--------|---------|
+| `tools` | Tool definitions the model may call |
+| `system` | System prompt |
+| `signal` | `AbortSignal` for cancellation |
+| `cachePoint` | Where to insert a prompt-cache breakpoint |
+
+`LLMResponse` carries back the model's output and a structured `usage` object
+with `inputTokens`, `outputTokens`, `cacheReadTokens`, and `cacheWriteTokens` —
+same shape across all providers.
+
+## The execution loop
+
+A harness agent runs as a **step → route → step** loop:
+
+```mermaid
+sequenceDiagram
+  participant C as Caller
+  participant H as Harness
+  participant S as Step fn
+  participant L as LLM adapter
+
+  C->>H: agent.run(input)
+  loop until done / interrupt
+    H->>S: step(ctx)
+    S->>L: llm.invoke(messages, opts)
+    L-->>S: LLMResponse
+    S-->>H: StepResult
+    H->>H: route(state) → next step
+  end
+  H-->>C: RunResult
+```
+
+Each **step** is a plain async function. The harness calls it with a `ctx` that
+holds the current state, the LLM instance, and an `AbortSignal`. The step
+decides what to do: call the LLM, run tools, mutate state, or signal done.
+
+## State
+
+State is typed, reducer-based, and immutable across steps:
+
+```ts
+const counter = field('count', 0, (prev, delta: number) => prev + delta);
+```
+
+The harness applies reducers atomically; no step sees a partially-updated state.
+Framework-owned fields (`$error`, `$interrupt`, `$stopped`) live in a reserved
+namespace and are never overwritten by agent code.
+
+## Session stores
+
+A **session** persists a run across process restarts or hands it to another
+worker. The store interface is a plain TypeScript contract; adapters for
+in-memory, Postgres, and Redis ship out of the box.
+
+```mermaid
+graph LR
+  W1[Worker 1] -- "save run" --> Store[(Session store)]
+  Store -- "load run" --> W2[Worker 2]
+```
+
+`@noetaris/harness-store` (in-memory) has **zero runtime dependencies** and
+satisfies `SessionStore` via TypeScript structural typing — no peer dep on
+`@noetaris/harness` needed.
