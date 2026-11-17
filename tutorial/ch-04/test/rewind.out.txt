@@ -1,0 +1,14 @@
+[session] new session session-1
+> I prefer tabs.
+
+Noted: tabs.
+
+> No wait, I prefer spaces.
+
+Noted: spaces.
+
+> /rewind
+[session] rewound one turn, now in session 7c1f0c9e-…
+> What do I prefer?
+
+You prefer tabs.

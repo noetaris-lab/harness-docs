@@ -1,0 +1,150 @@
+---
+title: 4. Remembering the session
+description: Add a session store so the coding agent keeps its conversation between runs of the program, and rewind a turn with branch.
+sidebar:
+  label: 4. Remembering the session
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+Until now the conversation lived in a variable, and it was gone when the program ended. In this chapter the harness saves it. You can close the program, start it again, and continue where you stopped.
+
+**You will learn** what a session and a turn are, how a new turn is merged into the saved state, how to ask for the status of a session, and how to go back one turn.
+
+## What you build
+
+```mermaid
+sequenceDiagram
+  participant C as chat.ts
+  participant H as Harness
+  participant S as Session store
+  C->>H: run({ messages: [question 1] }, { sessionId })
+  H->>S: load (nothing yet)
+  H->>S: save turn 1
+  H-->>C: outcome
+  Note over C: the program ends and starts again
+  C->>H: run({ messages: [question 2] }, { sessionId })
+  H->>S: load turn 1
+  Note over H: merge the input into the saved state
+  H->>S: save turn 2
+  H-->>C: outcome
+```
+
+The diagram shows two turns of one session. The chat loop sends only the new question. The harness loads the saved state, merges the question into it, runs the loop and saves the result.
+
+Two words are used from here on:
+
+| Word | Meaning |
+|---|---|
+| Session | One conversation thread. It has an id, and the store keeps its state. |
+| Turn | One `agent.run` on a session: your message and everything the agent does until it answers. |
+
+## Step 1: Install a store
+
+<Snippet file="tutorial/ch-04/commands.sh" region="install" title="" />
+
+`@noetaris/harness-store` has two stores. `InMemorySessionStore` forgets everything when the program ends, which is useful in tests. `LocalFileSessionStore` writes files, which is what a command line tool needs.
+
+Create `src/sessions.ts`:
+
+<Snippet file="tutorial/ch-04/src/sessions.ts" region="store" title="src/sessions.ts" />
+
+Each session becomes one file, `<dir>/<agent id>/<session id>.jsonl`. The store appends one line each time a turn is saved.
+
+The session files are inside the project, so hide their folder from the tools. In `src/tools.ts`, add `.coding-agent` to the skip list:
+
+<Snippet file="tutorial/ch-04/src/tools.ts" region="skip" title="src/tools.ts" />
+
+## Step 2: Give the store to the harness
+
+Open `src/agent.ts` and change the last part:
+
+<Snippet file="tutorial/ch-04/src/agent.ts" region="agent" title="src/agent.ts" />
+
+`harness.store({ session: store })` returns a harness that saves its runs in the store. That is all the harness needs. The steps do not change, and they never talk to the store.
+
+## Step 3: Decide what a new turn resets
+
+With a store, a turn does not start from empty state. It starts from the state the last turn left, with the input of `agent.run` merged in. The merge uses the same rule as a step update: a field with a reducer is reduced, a field without one is replaced.
+
+This is good news for `messages`. The chat loop can send only the new message, and the reducer appends it to the saved conversation.
+
+It is a problem for `changedFiles`. In chapter 3 it had a reducer that adds paths. A reducer can only add, so the list would now grow over the whole session, and no input could empty it. A field that must start again in each turn needs to be replaceable. Remove the reducer:
+
+<Snippet file="tutorial/ch-04/src/agent.ts" region="state" title="src/agent.ts" />
+
+Without a reducer, the step must keep the old paths itself. Change the last lines of `action`:
+
+<Snippet file="tutorial/ch-04/src/agent.ts" region="action-return" title="src/agent.ts" />
+
+The rule to remember: use a reducer for state that grows over the whole session, and no reducer for state that the caller resets.
+
+## Step 4: Run turns on a session
+
+Open `src/chat.ts`. The variable `messages` goes away. The chat loop now has a session id and sends only what is new:
+
+<Snippet file="tutorial/ch-04/src/chat.ts" region="turn" title="src/chat.ts" />
+
+`sessionId` is a reserved key of the run resources, like `listeners`. The input resets the two per-turn fields: `changedFiles: []` and `rounds: 0`.
+
+When the program starts, ask the agent what it knows about the session:
+
+<Snippet file="tutorial/ch-04/src/chat.ts" region="status" title="src/chat.ts" />
+
+`agent.status` reads the store and returns the phase of the session. You will meet three phases in this tutorial:
+
+| Phase | Meaning |
+|---|---|
+| `fresh` | The store has nothing for this id. |
+| `completed` | The last turn ran to an end of the loop. |
+| `paused` | The last turn stopped in the middle and waits. Chapter 5 uses this. |
+
+Here is the start of the function, with the store, the agent and the session id:
+
+<Snippet file="tutorial/ch-04/src/chat.ts" region="setup" title="src/chat.ts" />
+
+In `src/main.ts`, read the session id from the command line and pass it to `chat`:
+
+<Snippet file="tutorial/ch-04/src/main.ts" title="src/main.ts" />
+
+## Step 5: Rewind a turn
+
+A saved session has a history: one record for each finished turn. A store that keeps history can start a new session from any record. Use that for a `/rewind` command in `src/chat.ts`:
+
+<Snippet file="tutorial/ch-04/src/chat.ts" region="rewind" title="src/chat.ts" />
+
+`store.branch` does not change the old session. It creates a new session whose state is the state after the chosen turn, and returns the new id. The chat loop continues in the new session, so the last turn is no longer part of the conversation.
+
+:::caution
+`/rewind` takes back the conversation, not the files. If the last turn edited a file, the edit stays on disk. Use version control to undo file changes.
+:::
+
+## Run it
+
+<Snippet file="tutorial/ch-04/commands.sh" region="start" title="" />
+
+The program prints the id of the new session. To continue it later, pass the id as the second argument:
+
+<Snippet file="tutorial/ch-04/commands.sh" region="continue" title="" />
+
+This session comes from the chapter's test. It runs the chat twice with the same session id. The second time the model answers a question that needs the first turn:
+
+<Output file="tutorial/ch-04/test/chat.out.txt" title="Two runs of the program" />
+
+And a rewind. After `/rewind`, the agent no longer knows about the second message:
+
+<Output file="tutorial/ch-04/test/rewind.out.txt" title="Rewind" />
+
+## What happened
+
+- **The harness saved every turn.** You added one line, `harness.store(...)`. Loading, merging and saving happen around the loop, not in your steps.
+- **State now has a lifetime.** Fields with a reducer grow over the session. Fields without one are replaced by the next turn's input.
+- **A failed turn is saved too.** If the model call throws, the turn is saved as paused, with your question in it. Your next line is added to it, and the step runs again.
+- **History makes branching possible.** Each turn is a record, so you can go back to any of them without losing the original session.
+
+The finished code of this chapter is the folder `tutorial/ch-04` of the docs repository.
+
+## What's next
+
+The agent edits files without asking. In chapter 5 it stops before each change and waits for your answer, and Ctrl+C stops a turn cleanly.

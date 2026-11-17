@@ -1,0 +1,13 @@
+[session] new session session-1
+> Which coupons exist?
+[tool] read_file {"path":"src/discount.ts"}
+
+There are two coupons: WELCOME10 (10%) and VIP20 (20%).
+
+
+--- the program is started again with the same session id ---
+
+[session] continuing session session-1 (completed)
+> Which one is better for the customer?
+
+VIP20 gives the larger discount: 20%.

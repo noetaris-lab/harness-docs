@@ -1,0 +1,115 @@
+import { createAgent, createHarness, field, required, runtime } from '@noetaris/harness';
+import { runTool, type LLM, type Message } from '@noetaris/harness-types';
+import type { SessionStore } from '@noetaris/harness';
+import { createTools, WRITE_TOOLS, type Toolbox } from './tools.ts';
+
+// #region prompt
+const SYSTEM_PROMPT = `You are a coding agent that works in a terminal, inside the user's project.
+Use the tools to list, read and search the project files before you answer.
+Never guess what a file contains: read it.
+To change code, read the file, then use edit_file for a small change or write_file for a new file.
+After a change, say in one or two sentences what you changed.
+Be short and exact. When you show code, show only the lines that matter.`;
+// #endregion prompt
+
+// #region ctx
+/** What the steps need. */
+interface Ctx {
+  /** The caller supplies the model for each run. */
+  model: LLM;
+  /** The tools of one project folder, fixed when the agent is created. */
+  tools: Toolbox;
+}
+// #endregion ctx
+
+// #region limit
+/** How many times one turn may call the model before the agent must stop. */
+export const MAX_ROUNDS = 20;
+// #endregion limit
+
+// #region state
+const harness = createHarness<Ctx>()({
+  // The conversation so far. An update is appended to it.
+  messages: field<Message[]>({
+    default: () => [],
+    reduce: (all, more) => [...all, ...more],
+  }),
+  // The files changed in this turn. No reducer: each turn starts it again with [].
+  changedFiles: field<string[]>({ default: () => [] }),
+  // How many times this turn called the model. No reducer: each turn starts it again with 0.
+  rounds: field<number>({ default: () => 0 }),
+})
+  // #endregion state
+  .provide('model', runtime())
+  .provide('tools', required())
+  .loop((l) =>
+    l
+      .start()
+      // #region think
+      .step('think', {
+        run: async (state, ctx) => {
+          const response = await ctx.model.invoke(state.messages, {
+            system: SYSTEM_PROMPT,
+            tools: ctx.tools.definitions,
+            signal: ctx.signal,
+          });
+          // Keep the tool calls in the conversation: the model must see them next to the results.
+          const message: Message = { role: 'assistant', content: response.text };
+          if (response.toolCalls.length > 0) message.toolCalls = response.toolCalls;
+          return { messages: [message], rounds: state.rounds + 1 };
+        },
+        route: (state) => {
+          const last = state.messages.at(-1);
+          const wantsTools = last?.role === 'assistant' && last.toolCalls !== undefined;
+          if (!wantsTools) return 'answer';
+          return state.rounds >= MAX_ROUNDS ? 'too_many_rounds' : 'use_tools';
+        },
+      })
+      .on('use_tools')
+      .to('action')
+      .on('answer')
+      .end()
+      .on('too_many_rounds')
+      .end()
+      // #endregion think
+      // #region action
+      .step('action', {
+        run: async (state, ctx) => {
+          const last = state.messages.at(-1);
+          const calls = last?.role === 'assistant' ? (last.toolCalls ?? []) : [];
+
+          const results: Message[] = [];
+          const changed: string[] = [];
+          for (const call of calls) {
+            let content: string;
+            try {
+              content = await runTool(ctx, call, () => ctx.tools.run(call.name, call.input), {
+                captureIO: true,
+              });
+              if (WRITE_TOOLS.has(call.name)) changed.push((call.input as { path: string }).path);
+            } catch (error) {
+              // A failed tool is not a failed run. Tell the model, so it can try something else.
+              content = `Error: ${error instanceof Error ? error.message : String(error)}`;
+            }
+            results.push({ role: 'tool', toolCallId: call.id, content });
+          }
+          // #region action-return
+          return {
+            messages: results,
+            changedFiles: [...new Set([...state.changedFiles, ...changed])],
+          };
+          // #endregion action-return
+        },
+      })
+      .next('think'),
+      // #endregion action
+  );
+
+// #region agent
+export const AGENT_ID = 'coding-agent';
+
+/** Creates the agent for one project folder. Its sessions are saved in `store`. */
+export function createCodingAgent(root: string, store: SessionStore) {
+  return createAgent(AGENT_ID, harness.store({ session: store }), { tools: createTools(root) });
+}
+// #endregion agent
