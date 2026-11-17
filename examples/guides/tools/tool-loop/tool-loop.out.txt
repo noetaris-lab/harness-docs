@@ -1,0 +1,6 @@
+signal: answer, model calls: 2
+user      Is it raining in Hanoi or in Lisbon?
+assistant get_weather({"city":"Hanoi"}), get_weather({"city":"Lisbon"})
+tool      call-1 -> Rain, 24°C
+tool      call-2 -> Sun, 18°C
+assistant It is raining in Hanoi. Lisbon is sunny.

@@ -1,0 +1,84 @@
+---
+title: Implement a tool loop
+description: Give an agent tools - define them, offer them to the model, run the calls it makes, and loop until it answers.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to build the loop that most agents are made of: the model asks for tools, your code runs them, and the model answers when it has what it needs.
+
+The harness does not run tools for you. The loop is two steps that you write once.
+
+## Define the tools
+
+A tool has two halves. The definition is what the model reads. The function is what your code runs.
+
+<Snippet file="examples/guides/tools/tool-loop/tool-loop.ts" region="tools" title="tool-loop.ts" />
+
+| Part of the definition | Advice |
+|---|---|
+| `name` | Short, in `snake_case`. Letters, digits, `_` and `-` are accepted by every provider. |
+| `description` | Say what the tool does and when to use it. The model decides from this text alone. |
+| `inputSchema` | A JSON Schema object. List the required fields. |
+
+Return text from a tool. A result goes back to the model as a message, and a message holds text. For structured data, return JSON as a string.
+
+## Write the loop
+
+<Snippet file="examples/guides/tools/tool-loop/tool-loop.ts" region="loop" title="tool-loop.ts" />
+
+The four numbered comments are the whole pattern:
+
+1. **`think`** calls the model with the tool definitions, and stores the answer as an assistant message. If the model asked for tools, the message keeps the `toolCalls`.
+2. **Its route** decides from that message: `use_tools`, `answer`, or `too_many_rounds`.
+3. **`act`** runs each call and adds one `tool` message for each, with the id of the call.
+4. **`.next('think')`** sends the run back to the model.
+
+## Run it
+
+<Output file="examples/guides/tools/tool-loop/tool-loop.out.txt" />
+
+The model asked for two tools in one message. Each call got its own result, and the second model call wrote the answer.
+
+## Things to get right
+
+### Every call needs a result
+
+Providers reject a conversation where a tool call has no matching `tool` message. So `act` must add one message for each call, also when the tool failed or does not exist.
+
+### A failed tool is not a failed run
+
+The step catches the error and returns its text as the result. The model can read it and try something else: another input, another tool, or a question to the person. Write error messages for that reader. "city is missing" helps the model more than a stack trace.
+
+Let an error through only when the run cannot go on, such as a lost database connection.
+
+### Limit the rounds
+
+A model can get stuck asking for the same tool forever. Count the model calls in the state, and end the run with a signal of its own when the count is reached. The caller sees `too_many_rounds` and can decide what to tell the person.
+
+### Use `runTool`
+
+`runTool(ctx, call, fn)` from `@noetaris/harness-types` runs your function and reports the call. It emits `tool.call` before and `tool.result` after, with the duration, and with the error when the function threw.
+
+Tracing, progress displays and recordings rely on these events. A tool that is called directly is invisible to them.
+
+By default the events carry the tool's name and the call id only. Pass `{ captureIO: true }` as the fourth argument to add the input and the result. They may hold private data.
+
+### Tools at the same time, or one by one
+
+The sample runs the calls of one message with `Promise.all`. That is right for tools that only read.
+
+Run them one after the other when the order matters, or when tools change something. And when a tool needs a person's approval, ask for all approvals first and run tools second. The reason is in [Interrupts & replay](../../../concepts/interrupts-and-replay/).
+
+## Where tools come from
+
+`ctx.tools` is an ordinary provider. That gives you three choices without changing the loop:
+
+| Provider | Use |
+|---|---|
+| `required()` | Each agent gets its own set of tools. |
+| A value in `provide` | Every agent on the harness shares the tools. |
+| `runtime()` | The tools depend on the request, for example on the user's rights. |
+
+The tutorial builds this loop for a coding agent in [chapter 2](../../../tutorial/ch-02/), and adds tools from MCP servers in [chapter 6](../../../tutorial/ch-06/).
