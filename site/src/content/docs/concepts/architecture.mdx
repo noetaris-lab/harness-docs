@@ -1,135 +1,132 @@
 ---
 title: Architecture
-description: How the harness and LLM relate, and why core never calls the LLM directly.
+description: How Noetaris Harness is divided - what the harness owns, what you own, why the harness never calls the model, and how the packages depend on each other.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
 
-## The core idea
+This page explains how Noetaris Harness is put together and why. Read it when you want to know what the framework does for you, what it leaves to you, and which package holds which part.
 
-Noetaris Harness separates **what an agent does** from **which model it uses**:
+## One formula
+
+```
+agent = llm + harness
+```
+
+An agent is a model plus everything around it. The model writes text. The **harness** is the code that turns that into an agent: it runs the loop, keeps the state, decides the next step, saves progress, and waits for people.
+
+The two halves change at different speeds. Models are replaced every few months, and you may use several at once. The loop, the tools and the rules of your agent are yours, and you want to keep them. So the framework keeps the halves apart, and the harness is the part you reuse.
+
+## Who owns what
+
+| The harness owns | You own |
+|---|---|
+| Running steps in order and following signals | What each step does |
+| Merging step updates into the state | The state fields and their reducers |
+| Saving and loading sessions | Which store to use |
+| Pausing on an interrupt and resuming | When to ask, and what |
+| Running fork branches in parallel | What each branch does |
+| Calling observers at each point of a run | What to do with that information |
+| Claims and checkpoints between processes | Delivering a request again after a crash |
+| Nothing about models | Every model call: when, with which messages, tools and options |
+
+The last row is the important one.
+
+## The harness never calls the model
+
+The core package runs your steps. Your steps call the model. The harness does not import a model type, does not build a prompt, and does not know what a message is.
 
 ```mermaid
-graph LR
-  A[Your agent code] -->|calls| B[harness API]
-  B -->|drives| C[Execution loop]
-  C -->|LLM contract| D[LLM adapter]
-  D -->|HTTP| E[Anthropic / OpenAI / Gemini / Ollama]
+flowchart TD
+  C[Your code: agent.run] --> H[Harness: the loop]
+  H -->|"run(state, ctx)"| S[Your step]
+  S -->|"ctx.model.invoke(messages, options)"| A[Model adapter]
+  A -->|HTTP| P[Provider]
+  S -->|update| H
 ```
 
-The harness owns the loop. The LLM adapter owns the wire. Agent code touches neither.
+Follow the arrows: the only path to a model goes through your step. To the harness, the model is one more value on `ctx`, like a database client or a list of tools.
 
-## Package boundaries
+This sample makes the point with a "model" that is a plain object:
+
+<Snippet file="examples/concepts/architecture/any-model.ts" region="model" title="any-model.ts" />
+
+<Snippet file="examples/concepts/architecture/any-model.ts" region="harness" title="any-model.ts" />
+
+<Snippet file="examples/concepts/architecture/any-model.ts" region="run" title="any-model.ts" />
+
+<Output file="examples/concepts/architecture/any-model.out.txt" />
+
+No adapter package was involved. The harness ran a step, and the step called a function.
+
+### Why it is built this way
+
+- **You control every call.** The system prompt, the messages, the tools, the cache points and the cancel signal are arguments your step passes. There is no hidden prompt and no hidden retry.
+- **Any provider works, and several at once.** A step depends on the `LLM` interface, not on a vendor. One agent can use a large model in one step and a small one in another.
+- **Tests need no model.** A scripted object takes the model's place, and a test runs in milliseconds.
+- **The core stays small.** It has no runtime dependencies. A provider SDK enters your project only through the adapter you choose.
+
+The price is that you write the model call and the tool loop yourself. It is a few lines, and the tutorial writes them once in [chapter 2](../../tutorial/ch-02/).
+
+## The contract between steps and models
+
+Steps and adapters must agree on what a message, a tool and a response look like. That agreement lives in its own package, `@noetaris/harness-types`. Its centre is one interface:
+
+| Part | Meaning |
+|---|---|
+| `LLM.invoke(messages, options)` | One model call. `options` has `tools`, `system` and `signal`. |
+| `Message` | A user, assistant or tool message. |
+| `Tool`, `ToolCall` | A tool the model may ask for, and one such request. |
+| `LLMResponse` | The text, the tool calls, why the model stopped, and the token counts in `usage`. |
+
+Every adapter implements `LLM`. Your steps use `LLM`. The core package uses neither.
+
+## The packages
 
 ```mermaid
-graph TD
-  subgraph "Agent code (yours)"
-    Y["agent.ts"]
-  end
-
-  subgraph "@noetaris/harness"
-    H["harness — loop, state, routing"]
-  end
-
-  subgraph "@noetaris/harness-types"
-    T["LLM contract — Message, Tool, LLMResponse"]
-  end
-
-  subgraph "Provider adapters"
-    PA["@noetaris/harness-anthropic"]
-    PO["@noetaris/harness-openai"]
-    PG["@noetaris/harness-google"]
-    PL["@noetaris/harness-ollama"]
-  end
-
-  Y --> H
-  H --> T
-  PA --> T
-  PO --> T
-  PG --> T
-  PL --> T
+flowchart TD
+  Y[Your agent] --> H["harness (core)"]
+  Y --> T[harness-types]
+  Y --> AD[One adapter: anthropic, openai, google, ollama]
+  AD --> T
+  AD --> H
+  Y -.-> ST[A session store]
+  Y -.-> OB[Observers: otel, recorder]
+  ST --> H
+  OB --> H
 ```
 
-<Aside type="note" title="Zero runtime dependencies">
-`@noetaris/harness` has **zero runtime dependencies**. It imports only from
-`@noetaris/harness-types` (the contract), never from a provider package.
-Providers are injected at runtime through `runtime()` or hardcoded with a
-provider factory function.
-</Aside>
+Solid arrows are needed by every agent. Dotted arrows are optional. Nothing points from the core to another package.
 
-## The LLM contract
+| Package | Role | Depends on |
+|---|---|---|
+| `@noetaris/harness` | The core: harness, loop, state, agent, sessions, interrupts, observers. | nothing |
+| `@noetaris/harness-types` | The contract: `LLM`, `Message`, `Tool`, `LLMResponse`, and `runTool`. | nothing |
+| `@noetaris/harness-anthropic`, `-openai`, `-google`, `-ollama` | Model adapters. Each also has a mock for tests. | the core and the types, as peers; the provider's SDK |
+| `@noetaris/harness-openai-models` | Facts about OpenAI models, used by the OpenAI adapter. | nothing |
+| `@noetaris/harness-store` | Session stores in memory and in local files. | nothing |
+| `@noetaris/harness-store-postgres`, `-store-redis` | Session stores for several processes. | the core, and `pg` or `ioredis`, as peers |
+| `@noetaris/harness-otel`, `-otel-genai` | Observers that produce OpenTelemetry traces and metrics. | the core and `@opentelemetry/api`, as peers |
+| `@noetaris/harness-recorder` | An observer that records steps, and playback of recorded sessions. | the core, as a peer |
+| `@noetaris/harness-mcp` | A client for MCP servers that returns their tools as `Tool[]`. | the MCP SDK |
+| `@noetaris/harness-testing` | Helpers to test routes and steps alone. | the core, as a peer |
+| `@noetaris/harness-cli` | The `harness` command: inspect, debug, playback. | the core and the recorder, as peers |
 
-All provider adapters implement the `LLM` interface from `@noetaris/harness-types`:
+Two things follow from the last column.
 
-```ts
-interface LLM {
-  invoke(messages: Message[], options?: InvokeOptions): Promise<LLMResponse>;
-}
-```
+**Stores, observers and adapters plug in from outside.** The core defines small interfaces, `SessionStore` and `Observer`, and the packages around it implement them. You can write your own in the same way.
 
-`InvokeOptions` carries everything the harness needs to pass to a model:
+**You install only what you use.** An agent with Ollama and no persistence needs three packages: the core, the types and one adapter.
 
-| Option | Purpose |
-|--------|---------|
-| `tools` | Tool definitions the model may call |
-| `system` | System prompt |
-| `signal` | `AbortSignal` for cancellation |
-| `cachePoint` | Where to insert a prompt-cache breakpoint |
+## What a run looks like
 
-`LLMResponse` carries back the model's output and a structured `usage` object
-with `inputTokens`, `outputTokens`, `cacheReadTokens`, and `cacheWriteTokens` —
-same shape across all providers.
+1. Your code calls `agent.run(input, resources)`.
+2. With a store, the harness loads the session and merges the input into the saved state.
+3. The harness calls the entry step: `run(state, ctx)`.
+4. The step does its work. It may call a model, run tools, or ask a person with `ctx.interrupt`.
+5. The step returns an update. The harness merges it into the state with the reducers.
+6. The step's `route(state)` returns a signal. The harness follows the signal to the next step, or to the end.
+7. When the run ends or pauses, the harness saves the session and returns `{ state, signal }`.
 
-## The execution loop
-
-A harness agent runs as a **step → route → step** loop:
-
-```mermaid
-sequenceDiagram
-  participant C as Caller
-  participant H as Harness
-  participant S as Step fn
-  participant L as LLM adapter
-
-  C->>H: agent.run(input)
-  loop until done / interrupt
-    H->>S: step(ctx)
-    S->>L: llm.invoke(messages, opts)
-    L-->>S: LLMResponse
-    S-->>H: StepResult
-    H->>H: route(state) → next step
-  end
-  H-->>C: RunResult
-```
-
-Each **step** is a plain async function. The harness calls it with a `ctx` that
-holds the current state, the LLM instance, and an `AbortSignal`. The step
-decides what to do: call the LLM, run tools, mutate state, or signal done.
-
-## State
-
-State is typed, reducer-based, and immutable across steps:
-
-```ts
-const counter = field('count', 0, (prev, delta: number) => prev + delta);
-```
-
-The harness applies reducers atomically; no step sees a partially-updated state.
-Framework-owned fields (`$error`, `$interrupt`, `$stopped`) live in a reserved
-namespace and are never overwritten by agent code.
-
-## Session stores
-
-A **session** persists a run across process restarts or hands it to another
-worker. The store interface is a plain TypeScript contract; adapters for
-in-memory, Postgres, and Redis ship out of the box.
-
-```mermaid
-graph LR
-  W1[Worker 1] -- "save run" --> Store[(Session store)]
-  Store -- "load run" --> W2[Worker 2]
-```
-
-`@noetaris/harness-store` (in-memory) has **zero runtime dependencies** and
-satisfies `SessionStore` via TypeScript structural typing — no peer dep on
-`@noetaris/harness` needed.
+Observers are told about each of these points. They can watch and record, and they cannot change the run.
