@@ -98,3 +98,9 @@ For a session that serves exactly one request, pass the session id as the reques
 ## Why the session owns this
 
 A cache of handled request ids next to your agent would also work, until the cache and the session disagree. Here the request id is saved with the run, in the same write as the state. A request is either part of the session or it is not. There is no moment where one store says "done" and the other does not.
+
+## Related pages
+
+- [Idempotent requests](../../guides/production/idempotent-requests/)
+- [Retry & recovery](../../guides/production/retry-and-recovery/)
+- [Sessions & runs](../sessions-and-runs/)

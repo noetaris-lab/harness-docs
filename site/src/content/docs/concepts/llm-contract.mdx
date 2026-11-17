@@ -138,3 +138,10 @@ For tool calls, the helper `runTool` from the same package does the same job. It
 - **The core does not need it.** The harness runs steps and never touches a message, so these types live in their own package.
 - **It is the only thing adapters and steps share.** A new provider is a new adapter. No step and no part of the harness changes.
 - **Small means stable.** Three message roles, two block types, three options, four response fields. Provider features that do not fit all providers stay in the adapter's own options.
+
+## Related pages
+
+- [Providers & ctx](../providers-and-ctx/)
+- [Write a custom adapter](../../guides/providers/custom-adapter/)
+- [Provider capabilities](../../reference/provider-capabilities/)
+- [Events](../../reference/events/)

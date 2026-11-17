@@ -69,3 +69,8 @@ The last row means that a retry of a failed request is also the way to try again
 - **One id for the whole session.** Then the second message of a conversation looks like a repeat of the first. Use it only when a session serves exactly one request.
 - **Effects before the run.** Anything the handler does before `agent.run` happens on every delivery. Move effects after the run, behind the check.
 - **Trusting the flag after a crash.** If the process dies after the run and before your effect, the next delivery is a duplicate, and the effect never happens. For an effect that must not be lost, do it inside a step, where a retry of the turn repeats it, and make it safe to repeat.
+
+## Related pages
+
+- [Retry & recovery](../retry-and-recovery/)
+- [Serving over HTTP](../serving-over-http/)

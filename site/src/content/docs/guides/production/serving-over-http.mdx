@@ -94,3 +94,11 @@ Call `stopRuns()` when the process gets `SIGTERM`, then close the server. Each s
 - **Long turns.** A turn that takes minutes should not be one HTTP request. Accept the message, answer `202`, run the turn in the background, and let the client poll the status.
 - **Authorisation.** Check that the caller may use the session id in the URL. A session id is not a secret.
 - **Limits.** Limit the size of a message and the number of requests per caller. Each request can start model calls that cost money.
+
+## Related pages
+
+- [Interrupts & replay](../../../concepts/interrupts-and-replay/)
+- [Idempotent requests](../idempotent-requests/)
+- [Running in a cluster](../running-in-a-cluster/)
+- [Show progress with events & listeners](../../tools/progress-events/)
+- [Customer support agent](../../../recipes/customer-support-agent/)

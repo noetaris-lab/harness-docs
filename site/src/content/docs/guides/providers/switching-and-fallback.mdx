@@ -67,3 +67,9 @@ Two details in the wrapper matter.
 - **The backup sees the same messages.** A conversation with tool calls from one provider is sent to the other as it is. The contract makes that work, but a weaker backup may handle it less well.
 - **Costs and limits differ.** A fallback that is used often is a second provider you pay for.
 - **Retry first.** Many failures pass in a second. Wrap each model in a retry with a time limit, and fall back only when that also fails. The tutorial builds all three wrappers in [chapter 10](../../../tutorial/ch-10/).
+
+## Related pages
+
+- [Provider capabilities](../../../reference/provider-capabilities/)
+- [Retry & recovery](../../production/retry-and-recovery/)
+- [Providers & ctx](../../../concepts/providers-and-ctx/)

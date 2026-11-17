@@ -73,3 +73,10 @@ A recovery job is a loop: find candidates, call `recoverSession` for each, wait,
 The step that was running when the process died runs again from its first line. Everything it did before the crash, it does again.
 
 That is the same rule as for a step that is replayed after an interrupt. Make each step with an outside effect safe to repeat, or small enough that the effect is its last action.
+
+## Related pages
+
+- [Checkpoints](../../../concepts/checkpoints/)
+- [Running in a cluster](../running-in-a-cluster/)
+- [Retry & recovery](../retry-and-recovery/)
+- [PostgreSQL store](../../persistence/postgres/)

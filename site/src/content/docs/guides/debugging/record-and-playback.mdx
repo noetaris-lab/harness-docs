@@ -110,3 +110,8 @@ When playback cannot know a state, it says so instead of guessing: the state vie
 - **Call `flush()` on shutdown.** Records that are still queued when the process dies are lost, and nothing marks that.
 - **Watch `onError`.** A trace store that fails does not fail your runs. You only learn of it there.
 - **Do not replace the session store.** Recording is for looking back. Resuming a session still needs the session store.
+
+## Related pages
+
+- [The harness CLI](../harness-cli/)
+- [Debug sessions & breakpoints](../debug-sessions/)

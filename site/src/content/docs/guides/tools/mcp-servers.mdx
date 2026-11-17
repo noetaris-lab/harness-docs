@@ -77,3 +77,7 @@ The tutorial asks before every MCP call in [chapter 6](../../../tutorial/ch-06/)
 - **The tool list is read once,** when the client connects. If a server's tools can change while your program runs, call `await client.discover()` to read them again, for example before each turn.
 - **Disconnect at the end.** `await client.disconnect()` closes the connection, and stops a server that was started as a child process. After that, `tools()` and `callTool()` throw.
 - **One client can serve many runs.** Create clients when your program starts, give the tools to the agent, and disconnect when it stops.
+
+## Related pages
+
+- [Limitations](../../../reference/limitations/)

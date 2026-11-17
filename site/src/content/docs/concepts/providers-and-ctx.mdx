@@ -119,3 +119,9 @@ None of these reach `ctx` under their own name. The session id and the signal do
 - **Steps stay honest.** Everything a step uses from outside is in its `Ctx` type. There is no global to import and nothing hidden.
 - **Tests are simple.** A test gives the step a `ctx` with fakes. No module needs to be mocked.
 - **Agents are cheap.** A new agent is a new set of values for the same harness, as the tutorial shows with helper agents in [chapter 8](../../tutorial/ch-08/).
+
+## Related pages
+
+- [LLM contract](../llm-contract/)
+- [Run resources & ctx](../../reference/run-resources-and-ctx/)
+- [Switching & fallback providers](../../guides/providers/switching-and-fallback/)

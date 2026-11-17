@@ -96,7 +96,7 @@ The loop handles `again` and `done`, and the route returns `finished`. The last 
 This is different from an error thrown inside a step. A step error belongs to the run: the run pauses or goes to an error step, and `agent.run` still resolves. A mistake in the graph is a bug in the definition, so the promise rejects.
 
 :::note[Current limit]
-`LoopValidationError` and `UnknownSignalError` are not exported from `@noetaris/harness` yet. You cannot use `instanceof` with them. Test `error.name`, as the sample does.
+`LoopValidationError` and `UnknownSignalError` are not exported from `@noetaris/harness` yet. You cannot use `instanceof` with them. Test `error.name`, as the sample does. [Errors](../../reference/errors/) lists every error class.
 :::
 
 ## Signals with a `$`
@@ -114,8 +114,8 @@ An outcome can also have the signal `null`: the run was stopped between two step
 
 Two more building blocks fit into the same graph:
 
-- **`.onError(step)`** names one step that takes over when any step throws. Without it, a thrown error pauses the run with `$error`.
-- **`.fork(name)`** starts several branches that run at the same time, and a join step continues when all of them have ended. Each branch is a small loop of its own.
+- **`.onError(step)`** names one step that takes over when any step throws. Without it, a thrown error pauses the run with `$error`. See [Error handling](../error-handling/).
+- **`.fork(name)`** starts several branches that run at the same time, and a join step continues when all of them have ended. Each branch is a small loop of its own. See [Fork / Join](../fork-join/).
 
 ## Why a declared graph
 

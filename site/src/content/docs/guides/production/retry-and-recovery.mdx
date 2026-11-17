@@ -97,3 +97,10 @@ A retry needs something that is still alive to do it. When the process itself di
 2. Use a session store, and send a `requestId` with each request.
 3. Let the caller, a client or a queue, retry a failed turn with the same `requestId`.
 4. Look at each step that has an effect outside the store, and make that effect safe to repeat.
+
+## Related pages
+
+- [Error handling](../../../concepts/error-handling/)
+- [Idempotent requests](../idempotent-requests/)
+- [Recover runs after a crash](../recover-after-a-crash/)
+- [Cancel & time out LLM calls](../../providers/cancel-and-timeout/)

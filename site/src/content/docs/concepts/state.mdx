@@ -112,6 +112,6 @@ Inside steps and routes, the state has the type you declared. At the edge of the
 
 ## Why state works this way
 
-- **Updates can be saved and replayed.** A recorder stores each update, and a session can be rebuilt step by step from them.
+- **Updates can be saved and replayed.** A recorder stores each update, and a session can be rebuilt step by step from them. See [Recording & playback](../recording-and-playback/).
 - **Parallel branches can be merged.** Each branch returns updates, and the join applies them with the same reducers.
 - **A paused step leaves no trace.** An update is applied only when `run` returns. A step that pauses or throws has changed nothing.

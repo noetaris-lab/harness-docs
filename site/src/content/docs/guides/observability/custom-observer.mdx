@@ -78,3 +78,9 @@ Each hook is passed to every observer, in the order of the list. This is how you
 - **Fork branches call the step hooks too**, with `ctx.branchPath` set. Branches run at the same time, so do not keep "the current step" in one variable.
 - **One observer object can serve many runs at once.** Keep state per run in a map by `ctx.runId`, and remove it in `onRunEnd`.
 - **Events can carry content.** With an adapter's `captureIO` on, `llm.request` and `llm.response` hold prompts and answers. Think before you write payloads to a log.
+
+## Related pages
+
+- [Events](../../../reference/events/)
+- [OpenTelemetry setup](../opentelemetry-setup/)
+- [Mock providers & observers](../../testing/mock-providers-and-observers/)

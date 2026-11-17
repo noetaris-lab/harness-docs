@@ -62,3 +62,9 @@ Both receive the same events. Use listeners for what one caller wants to see, an
 - **Resumed runs.** `agent.resume` takes no `listeners` yet. A run that is continued in another process emits its events to observers only. `handle.resume` in the same process keeps the listeners of the run.
 - **Sub agents.** A sub agent's events belong to its own run. To show them, give the sub agent's run its own listeners that pass the events on, for example with `ctx.emit` of the calling step. The tutorial does this in [chapter 8](../../../tutorial/ch-08/).
 - **No token stream.** A model call returns its whole answer at once. There are no events for single tokens.
+
+## Related pages
+
+- [Events](../../../reference/events/)
+- [Observers, events & lifecycle](../../../concepts/observers-events-lifecycle/)
+- [Serving over HTTP](../../production/serving-over-http/)

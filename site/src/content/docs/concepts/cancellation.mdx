@@ -99,3 +99,9 @@ In a loop with `.onError(step)`, an abort thrown by a step is routed to the erro
 - **A step boundary is the only safe place for the harness to stop.** Between steps the state is consistent and saved. In the middle of a step, only the step knows what is safe.
 - **Cancelling is cooperative everywhere in JavaScript.** There is no way to kill a promise. `AbortSignal` is the standard way to ask, so the harness uses it and nothing else.
 - **A stopped run is a paused run.** The same machinery that waits for a person lets a run continue after a stop, in the same process or another.
+
+## Related pages
+
+- [Cancel & time out LLM calls](../../guides/providers/cancel-and-timeout/)
+- [Error handling](../error-handling/)
+- [Signals & framework state](../../reference/signals-and-framework-state/)
