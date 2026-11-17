@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,7 +48,8 @@ test('inspect reports what the config provides', () => {
 }, 30_000);
 
 test('debug runs the agent step by step from piped commands', () => {
-  const commands = ['break discount', 'c', 'state', 'set total 20', 'n', 'c', 'answer true', 'c'];
+  // The commands the page shows, one for each line.
+  const commands = readFileSync(join(here, 'debug-commands.txt'), 'utf8').trim().split('\n');
 
   const { text, code } = harness(['debug', '--session', 'debug-order-1', '--input', '{"items":["tea","cup","pot"]}'], commands);
 

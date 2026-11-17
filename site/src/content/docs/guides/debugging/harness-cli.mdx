@@ -16,10 +16,7 @@ The `harness` command gives you a prompt over a live run or over a recorded sess
 
 ## 1. Install
 
-```sh
-pnpm add -D @noetaris/harness-cli
-pnpm add @noetaris/harness @noetaris/harness-recorder
-```
+<Snippet file="examples/guides/debugging/commands.sh" region="install-cli" title="" />
 
 Both peer packages are needed, also when you only use `debug`. TypeScript config files work without further setup.
 
@@ -50,9 +47,7 @@ The config is loaded, not type-checked. Run your type check yourself.
 
 ## 3. Check it
 
-```sh
-ORDERS_DATA_DIR=./data pnpm exec harness inspect
-```
+<Snippet file="examples/guides/debugging/commands.sh" region="cli-inspect" title="" />
 
 <Output file="examples/guides/debugging/harness-cli/inspect.out.txt" />
 
@@ -66,22 +61,11 @@ The CLI does not read `.env` files by itself. Pass `--env-path <file>` to load o
 
 ## 4. Debug a run
 
-```sh
-pnpm exec harness debug --session debug-order-1 --input '{"items":["tea","cup","pot"]}'
-```
+<Snippet file="examples/guides/debugging/commands.sh" region="cli-debug" title="" />
 
 The agent runs inside the CLI's process, held before its first step. You type commands at the prompt. The run below got these commands, one after the other:
 
-```text
-break discount
-c
-state
-set total 20
-n
-c
-answer true
-c
-```
+<Output file="examples/guides/debugging/harness-cli/debug-commands.txt" title="Commands" />
 
 <Output file="examples/guides/debugging/harness-cli/debug.out.txt" title="What the CLI printed" />
 
@@ -119,9 +103,7 @@ A breakpoint condition is a JavaScript expression with one variable, `state`, fo
 
 ## 5. Play back a session
 
-```sh
-pnpm exec harness playback --session debug-order-1
-```
+<Snippet file="examples/guides/debugging/commands.sh" region="cli-playback" title="" />
 
 This opens the session that the debug run above recorded. The commands were `steps`, `show 1` and `state diff`:
 
@@ -149,9 +131,7 @@ Playback creates new store objects in the CLI's process. So the stores must read
 
 Both prompts read one command per line from standard input. So you can pipe a script in:
 
-```sh
-printf '%s\n' 'state after 1 total' 'bogus' | pnpm exec harness playback --session debug-order-1 --json
-```
+<Snippet file="examples/guides/debugging/commands.sh" region="cli-json" title="" />
 
 With `--json`, every command prints exactly one JSON object on one line, errors too. Each object has a `type`.
 
