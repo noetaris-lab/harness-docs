@@ -43,9 +43,8 @@ export default defineConfig({
           href: 'https://github.com/noetaris-lab',
         },
       ],
-      // Explicit nav from the outline; falls back to autogeneration
-      // (Starlight's default) while `sidebar` is still undefined.
-      ...(sidebar ? { sidebar } : {}),
+      // Explicit nav from the page tree; lists only the pages that exist.
+      sidebar,
     }),
   ],
 });
