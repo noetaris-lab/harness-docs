@@ -1,0 +1,4 @@
+no cache               input  3000 = 3000 plain + 0 read + 0 written  -> 1.00 x the price
+first call (writes)    input  3000 = 200 plain + 0 read + 2800 written  -> 1.23 x the price
+next call (reads)      input  3100 = 300 plain + 2800 read + 0 written  -> 0.19 x the price
+counts not reported    input  3100 = 3100 plain + 0 read + 0 written  (cache counts not reported)

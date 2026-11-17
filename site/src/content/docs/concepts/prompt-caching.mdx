@@ -1,0 +1,120 @@
+---
+title: Prompt caching
+description: How prompt caching works across providers - the cached start of a request, cache points, reads, writes and lifetimes, what the usage numbers mean, and the price formula.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains prompt caching: what a provider caches, what you control, and how to read the numbers. Read it when model calls are a large part of your cost, or when the cache counts you see are not what you expected.
+
+## What is cached
+
+An agent sends almost the same request many times. Each call has the tools, the system prompt and the conversation so far, and only the end is new.
+
+A provider can keep the work it did for the **start** of a request. If a later request starts with exactly the same content, the provider reuses that work. Those tokens are billed at a lower price, and the call is often faster.
+
+```mermaid
+flowchart TD
+  T[Tools] --> S[System prompt]
+  S --> M1[Earlier messages]
+  M1 --> M2[New message]
+  S -.- P1([cache point: stable part ends])
+  M1 -.- P2([the conversation so far])
+```
+
+Read it top to bottom: this is the order in which Anthropic reads a request, and other providers follow the same idea. A cache covers the request from the top down to some point. Everything above the point must be the same as last time.
+
+Three consequences shape how you build requests:
+
+| Rule | Reason |
+|---|---|
+| Put what never changes first. | The cache matches from the start. A change near the top makes everything after it new. |
+| Only add to the end of the conversation. | Rewriting or removing an old message changes the start of the next request. |
+| Keep changing values out of the stable part. | A date, a random id or a user name in the first lines breaks the match for every call. |
+
+## Cache points
+
+Some providers cache by themselves. Others cache only where the request asks. The contract has one way to ask: `cachePoint: true` on a content block. It means "the request up to and including this block will come again".
+
+<Snippet file="examples/concepts/prompt-caching/prefix.ts" region="system" title="prefix.ts" />
+
+The system prompt here has a part that is the same for every customer and a part that is not. The mark sits between them. Without the split, the customer's name would be inside the cached part, and two customers would never share an entry.
+
+A cache point is a hint, not a promise. The provider decides whether it writes or reads an entry. A start that is too short, for example, is not cached at all.
+
+| Provider | A cache point is | Without any cache point |
+|---|---|---|
+| Anthropic | sent. Up to 4 in one request. | Nothing is cached, unless the adapter's `autoCache` is on. |
+| OpenAI | sent on models that accept it (gpt-5.6 and later), up to 3 in one request. Left out for older models. | OpenAI still caches the start of long prompts by itself. |
+| Gemini | ignored | Gemini caches repeated starts by itself. |
+| Ollama | ignored | Ollama reuses the start while the model stays loaded. |
+
+So the same request is correct for all four. Where the mark is not needed, it costs nothing.
+
+## Reads, writes and lifetimes
+
+Each call can do two things with the cache:
+
+| | What happens | Price of those tokens |
+|---|---|---|
+| **Read** | The start of the request was found in the cache. | Much lower than normal input. |
+| **Write** | A new start is stored for later calls. | Normal, or somewhat higher, depending on the provider. |
+
+A cache entry has a lifetime, often called TTL. When no request reads it in that time, it is gone, and the next call writes it again. A read usually renews the lifetime.
+
+A longer lifetime helps when calls are far apart, and some providers charge more to write such an entry. That gives a simple rule: a long lifetime for the part that is reused for a long time, such as the system prompt, and a short one for the conversation, which changes with every call.
+
+Lifetimes are settings of the adapter, because providers differ: `cacheTtl` for Anthropic, `promptCacheRetention` for OpenAI, `keepAlive` for Ollama.
+
+## What the numbers mean
+
+Every response has `usage`, and it means the same for every provider:
+
+- `inputTokens` is **all** input tokens of the call.
+- `cacheReadTokens` and `cacheWriteTokens` are **parts** of that number, not extra tokens.
+- The rest, `inputTokens` minus both, is the part billed at the normal price.
+
+<Snippet file="examples/concepts/prompt-caching/prefix.ts" region="cost" title="prefix.ts" />
+
+A count can be absent. That means the provider does not report it. It does not mean zero. A provider that reports no counts may still be caching.
+
+| Provider | Reads reported | Writes reported |
+|---|---|---|
+| Anthropic | always | always, also split by lifetime |
+| OpenAI | always | only when OpenAI reports them |
+| Gemini | always | never |
+| Ollama | never | never |
+
+## The price of input
+
+The cost of the input of one call, compared with the same call without a cache:
+
+`(plain + read × readFactor + written × writeFactor) / inputTokens`
+
+The two factors are the provider's prices for cached tokens, relative to its normal input price. With Anthropic's factors for a five-minute entry, `0.1` for a read and `1.25` for a write:
+
+<Output file="examples/concepts/prompt-caching/cost.out.txt" />
+
+The first call pays a little more, because it writes. Each later call pays a fraction. An agent that makes ten calls in a turn pays the higher price once and the lower price nine times.
+
+The last line is a provider that reports no cache counts. The formula then shows the full price, which may be too high. Without counts you cannot know.
+
+## When the cache does not hit
+
+If reads stay at zero, look for one of these:
+
+- **The start changes.** Something in the tools or the system prompt differs between calls: a timestamp, an unordered list, a generated id.
+- **The start is too short.** Providers have a minimum length for an entry.
+- **Too much time passed.** The entry expired between two calls.
+- **Too many new blocks.** On Anthropic, a marker finds an older entry only within the 20 blocks before it. A turn that adds more blocks than that needs a cache point part-way.
+- **Too many cache points.** More than the provider allows is an error before the call is sent, not a silent miss.
+
+## Why it is part of the contract
+
+Caching could have been left to each adapter's options. Two parts are in the shared contract instead, because your steps depend on them:
+
+- **`cachePoint`**, because where the stable part ends is a fact about your prompt, not about a provider.
+- **The meaning of `usage`**, because cost code and dashboards should not need a branch for each provider.
+
+Everything else, such as lifetimes and cache keys, stays with the adapters. The tutorial sets it up for a real agent in [chapter 13](../../tutorial/ch-13/).
