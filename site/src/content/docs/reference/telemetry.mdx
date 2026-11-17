@@ -1,0 +1,160 @@
+---
+title: Telemetry
+description: Reference of the spans, attributes, span links and metrics that the OpenTelemetry bridge and its GenAI extension record, and of their options.
+---
+
+This page lists what `@noetaris/harness-otel` 0.10 (the bridge) and `@noetaris/harness-otel-genai` 0.3 (the extension) record. To set them up, read [OpenTelemetry setup](../../guides/observability/opentelemetry-setup/).
+
+## Spans
+
+| Span | From | Kind | Parent |
+|---|---|---|---|
+| `harness.run {agentId}` | bridge | internal | none, or the active span around `agent.run`. With the extension it is named `invoke_agent {agentId}`. |
+| `harness.step {stepName}` | bridge | internal | its run span or branch span |
+| `harness.branch {name}` | bridge | internal | the step span of its fork |
+| `chat {modelId}` | extension | client | the step span |
+| `execute_tool {toolName}` | extension | internal | the step span |
+
+A sub agent's run span is a child of the span that was active when it was called, when a context manager is registered.
+
+## Attributes of the bridge
+
+### Run span
+
+| Attribute | Present |
+|---|---|
+| `harness.agent.id`, `harness.session.id`, `harness.run.id` | always |
+| `harness.parent_run.id` | when the run was given a `parentRunId` |
+| `harness.instance.id` | when the agent has an `instanceId` |
+| `harness.request.id` | when the run belongs to a request |
+| `harness.resumed_from.run_id` | when the run continues a paused run |
+| `harness.continued_from.run_id` | when the run is a new turn after a completed run |
+| `harness.branched_from.session_id`, `harness.branched_from.run_id` | on the first run of a branched session |
+| `harness.run.signal` | at the end |
+| The `attributes` option | merged in. Built-in attributes win. |
+
+### Step span
+
+| Attribute | Present | Value |
+|---|---|---|
+| `harness.step.name` | always | |
+| `harness.step.outcome` | at the end | `ok`, `error`, `interrupt` or `stopped` |
+| `harness.step.next.kind` | at the end | `step`, `end`, `pause` or `throw` |
+| `harness.step.next.name` | when the next kind is `step` | the next step |
+| `harness.step.signal` | when the step's `route` ran | the signal it returned |
+
+A step's update and the state are never put on a span.
+
+### Branch span
+
+`harness.branch.name`, `harness.branch.path`, and at the end `harness.run.signal`.
+
+### Errors
+
+A step that failed, and a run or branch that ended with an error, get the status ERROR and `error.type`: the class name of the error, or `_OTHER` for a thrown value that is not an `Error`.
+
+`$interrupt`, `$stopped` and your own signals are not errors. A route that returns the string `$error` itself is not one either.
+
+### Span events
+
+An event that no extension handles becomes a span event on the step span, with its name only and no payload. That covers your own `ctx.emit` events. With the extension, the `llm.*` and `tool.*` events become spans instead.
+
+### A run that never ended
+
+If the same run starts again without having ended, its old spans are ended first with `harness.run.signal` = `$abandoned`.
+
+## Span links
+
+The run span has one link to the run span of the run before it, when that run was observed by the bridge and the session has a store.
+
+| `harness.link.type` | The run is |
+|---|---|
+| `resumed_from` | the next run after a pause |
+| `continued_from` | a new turn after a completed run |
+| `branched_from` | the first run of a branched session |
+
+Fork branch spans never have a link. The position of each run span is saved with the stored run as `carrier`, in the W3C `traceparent` format.
+
+## Attributes of the extension
+
+### `invoke_agent {agentId}`
+
+`gen_ai.operation.name` = `invoke_agent`, `gen_ai.agent.name`, `gen_ai.conversation.id` (the session id), next to the bridge's attributes.
+
+### `chat {modelId}`
+
+| Attribute | Set | Value |
+|---|---|---|
+| `gen_ai.operation.name` | at the start | `chat` |
+| `gen_ai.provider.name` | at the start | `anthropic`, `openai`, `gcp.gemini`, `ollama`, `mock` |
+| `gen_ai.request.model` | at the start | the model id |
+| `gen_ai.conversation.id` | at the start | the session id |
+| `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` | at the end | |
+| `gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.cache_write.input_tokens` | at the end, when reported | parts of the input count |
+| `harness.usage.cache_write.<ttl>.input_tokens` | at the end, when the split is reported | one per lifetime, for example `5m` |
+| `gen_ai.response.finish_reasons` | at the end | `stop`, `tool_call` or `length` |
+| `error.type` | on a failure | `AbortError`, `TimeoutError`, the class name, or `_OTHER` |
+
+### `execute_tool {toolName}`
+
+`gen_ai.operation.name` = `execute_tool`, `gen_ai.tool.name`, `gen_ai.tool.call.id`, `gen_ai.agent.name`, `gen_ai.conversation.id`, and `error.type` on a failure.
+
+### Content attributes
+
+Present only when the producer's `captureIO` and the extension's option are both on.
+
+| Attribute | On | Extension option |
+|---|---|---|
+| `gen_ai.input.messages`, `gen_ai.tool.definitions`, `gen_ai.system_instructions` | `chat` | `captureInputs` |
+| `gen_ai.output.messages` | `chat` | `captureOutputs` |
+| `gen_ai.tool.call.arguments`, `gen_ai.tool.call.result` | `execute_tool` | `captureToolIO` |
+
+## Metrics
+
+Recorded only when `createOtelObserver` gets a `meterProvider`.
+
+| Metric | From | Instrument | Unit | Recorded | Attributes |
+|---|---|---|---|---|---|
+| `harness.run.duration` | bridge | histogram | `s` | at the end of each top-level run | `harness.agent.id`, `harness.run.signal` |
+| `gen_ai.client.operation.duration` | extension | histogram | `s` | each model call | operation, provider, model, and `error.type` on a failure |
+| `gen_ai.client.inference.usage.input_tokens`, `.output_tokens` | extension | counter | `{token}` | each model response | operation, provider, model, `gen_ai.token.modality` = `unknown` |
+| `gen_ai.client.inference.usage.cache_read.input_tokens`, `.cache_write.input_tokens` | extension | counter | `{token}` | each response that has the count | the same, and `harness.cache.ttl` for writes split by lifetime |
+| `gen_ai.client.inference.operation.input_tokens`, `.output_tokens` | extension | histogram | `{token}` | each model response | operation, provider, model |
+| `gen_ai.invoke_agent.duration` | extension | histogram | `s` | at the end of each top-level run | `gen_ai.agent.name`, and `error.type` on a failure |
+| `gen_ai.invoke_agent.inference_calls` | extension | histogram | `{inference_call}` | at the end of each top-level run | `gen_ai.agent.name` |
+| `gen_ai.invoke_agent.tool_calls` | extension | histogram | `{tool_call}` | at the end of each top-level run | `gen_ai.agent.name` |
+| `gen_ai.execute_tool.duration` | extension | histogram | `s` | each tool call | `gen_ai.tool.name`, `gen_ai.agent.name`, and `error.type` on a failure |
+
+"Operation, provider, model" are `gen_ai.operation.name`, `gen_ai.provider.name` and `gen_ai.request.model`.
+
+- Fork branches are not runs. Their calls count toward their run.
+- A sub agent is its own run. Its calls count toward the sub agent.
+- A resumed run is a new run and records once more.
+- The cache counters are parts of the input counter.
+
+## Options
+
+### `createOtelObserver(tracer, options?)`
+
+| Option | Type | Meaning |
+|---|---|---|
+| `extensions` | `OtelExtension[]` | Extensions, driven in this order. |
+| `meterProvider` | `MeterProvider` | Turns on metrics, for the bridge and its extensions. |
+| `parentContext` | `Context` | The context for the run span. Default: the active context. Applies to every top-level run this observer sees. |
+| `attributes` | `Attributes` | Extra attributes for the run span. |
+
+### `genai(options?)`
+
+| Option | Default | Meaning |
+|---|---|---|
+| `captureInputs` | `false` | Record request messages, tool definitions and the system prompt. |
+| `captureOutputs` | `false` | Record the model's response. |
+| `captureToolIO` | `false` | Record tool arguments and results. |
+| `maxContentLength` | `8192` | The most characters of each string inside a recorded value. |
+
+## Not recorded
+
+- No `invoke_workflow` span.
+- No reasoning token counts, and no streaming metrics.
+- No token counts per modality.
+- No `gen_ai.response.model`, `gen_ai.response.id`, `gen_ai.tool.type`, `gen_ai.tool.description` or `server.*`.
