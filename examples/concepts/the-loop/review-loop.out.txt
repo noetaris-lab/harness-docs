@@ -1,0 +1,9 @@
+draft    signal: -         next: check
+check    signal: too_long  next: shorten
+shorten  signal: -         next: check
+check    signal: too_long  next: shorten
+shorten  signal: -         next: check
+check    signal: too_long  next: shorten
+shorten  signal: -         next: check
+check    signal: fits      next: end
+ended with "fits": "a loop is a graph of"

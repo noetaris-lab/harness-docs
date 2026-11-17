@@ -1,0 +1,129 @@
+---
+title: The Loop
+description: How a harness loop works - steps, routes, signals and transitions, the three kinds of steps, and what is checked before a run starts.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains the loop: the part of a harness that says which step runs when. Read it when you design the flow of an agent, or when a run takes a path you did not expect.
+
+## A graph of steps and signals
+
+A loop is a graph. The nodes are **steps**. The edges are **transitions**: rules that say where the run goes after a step.
+
+A step has up to two functions, and they have different jobs:
+
+| Function | Gets | Returns | May do |
+|---|---|---|---|
+| `run(state, ctx)` | The state and the context | An update to the state | Anything: call a model, run tools, wait |
+| `route(state)` | The state after `run` | A **signal**: a short name for what happened | Nothing but look at the state |
+
+`run` does the work. `route` names the result. The loop definition then says what each name means: go to another step, or end the run.
+
+```mermaid
+flowchart TD
+  S([start]) --> draft
+  draft --> check
+  check -->|too_long| shorten
+  shorten --> check
+  check -->|fits| E([end])
+  check -->|gave_up| E
+```
+
+This is the loop of the sample below. Labels on the arrows are signals. Arrows without a label are fixed: the step always goes there.
+
+<Snippet file="examples/concepts/the-loop/review-loop.ts" region="loop" title="review-loop.ts" />
+
+## Three kinds of steps
+
+The sample uses all three.
+
+| Kind | Has | Goes on with | Use it for |
+|---|---|---|---|
+| Work, then a fixed step | `run` | `.next(name)`, or the step declared after it | Work that always leads to the same place |
+| Decision | `route` | `.on(signal).to(step)` or `.on(signal).end()` | A branch point that needs no work of its own |
+| Work, then a decision | `run` and `route` | `.on(signal)…` | Most steps of an agent, such as "call the model, then see what it wants" |
+
+A step cannot have both a `route` and a `.next()`. If the route decides, there is nothing fixed to follow.
+
+### How the run moves
+
+Run the sample, and print each step as it settles:
+
+<Snippet file="examples/concepts/the-loop/review-loop.ts" region="run" title="review-loop.ts" />
+
+<Output file="examples/concepts/the-loop/review-loop.out.txt" />
+
+`draft` has no route, so it has no signal, and the run goes to the step declared after it. `check` returns `too_long` three times, then `fits`. That signal has `.end()`, so the run ends, and the signal becomes the `signal` of the outcome.
+
+The caller sees how a run ended without reading the state. One loop can have several endings, each with its own name.
+
+## Why routes are pure
+
+A route gets the state and nothing else. It has no `ctx`, it is not `async`, and it must not change anything.
+
+This is a rule with a purpose. All work, and every effect on the outside world, happens in `run`. All decisions happen in `route`. So you can read the routes alone to see every path of the agent, and you can test a decision with one function call and no setup.
+
+If a decision needs information, a `run` puts it into the state first. In the sample, `shorten` counts its attempts, and `check` reads the count.
+
+## Checked before the first run
+
+`.loop()` checks the graph when you define it, not when a run reaches the broken place. This loop has several mistakes:
+
+<Snippet file="examples/concepts/the-loop/validation.ts" region="broken" title="validation.ts" />
+
+The call throws a `LoopValidationError`. Its message, and its `violations` array, list every problem at once:
+
+<Output file="examples/concepts/the-loop/validation.out.txt" title="Output" />
+
+The first four lines after the heading come from this check. It covers the shape of the graph:
+
+- a `.start()`, and a step after it;
+- no two steps with the same name;
+- every `.to()` and `.next()` names a declared step;
+- every step can be reached, and has a way to go on;
+- a step with a route has transitions, and at least one signal ends the loop.
+
+### What cannot be checked
+
+The check sees the transitions. It cannot see which strings a `route` function will return. A route that returns a signal with no `.on()` is found only when it happens:
+
+<Snippet file="examples/concepts/the-loop/validation.ts" region="unknown-signal" title="validation.ts" />
+
+The loop handles `again` and `done`, and the route returns `finished`. The last line of the output above is the result: the run **rejects** with an `UnknownSignalError`.
+
+This is different from an error thrown inside a step. A step error belongs to the run: the run pauses or goes to an error step, and `agent.run` still resolves. A mistake in the graph is a bug in the definition, so the promise rejects.
+
+:::note[Current limit]
+`LoopValidationError` and `UnknownSignalError` are not exported from `@noetaris/harness` yet. You cannot use `instanceof` with them. Test `error.name`, as the sample does.
+:::
+
+## Signals with a `$`
+
+Signal names are yours, with one exception. Names that start with `$` belong to the harness. You will see two of them as the `signal` of an outcome:
+
+| Signal | Meaning |
+|---|---|
+| `$interrupt` | A step asked a question with `ctx.interrupt`, and the run is paused until it is answered. |
+| `$error` | A step threw, and nothing in the loop handled it. The run is paused. |
+
+An outcome can also have the signal `null`: the run was stopped between two steps.
+
+## More than a line of steps
+
+Two more building blocks fit into the same graph:
+
+- **`.onError(step)`** names one step that takes over when any step throws. Without it, a thrown error pauses the run with `$error`.
+- **`.fork(name)`** starts several branches that run at the same time, and a join step continues when all of them have ended. Each branch is a small loop of its own.
+
+## Why a declared graph
+
+You could write an agent as a `while` loop in plain code. The harness asks you to declare the graph, and gives four things back.
+
+- **It can be checked.** A missing transition is an error at startup, not in the tenth minute of a run.
+- **It can be paused.** The harness knows where a run is, so it can save that place, stop, and continue later, also in another process.
+- **It can be watched.** Every step boundary is a point where observers, recorders and debuggers can look.
+- **It can be read.** The loop definition is a short text that shows every path. The step functions hold the detail.
+
+The tutorial builds a loop step by step, from one step in [chapter 1](../../tutorial/ch-01/) to a fork in [chapter 9](../../tutorial/ch-09/).

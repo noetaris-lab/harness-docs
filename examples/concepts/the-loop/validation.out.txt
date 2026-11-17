@@ -1,0 +1,6 @@
+loop validation failed:
+  - step "report" has no route, no explicit .next(), and no following step — no exit path
+  - step "count" has .on("again").to("recount") but step "recount" is not declared
+  - loop has no exit — add at least one .on("<signal>").end()
+  - step "report" is unreachable from the entry step "count"
+UnknownSignalError: step "count" emitted signal "finished" with no matching .on() transition
