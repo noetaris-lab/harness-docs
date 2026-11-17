@@ -1,0 +1,9 @@
+> What is the difference between let and const?
+
+`const` cannot be assigned again. `let` can.
+
+> Which one should I use?
+
+Use `const` by default. Use `let` only when the value must change.
+
+> /exit

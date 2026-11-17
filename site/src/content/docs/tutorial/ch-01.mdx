@@ -1,0 +1,127 @@
+---
+title: 1. Your first coding agent
+description: Build a chat program for the terminal - a harness with one step, a model chosen from the environment, and a system prompt.
+sidebar:
+  label: 1. Your first coding agent
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+In this chapter you build the first version of the coding agent: a chat program in your terminal. It cannot read your files yet. It can hold a conversation about code, and it is the base for every later chapter.
+
+**You will learn** how a harness, a loop, a step and an agent fit together, how the model reaches your step, and where the system prompt goes.
+
+## What you build
+
+```mermaid
+flowchart TD
+  T[Terminal: main.ts] -->|one line| C[chat.ts]
+  C -->|"agent.run(messages, { model })"| A[agent.ts: step think]
+  A -->|"invoke(messages, { system })"| M[Model]
+  M -->|answer| A
+  A -->|"{ state, signal }"| C
+  C -->|print answer| T
+```
+
+The diagram shows one turn. A line goes from the terminal to the chat loop, the chat loop starts one run of the agent, and the step `think` calls the model once.
+
+| File | Job |
+|---|---|
+| `src/pick-model.ts` | Chooses the model from the environment. |
+| `src/agent.ts` | The agent: state, one step, the system prompt. |
+| `src/chat.ts` | The chat loop: one agent run for each line you type. |
+| `src/main.ts` | Connects the chat loop to your terminal. |
+
+## Step 1: Create the project
+
+<Snippet file="tutorial/ch-01/commands.sh" region="setup" title="" />
+
+The commands install the Ollama adapter, because Ollama is free and runs on your machine. If you use another provider, install its adapter instead. [Installation](../../getting-started/installation/) lists the package and the API key variable for each provider.
+
+## Step 2: Choose the model from the environment
+
+Create `src/pick-model.ts`. It is the helper from [Your first agent](../../getting-started/first-agent/):
+
+<Snippet file="tutorial/ch-01/src/pick-model.ts" />
+
+The agent will never name a provider. This file is the only place that does.
+
+## Step 3: Write the agent
+
+Create `src/agent.ts`. Start with the system prompt, the text that tells the model what its job is:
+
+<Snippet file="tutorial/ch-01/src/agent.ts" region="prompt" title="src/agent.ts" />
+
+Next, say what the steps need. The type `Ctx` lists it. For now the steps need one thing, a model:
+
+<Snippet file="tutorial/ch-01/src/agent.ts" region="ctx" title="src/agent.ts" />
+
+`LLM` is the interface that every model adapter implements. Your agent depends on this interface only, never on a provider.
+
+Now the harness. It holds the state, the providers and the loop:
+
+<Snippet file="tutorial/ch-01/src/agent.ts" region="harness" title="src/agent.ts" />
+
+Read it in three parts:
+
+1. **State.** `messages` is the conversation. When a step returns `{ messages: [...] }`, the `reduce` function appends the new messages to the old ones.
+2. **Provider.** `provide('model', runtime())` says: `ctx.model` exists, and the caller gives it when a run starts.
+3. **Loop.** One step, `think`. Its `run` function calls the model and returns the answer as an update to the state. Its `route` function returns the signal `answer`, and `.on('answer').end()` ends the run on that signal.
+
+The system prompt goes in the `system` option of `invoke`, not in `messages`. Each adapter sends it in the place its provider expects.
+
+Last, turn the harness into an agent:
+
+<Snippet file="tutorial/ch-01/src/agent.ts" region="agent" title="src/agent.ts" />
+
+The first argument is the agent's id. The third argument is empty for now. Later chapters use it.
+
+## Step 4: Write the chat loop
+
+Create `src/chat.ts`:
+
+<Snippet file="tutorial/ch-01/src/chat.ts" title="src/chat.ts" />
+
+Each line you type becomes one run of the agent. `agent.run` takes two arguments:
+
+- The first state. Here it is the conversation so far, plus your new line.
+- The resources for this run. Here it is the model, because the harness declared it with `runtime()`.
+
+The run gives back an outcome with the final `state` and the `signal` that ended the run. The chat loop keeps `state.messages` in a variable and sends it again in the next run. That is how the agent remembers the conversation while the program runs.
+
+If the model call throws, the run does not throw. It ends with the signal `$error`, and the error is in `state.$error`. The chat loop prints it and waits for your next line.
+
+:::note[Current limit]
+`outcome.state` is typed as `Record<string, unknown>`, so the code casts `outcome.state.messages`. Inside steps, the state is fully typed.
+:::
+
+## Step 5: Connect the terminal
+
+Create `src/main.ts`:
+
+<Snippet file="tutorial/ch-01/src/main.ts" title="src/main.ts" />
+
+`chat` does not know about the terminal. It gets two functions, `ask` and `print`. This keeps the chat loop easy to test, and you will use that in chapter 11.
+
+## Run it
+
+<Snippet file="tutorial/ch-01/commands.sh" region="start" title="" />
+
+Ask a question, then ask a second one that needs the first answer. This session comes from the chapter's test, which runs the same code with a scripted model:
+
+<Output file="tutorial/ch-01/test/chat.out.txt" title="Session" />
+
+With a real model the words differ, but the second answer still builds on the first.
+
+## What happened
+
+- **The harness ran the loop.** It called `think`, merged the update into the state, asked `route` for a signal, and followed the signal to the end.
+- **Your step called the model.** The harness never does. That is why the model is a plain value on `ctx`, and why you can replace it with a scripted one in tests.
+- **The conversation lives in `chat.ts`.** When the program ends, the conversation is gone. Chapter 4 fixes that with a session store.
+
+The finished code of this chapter is the folder `tutorial/ch-01` of the docs repository.
+
+## What's next
+
+The agent can talk about code, but it cannot see your code. In chapter 2 you give it tools to list, read and search files.
