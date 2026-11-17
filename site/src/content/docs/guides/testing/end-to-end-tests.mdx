@@ -1,0 +1,79 @@
+---
+title: End-to-end tests
+description: Test a whole agent - the path, the reducers, the store, pauses and retries - with a mock model, and add a smoke test with a real model that runs only on request.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+
+An end-to-end test runs the agent as your application does: `agent.run`, a session store, a pause, a resume. It covers what step tests cannot: the path through the loop, the reducers, and what is saved.
+
+The samples use the support agent from [Unit-test steps & routes](../unit-test-steps-and-routes/).
+
+## Set up the whole agent
+
+Use the real agent and a real store. Replace only what reaches the outside: the model, and the resources with effects.
+
+<Snippet file="examples/guides/testing/end-to-end.test.ts" region="setup" title="triage.e2e.test.ts" />
+
+| Part | In the test |
+|---|---|
+| The loop, steps, routes, reducers | real |
+| The session store | real, in memory. A new one for each test. |
+| The model | a mock with a script |
+| Effects: mail, payments, other services | fakes that record their calls |
+
+Build everything new in each test. A store or a mock that is shared between tests makes them depend on their order.
+
+## The main path
+
+<Snippet file="examples/guides/testing/end-to-end.test.ts" region="happy" title="triage.e2e.test.ts" />
+
+Assert three things: the signal the run ended with, the state, and the effects.
+
+The script must have the model's answers in the order the agent asks. Here that is the category first, then the reply. When a test fails after a change to the loop, check the order of the script first.
+
+## A pause and a resume
+
+<Snippet file="examples/guides/testing/end-to-end.test.ts" region="pause" title="triage.e2e.test.ts" />
+
+This test proves things no step test can: that the question is saved, that nothing was sent while the run waited, and that the resumed run goes on to the end.
+
+`agent.status` reads what is in the store. Use it to assert a paused session without looking into the store's data.
+
+## A failure and a retry
+
+<Snippet file="examples/guides/testing/end-to-end.test.ts" region="failure" title="triage.e2e.test.ts" />
+
+The mail fake fails once. The first run ends with `$error`, the second run with the same `requestId` continues at the step that failed. The test asserts that the customer gets one mail, not two.
+
+Write such a test for every effect that must not happen twice.
+
+## A smoke test with a real model
+
+A mock proves that your code handles an answer. It cannot prove that a real model gives that answer to your prompt. Keep a few tests that call a real model, and keep them out of the normal run:
+
+<Snippet file="examples/guides/testing/end-to-end.test.ts" region="live" title="triage.e2e.test.ts" />
+
+Rules for such tests:
+
+- **Skip them by default.** They run only when the environment names a provider. Your normal test run and your CI stay fast and free.
+- **Assert the shape, not the words.** A real model's text differs from run to run. Assert the signal, a category, that a reply exists.
+- **Give them time.** Set a long timeout. A local model can take a minute for its first answer.
+- **Keep them few.** One per important prompt is enough.
+
+A local model with Ollama costs nothing and needs no key. It is a good default for smoke tests.
+
+## Test with the real store
+
+The in-memory store behaves like the others for one process. What differs in PostgreSQL and Redis is what several processes do to each other: claims, expiry, lost saves.
+
+If you depend on that, add a few tests against a real database, and skip them unless its address is set, the same way as the smoke test. [PostgreSQL store](../../persistence/postgres/) has such a test.
+
+## How many of each
+
+| Test | How many | Covers |
+|---|---|---|
+| Route tests | Many. One per branch. | Decisions |
+| Step tests | One or a few per step. | Prompts, updates, questions, errors |
+| End-to-end tests with a mock | One per path through the loop. | Paths, reducers, the store, effects |
+| Smoke tests with a real model | A few. | That prompts still work |
