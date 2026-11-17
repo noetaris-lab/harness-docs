@@ -1,0 +1,108 @@
+---
+title: Checkpoints
+description: How the harness saves a session after every step, so that a turn can continue after its process died, and what that guarantees.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains checkpoints: saving a session in the middle of a turn. Read it when your turns are long, when your steps have effects that must not happen twice, or when your processes can be stopped at any time.
+
+## The problem
+
+By default a session is saved when a run ends or pauses. While a turn is working, nothing of it is in the store.
+
+If the process dies in the middle, the turn is gone. The next attempt starts it again from the first step, and every step that had already finished runs a second time: the same model calls, the same tool calls, the same charge on a card.
+
+```mermaid
+flowchart TD
+  A[reserve] --> B[charge]
+  B --> C[ship]
+  A -.-|saved| S1([checkpoint])
+  B -.-|saved| S2([checkpoint])
+  C -->|the process dies here| X([crash])
+  S2 --> R[the next run starts at ship]
+```
+
+With checkpoints, the session is saved after each finished step. After a crash, the next run starts at the step that was running. The steps before it do not run again.
+
+## Turning it on
+
+Checkpoints are one option, `checkpoint: 'step'`:
+
+| Where | Applies to |
+|---|---|
+| `createAgent(id, harness, slots, { checkpoint: 'step' })` | Every run of the agent |
+| `agent.run(input, { checkpoint: 'step' })`, or `'off'` | This call only |
+
+It needs a session store. Without one the option does nothing.
+
+## What it changes
+
+This sample handles one order with three steps. The first process dies in `ship`. A second process then gets the same request.
+
+<Snippet file="examples/concepts/checkpoints/crash.ts" region="harness" title="crash.ts" />
+
+<Snippet file="examples/concepts/checkpoints/crash.ts" region="crash" title="crash.ts" />
+
+<Output file="examples/concepts/checkpoints/crash.out.txt" />
+
+**Without checkpoints,** the store had nothing after the crash: the phase is `fresh`. The second process ran the whole turn, and the card was charged twice.
+
+**With checkpoints,** the store knew that `reserve` and `charge` were done and that `ship` was next. The second process ran `ship` only. The card was charged once.
+
+## What a checkpoint is
+
+A checkpoint is an ordinary stored run with the phase `running`. It holds the state after the step that just finished, and the name of the step to run next.
+
+So `agent.status` shows a session with a checkpoint as `running`, with the next step, the time of the checkpoint, and the `instanceId` of the process that saved it. And the session's history gets one more record for each finished step, as the last line of each part of the output shows.
+
+Running the session again continues from that step. It works like continuing a stopped run: a new request merges its input first, and a repeat of the same request id does not merge it again.
+
+An observer can follow checkpoints with the hook `onCheckpoint(ctx, { step, version, durationMs })`.
+
+## What it guarantees
+
+**Steps run at least once.** A step that finished and was saved does not run again. The step that was running when the process died does run again, from its first line.
+
+So checkpoints shrink the problem from "every step may repeat" to "one step may repeat". That one step must still be safe to repeat. The rule is the same as for interrupts: make the step idempotent, or make it small enough that repeating it is harmless.
+
+| Step | Safe to repeat? |
+|---|---|
+| A model call | Yes. It costs a little, and nothing else. |
+| Reading a file or a database | Yes. |
+| Writing a file with fixed content | Yes. |
+| Charging a card, sending a mail | Only with care: an idempotency key for the outside system, or a check whether it was already done. |
+
+## Who continues a dead run
+
+Nobody, by itself. Nothing in the harness looks for sessions whose process died. A session with a checkpoint continues only when something runs it again:
+
+- the sender repeats the request, with the same request id;
+- a queue delivers the message again;
+- a job of your own finds sessions with the phase `running` and runs them.
+
+With a store that has claims, the session is also protected while its owner is alive. Another process that tries gets `SessionBusyError`, and can take over only when the dead owner's claim has run out.
+
+## Limits
+
+| Limit | Meaning |
+|---|---|
+| Top-level steps only | A fork is saved as a whole: once before it and once after. A crash inside a fork runs the whole fork again. |
+| All steps or none | You cannot choose which steps save. |
+| History grows | Each checkpoint is a stored run, and none is removed. Filter by `phase` when you read the history. |
+| One write per step | Each checkpoint is a save to the store. For loops with many fast steps this is the main cost. |
+| State must be copyable | The state is copied for the save. A checkpoint whose state cannot be copied is skipped and reported to `events.onStoreError` with the phase `checkpoint`. The run goes on. |
+| Branching | `store.branch` starts from the newest stored run of a run id. It cannot start from an earlier checkpoint of the same run. |
+
+## When to use them
+
+Use checkpoints when a turn is long or expensive, or when steps touch the outside world, and the process can die: workers in containers, servers that restart on deploy, jobs that can be moved.
+
+Leave them off for short turns in a single process, such as a command line tool. There a crash loses a few seconds of work, and every checkpoint is a write you do not need.
+
+## Why checkpoints work at step boundaries
+
+A step boundary is the only place where the state is complete and nothing is half done. The harness already stops there, pauses there and reports there. Saving there needs no new idea: a checkpoint is a stored run like any other, and continuing from one uses the same path as continuing a stopped run.
+
+The tutorial turns checkpoints on for two workers and kills one in [chapter 16](../../tutorial/ch-16/).

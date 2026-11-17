@@ -1,0 +1,12 @@
+checkpoint: 'off' (the default)
+  after the crash: phase fresh
+  checkpoints saved: none
+  second process: signal shipped, steps done ["reserve","charge","ship"]
+  the card was charged 2x
+  stored runs: completed
+checkpoint: 'step'
+  after the crash: phase running, next step ship
+  checkpoints saved: before charge, before ship
+  second process: signal shipped, steps done ["reserve","charge","ship"]
+  the card was charged 1x
+  stored runs: running→charge, running→ship, completed
