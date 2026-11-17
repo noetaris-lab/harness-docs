@@ -1,0 +1,149 @@
+---
+title: 2. Reading code
+description: Give the coding agent tools to list, read and search files, and build the think-action loop that runs them.
+sidebar:
+  label: 2. Reading code
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+The agent from chapter 1 can only talk. In this chapter you give it three tools: list a folder, read a file, search for a text. After that it can answer questions about a real project.
+
+**You will learn** how tools work, why the harness does not run them for you, how a loop goes around until the work is done, and how to show progress while it runs.
+
+## What you build
+
+```mermaid
+flowchart TD
+  S([start]) --> think
+  think -->|use_tools| action
+  action --> think
+  think -->|answer| E([end])
+```
+
+The loop now has two steps. `think` calls the model. When the model asks for tools, the run goes to `action`, which runs them and goes back to `think`. When the model answers in plain text, the run ends.
+
+A tool has two halves, and they live in different places:
+
+| Half | What it is | Who uses it |
+|---|---|---|
+| Definition | A name, a description and a JSON Schema for the input | The model reads it and decides when to ask for the tool. |
+| Implementation | A function in your program | Your step calls it. The model never does. |
+
+The model cannot run anything. It can only answer "please call `read_file` with this input". Your code runs the function and sends the result back.
+
+## Step 1: Write the tools
+
+Create `src/tools.ts`. First the definitions, the half the model sees:
+
+<Snippet file="tutorial/ch-02/src/tools.ts" region="definitions" title="src/tools.ts" />
+
+Good descriptions matter. The model has nothing else to decide when a tool is useful.
+
+Then the implementations. `createTools` takes the project folder and returns the definitions together with one `run` function:
+
+<Snippet file="tutorial/ch-02/src/tools.ts" region="toolbox" title="src/tools.ts" />
+
+Three details are worth a look:
+
+- **`inside` keeps the tools in the project folder.** The model chooses the paths, so the code must check them.
+- **Results are text.** A tool result goes back to the model as a message, and a message holds text.
+- **Results are limited.** A huge file or a thousand matches would fill the model's context.
+
+## Step 2: Give the tools to the steps
+
+Open `src/agent.ts`. The steps now need the tools, so add them to `Ctx`:
+
+<Snippet file="tutorial/ch-02/src/agent.ts" region="ctx" title="src/agent.ts" />
+
+The model changes from run to run, so it is `runtime()`. The tools belong to one project folder and do not change, so they are `required()`: the agent gets them once, when it is created. Change the last lines of the file to this:
+
+<Snippet file="tutorial/ch-02/src/agent.ts" region="agent" title="src/agent.ts" />
+
+Now the third argument of `createAgent` has a job: it fills the `required()` slots.
+
+Also tell the model about its tools in the system prompt:
+
+<Snippet file="tutorial/ch-02/src/agent.ts" region="prompt" title="src/agent.ts" />
+
+## Step 3: Let `think` ask for tools
+
+Replace the step `think` with this version, and add the provider line `.provide('tools', required())` above `.loop`:
+
+<Snippet file="tutorial/ch-02/src/agent.ts" region="think" title="src/agent.ts" />
+
+Three things changed:
+
+1. `invoke` gets `tools`, so the model knows what it can ask for.
+2. The assistant message keeps `toolCalls`. The model must later see each call next to its result.
+3. `route` now decides. If the last message has tool calls, it returns `use_tools`, and `.on('use_tools').to('action')` sends the run to the next step.
+
+A route is a pure function of the state. It has no `ctx`, and it cannot call anything. It only names what happened.
+
+## Step 4: Run the tools in `action`
+
+Add the second step after the first:
+
+<Snippet file="tutorial/ch-02/src/agent.ts" region="action" title="src/agent.ts" />
+
+For each call, the step runs the tool and adds a `tool` message with the same id as the call. `.next('think')` then sends the run back to `think`, and the model reads the results.
+
+The harness does not run tools for you. This is on purpose: your step decides the order, what happens on an error, and later (chapter 5) whether to ask the person first.
+
+`runTool` comes from `@noetaris/harness-types`. It calls your function and reports the call: it emits the event `tool.call` before the function runs and `tool.result` after. With `captureIO: true` the events also carry the input and the result.
+
+A tool that throws does not end the run. The step catches the error and gives its message to the model as the tool result. The model can then try another path.
+
+## Step 5: Show the tool calls
+
+A person who waits wants to see what the agent is doing. Open `src/chat.ts`. Create the agent for the project folder, and pass `listeners` with the run:
+
+<Snippet file="tutorial/ch-02/src/chat.ts" region="chat" title="src/chat.ts" />
+
+`listeners` is a reserved key of the run resources. It maps an event name to a function. Each time a step emits `tool.call`, the harness calls your function with the event's payload.
+
+`ChatIO` gets one more function, `note`, for these short progress lines. In `src/main.ts`, add `note`, and read the project folder from the command line:
+
+<Snippet file="tutorial/ch-02/src/main.ts" title="src/main.ts" />
+
+## Run it
+
+Start the agent with the path of a project:
+
+<Snippet file="tutorial/ch-02/commands.sh" region="start" title="" />
+
+This session comes from the chapter's test. The project is a tiny shopping cart with a bug, and the model is scripted:
+
+<Output file="tutorial/ch-02/test/chat.out.txt" title="Session" />
+
+## What happened
+
+```mermaid
+sequenceDiagram
+  participant C as chat.ts
+  participant T as think
+  participant A as action
+  participant M as Model
+  C->>T: run
+  T->>M: messages + tools
+  M-->>T: call grep
+  T->>A: signal use_tools
+  A-->>C: event tool.call
+  A->>T: tool result
+  T->>M: messages + result
+  M-->>T: text answer
+  T-->>C: signal answer
+```
+
+Follow one question from top to bottom. The run goes around the loop once for each group of tool calls, and every round adds messages to the state. In the session above it went around twice, then answered.
+
+- **The loop is yours.** Two steps and two signals describe the whole behaviour, and the harness checks the loop when the program starts.
+- **The conversation holds everything.** The tool calls and the results are messages, so the next question can build on what the agent already read.
+- **Events are separate from state.** `tool.call` went to the listener and was printed. It did not change the conversation.
+
+The finished code of this chapter is the folder `tutorial/ch-02` of the docs repository.
+
+## What's next
+
+The agent can find a bug, but it cannot fix it. In chapter 3 you add tools that write files, and you look closer at state and reducers.

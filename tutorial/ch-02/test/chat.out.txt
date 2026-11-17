@@ -1,0 +1,5 @@
+> Why is the cart total wrong when I buy two of the same item?
+[tool] grep {"text":"function total"}
+[tool] read_file {"path":"src/cart.ts"}
+
+`total` in src/cart.ts adds `item.price` once per item. It ignores `item.quantity` (line 12).

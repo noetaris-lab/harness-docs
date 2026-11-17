@@ -84,6 +84,10 @@ async function checkPage(browser, base, page, theme) {
     problems.push('timed out waiting for Mermaid to finish');
   }
 
+  // Let fonts and edge drawing settle before the screenshots.
+  await tab.evaluate(() => document.fonts.ready);
+  await tab.waitForTimeout(400);
+
   const shots = [];
   const slug = page.replace(/\//g, '__') || 'index';
   for (let i = 0; i < count; i += 1) {
