@@ -1,0 +1,138 @@
+---
+title: Limitations
+description: The known limits of Noetaris Harness - what the packages document as limits, and what this site's own tests found - each with what to do about it today.
+---
+
+This page collects the limits you should know before you build on Noetaris Harness. Each one says what happens and what to do today.
+
+There are two kinds. **Documented limits** are stated by the packages themselves. **Current limits** were found while the samples of this site were written and tested, with the versions in [Compatibility](../compatibility/). They may be fixed in a later version.
+
+## Documented limits
+
+### Large media in the state
+
+If the state holds images as base64, their bytes are saved with every stored run. A stored run keeps the start state and the end state, and the history is saved again on every later run. One image in a session of ten runs can be stored about twenty times.
+
+**Today:** keep bytes out of the state. Store the image elsewhere, keep a reference in the state, and build the image block in the step that calls the model.
+
+### A debug session copies the state
+
+`agent.debug` copies the whole state before every step it runs, and again at every stop. Normal runs copy nothing.
+
+**Today:** debug with small states.
+
+### A debug session is local to one process
+
+While a session is debugged, `run`, `resume` and `debug` on it are refused in that process only. Another process is kept out only by the store's claims.
+
+**Today:** debug copies of sessions or test sessions, and use a store with claims.
+
+### One trace for each run
+
+A session that pauses and continues gives one trace for each run, not one long trace. The traces are tied together by span links and by the session id.
+
+**Today:** search by `gen_ai.conversation.id` or `harness.request.id`. [Traces across pauses & sub agents](../../guides/observability/traces-across-pauses/) also shows how to join one resume to its trace.
+
+### The recorder
+
+- Records that are still in memory when the process dies are lost, and nothing marks it.
+- `LocalFileTraceStore` has no locking. Use one process per folder.
+- There is no trace store for a database in the package.
+- Sessions in the Redis session store cannot be played back.
+
+**Today:** call `flush()` on shutdown. For several machines, write a trace store over your own storage.
+
+### The Redis store
+
+It keeps only the newest run of each session. It has no history, no branching and no `findRequest`. A repeated request is recognised only while it is the newest one of its session.
+
+**Today:** use the PostgreSQL store when you need any of these.
+
+### The local file and in-memory stores
+
+They have no claims. Two processes on the same session are not kept apart.
+
+**Today:** use them with one process.
+
+### The CLI
+
+`harness debug` runs the agent inside the CLI's process. It cannot attach to an agent that runs in a server. Its output is plain text.
+
+## Current limits
+
+### `agent.resume` gets fewer resources than `agent.run`
+
+A run that is resumed with `agent.resume` gets no values for `runtime()` slots, no `listeners`, and no `signal`. A step that reads a `runtime()` slot finds `undefined` there.
+
+**Today:** give everything a resumed step needs with `required()` in `createAgent`. Send progress through an observer, which `agent.resume` does accept.
+
+### A stop inside a step looks like an error
+
+When a run is stopped while a step waits on `ctx.signal`, the step throws an `AbortError`. The run ends with `$error`, not with `null`. With an `onError` step, the abort is routed there like any other error.
+
+**Today:** test `ctx.signal.aborted` where you handle errors, and treat an abort as a stop.
+
+### `$error` does not survive a JSON store
+
+An `Error` object becomes `{}` when it is written as JSON. A paused run that is loaded again has an empty `$error`.
+
+**Today:** read the error from the outcome of the run that failed. If a later step needs it, copy its name and message into a field of your own.
+
+### A fork join repeats the value from before the fork
+
+When a key has a reducer, the join folds the value the key had before the fork once for each branch. A list that had one entry before a fork of two branches has that entry more than once after the join.
+
+**Today:** let each branch write its own key, and merge them in the step after the join.
+
+### The state type is lost at the agent
+
+`agent.run` takes plain objects, and the outcome's state is a plain object. A typo in an input key is not a type error, and you must cast what you read from `outcome.state`.
+
+**Today:** wrap `agent.run` in a small function of your own that has the types you want.
+
+### Some names are not exported
+
+The types `LoopBuilder` and `RunHandle`, and several error classes, are not exported from `@noetaris/harness`. You cannot name them in your own signatures or use `instanceof` on those errors.
+
+**Today:** test `error.name`. Derive types with `ReturnType<typeof agent.run>`.
+
+### A listener that throws fails its step
+
+A function in `listeners` is called without a guard. If it throws, `ctx.emit` throws inside the step. Observer hooks are guarded. Listeners are not.
+
+**Today:** catch errors inside your listeners.
+
+### `agent.status` never says `in-flight`
+
+It reads the store only. While a run works, the status is that of the last saved record.
+
+**Today:** with `checkpoint: 'step'`, the phase `running` tells you that a run is working, or that its process died.
+
+### `migrate()` of the PostgreSQL store can fail when called twice at once
+
+Two processes that call `migrate()` at the same moment on a new database can collide, and one of them fails.
+
+**Today:** run it once per deployment, before the instances start. Or catch the error and try again.
+
+### MCP tools
+
+- `MCPManager` lists the tools of several servers, but cannot call one. You keep the clients yourself and find the right one for each call.
+- With a `prefix`, a tool is named `prefix/tool`. Anthropic and OpenAI do not accept `/` in a tool name. This was not checked against the live services.
+
+**Today:** [Use MCP servers as tools](../../guides/tools/mcp-servers/) has a small router that handles both.
+
+### The published manifests of some packages
+
+`@noetaris/harness-store` 0.6.0, `@noetaris/harness-mcp` 0.3.0, `@noetaris/harness-recorder` 0.1.1 and `@noetaris/harness-store-postgres` 0.4.0 have a `null` field in their `package.json`. Inside a pnpm workspace, `pnpm install` then stops with "Cannot convert undefined or null to object". A project with a single package installs fine.
+
+**Today:** in a pnpm workspace, patch those manifests with `pnpm patch`.
+
+## Not there
+
+Things you may look for and not find:
+
+- **Streaming of model output.** The adapters return the full response.
+- **Image output.** Images are input only.
+- **A scheduler or a queue.** The harness runs a turn when you call it. Something of yours must call again after a crash.
+- **A "list sessions" method** on stores.
+- **Automatic deletion of old sessions** in any store.
