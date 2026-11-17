@@ -1,59 +1,89 @@
 ---
 title: What is Noetaris Harness?
-description: The TypeScript agent framework built on the formula agent = llm + harness.
+description: A TypeScript framework for building agents. You write the steps and bring the model. The harness runs the loop, keeps the state, and saves the session.
 ---
 
-import { Card, CardGrid, Badge } from '@astrojs/starlight/components';
+import { Card, CardGrid } from '@astrojs/starlight/components';
+import Snippet from '../../components/Snippet.astro';
+import Output from '../../components/Output.astro';
 
-**Noetaris Harness** is a TypeScript agent framework built on one formula:
+**Noetaris Harness** is a TypeScript framework for building agents. It is built on one idea:
 
-```
-agent = llm + harness
-```
+> agent = llm + harness
 
-The **harness** is the reusable artifact: execution loop, state management, routing, and provider abstraction.
-The **LLM** is a swappable commodity — you bring your own.
+The **LLM** is the model. It reads text and writes text. You can swap it.
 
-## Why a harness?
+The **harness** is everything around the model that makes it an agent: the loop that decides what runs next, the state that is carried from step to step, the pauses for a person, the saved sessions. This is the part you keep when the model changes.
 
-Most agent frameworks tangle the execution engine with the LLM client. When the model changes (or the provider changes their API), you rewrite the agent. Noetaris Harness separates these concerns cleanly.
+## What it looks like
+
+An agent is a loop of steps over a state. This one has a single step that asks the model:
+
+<Snippet file="examples/getting-started/first-agent.ts" region="harness" title="first-agent.ts" />
+
+<Snippet file="examples/getting-started/first-agent.ts" region="run" title="first-agent.ts (continued)" />
+
+<Output file="examples/getting-started/first-agent.out.txt" />
+
+Three things to see:
+
+- **The step calls the model, not the harness.** The harness never talks to a model. It runs your steps, and a step uses the model that it finds on `ctx`.
+- **A step returns only what changed.** The harness merges the update into the state.
+- **The route names what happens next.** Here the loop ends. In a real agent it goes on to a tool step and comes back.
+
+## What the harness does for you
 
 <CardGrid>
-  <Card title="Provider-agnostic" icon="puzzle">
-    Agent code depends only on the `LLM` contract from `@noetaris/harness-types`.
-    Swap Anthropic for OpenAI — or Ollama for local runs — without touching agent logic.
+  <Card title="Runs the loop" icon="right-arrow">
+    Steps, routes, parallel branches with a join, and an error path.
   </Card>
-  <Card title="Zero LLM dependency in core" icon="approve-check-circle">
-    `@noetaris/harness` has **zero runtime dependencies**. It never calls the LLM directly.
-    You wire in a provider adapter; the harness calls the contract.
+  <Card title="Keeps the state" icon="document">
+    One typed state. Steps return updates, and reducers say how an update is merged.
   </Card>
-  <Card title="Deterministic by default" icon="seti:test-ts">
-    CI runs samples with mock providers (`MockClaude`, `MockOpenAI`).
-    No API keys needed; results are stable.
+  <Card title="Pauses for people" icon="comment">
+    A step can ask a question and wait. The answer can come days later, in another process.
   </Card>
-  <Card title="Production-ready" icon="rocket">
-    Session stores (in-memory, Postgres, Redis), OpenTelemetry, prompt caching,
-    multi-agent fork/join, and graceful cancellation — all included.
+  <Card title="Saves sessions" icon="seti:db">
+    In memory, in files, in PostgreSQL or in Redis. Several instances can serve the same sessions safely.
+  </Card>
+  <Card title="Works with any model" icon="puzzle">
+    Adapters for Claude, OpenAI, Gemini and Ollama behind one small interface. Or write your own.
+  </Card>
+  <Card title="Lets you look inside" icon="magnifier">
+    Observers, OpenTelemetry traces and metrics, a step-by-step debugger, and playback of recorded sessions.
   </Card>
 </CardGrid>
 
-## The ecosystem
+## What it does not do
 
-| Package | Purpose |
-|---------|---------|
-| `@noetaris/harness` | Execution engine, public API |
-| `@noetaris/harness-types` | Shared LLM type contract (`LLM`, `Message`, `Tool`, …) |
-| `@noetaris/harness-store` | In-memory session store |
-| `@noetaris/harness-store-postgres` | PostgreSQL session store |
-| `@noetaris/harness-store-redis` | Redis session store |
-| `@noetaris/harness-anthropic` | Anthropic Claude adapter |
-| `@noetaris/harness-openai` | OpenAI adapter |
-| `@noetaris/harness-google` | Google Gemini adapter |
-| `@noetaris/harness-ollama` | Ollama adapter |
-| `@noetaris/harness-otel` | OpenTelemetry lifecycle bridge |
-| `@noetaris/harness-mcp` | MCP server integration |
-| `@noetaris/harness-testing` | Testing utilities for harness agents |
+- **It does not hide the model call.** There is no built-in "agent" that you configure. You write the step that calls the model, and you see every message that goes in.
+- **It does not choose your tools, prompts or memory.** Those are your code. The harness gives you the places to put them.
+- **It is not a service.** It is a library. You run it in your own process, behind your own API or queue.
 
-## Next steps
+This is more code at the start than a ready-made agent. In return, nothing in your agent is out of your reach.
 
-- **Want to understand the design?** Read [Architecture](./concepts/architecture/).
+## Is it for you?
+
+It fits when:
+
+- You want to own the agent's loop and see each step.
+- Your agent must pause, continue later, and survive a restart.
+- You may change the model or the provider.
+- You write TypeScript on Node.js 22 or later.
+
+Look elsewhere when you want a finished agent with tools included and little code, or when you do not use TypeScript.
+
+## Small parts
+
+The core package, `@noetaris/harness`, has no runtime dependency. Everything else is a separate package that you add when you need it: a model adapter, a store, tracing, the debugger. [Ecosystem map](./introduction/ecosystem/) shows all of them.
+
+## Where to go next
+
+| You want to | Read |
+|---|---|
+| Run an agent in five minutes | [Installation](./getting-started/installation/), then [Your first agent](./getting-started/first-agent/) |
+| Learn by building a real agent | [Build a coding agent](./tutorial/) |
+| Understand how it works | [Architecture](./concepts/architecture/) and the other concept pages |
+| Solve one problem | The guides, for example [Implement a tool loop](./guides/tools/tool-loop/) |
+| Look something up | [API](./reference/api/) and the other reference pages |
+| Know the limits first | [Limitations](./reference/limitations/) |
