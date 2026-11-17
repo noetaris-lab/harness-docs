@@ -7,7 +7,7 @@ import { LocalFileSessionStore } from '@noetaris/harness-store';
 /** Sessions are saved inside the project, one file per session. */
 export function createSessionStore(root: string): LocalFileSessionStore {
   const dir = join(root, '.coding-agent', 'sessions');
-  // The store does not create its folder.
+  // Make the folder now, so a path that cannot be created fails here and not at the first save.
   mkdirSync(dir, { recursive: true });
   // #region gitignore
   // Keep the agent's own files out of the project's git status.
