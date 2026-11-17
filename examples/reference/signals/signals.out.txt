@@ -1,0 +1,6 @@
+ending                      outcome.signal  state.$error  onRunEnd signal  status phase
+the loop reached an end     approved        null          approved         completed
+a step asked a question     $interrupt      null          $interrupt       paused
+a step threw                $error          Error         $error           paused
+stopped between two steps   null            null          $stopped         paused
+stopped inside a step       $error          AbortError    $error           paused

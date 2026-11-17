@@ -1,0 +1,97 @@
+---
+title: Signals & framework state
+description: Reference of the signals a run can end with, the state keys the harness owns, the phases of a session, and the outcome of each kind of step.
+---
+
+import Output from '../../../components/Output.astro';
+
+Names that start with `$` belong to the harness. This page lists them, and what each ending of a run looks like from outside.
+
+## Signals
+
+A signal is the string a `route` returns. The loop maps it to the next step with `.on(signal).to(step)`, or to an end with `.on(signal).end()`.
+
+| Signal | Who sets it | Means |
+|---|---|---|
+| Any string of yours | A `route` | The loop follows the matching `.on()`. With `.end()`, it is the signal the run ends with. |
+| `$interrupt` | The harness | A step asked a question with `ctx.interrupt`, and the run paused. |
+| `$error` | The harness | A step threw and nothing handled it, or the run could not start on its session. The error is in `state.$error`. |
+| `null` | The harness | The run was stopped between two steps. Only in the outcome. |
+| `$stopped` | The harness | The same ending, as observers see it in `onRunEnd`. |
+
+A route may return `$error` itself, as an ordinary signal with its own `.on('$error')`. To tell a real failure, read `state.$error` in the outcome, or `error` in `onRunEnd`.
+
+A signal with no `.on()` makes the run reject with `UnknownSignalError`.
+
+## Every ending of a run
+
+<Output file="examples/reference/signals/signals.out.txt" />
+
+| Column | Is |
+|---|---|
+| `outcome.signal` | What `await agent.run(...)` gives. |
+| `state.$error` | The error in the outcome's state. |
+| `onRunEnd signal` | What an observer gets. |
+| `status phase` | What `agent.status(sessionId)` says afterwards, with a session store. |
+
+Read the last two rows together. A stop ends the run at the next step boundary with `null`. But when the step listens to `ctx.signal`, the stop makes the step throw an `AbortError`, and the run ends as a failed step.
+
+## Framework state
+
+Three keys are always in the state. Only the harness writes them. A step can read them. If a step's update contains one, that key is ignored.
+
+| Key | Type | Holds |
+|---|---|---|
+| `$error` | `Error \| null` | What the last failed step threw. Set on the error path, `null` otherwise. |
+| `$interrupt` | `{ interruptId, prompt, response? } \| null` | The open question of a paused run. |
+| `$interruptResponses` | `{ [interruptId]: response }` | The answers given so far in this turn. `ctx.interrupt` reads them. |
+
+- They start fresh in each new turn.
+- A `route` sees `$error` only when its step has `optin: '$error'`.
+- In a store that writes JSON, an `Error` in `$error` is loaded back as an empty object. Read the error from the outcome of the run that failed, not from a later load.
+- `setState` of a debug session refuses keys that start with `$`.
+
+## Session phases
+
+`agent.status(sessionId)` returns one of these:
+
+| `phase` | Other fields | Means |
+|---|---|---|
+| `fresh` | | The store has nothing for the session. |
+| `running` | `step` | The newest record is a checkpoint. A run is working, or its process died. Only with `checkpoint: 'step'`. |
+| `paused` | `step`, `signal`, `pendingInterrupts` | The last run did not reach an end: a question, an error, or a stop. |
+| `completed` | `signal` | The last run reached an end of the loop. |
+
+`pendingInterrupts` lists every open question with its `interruptId` and `prompt`. It is empty for a session that paused on an error or a stop. A fork can have several.
+
+A stored run has the phases `running`, `paused` and `completed`. `fresh` is the answer when there is no stored run.
+
+:::note[Current limit]
+The type also has a phase `in-flight`. `agent.status` never returns it: it reads the store only. A run in progress shows as the phase of its last saved record.
+:::
+
+## Step outcomes
+
+Observers (`onStepSettled`), the recorder and debug sessions describe each step with an outcome:
+
+| Outcome | The step |
+|---|---|
+| `ok` | returned an update |
+| `error` | threw |
+| `interrupt` | asked a question and paused |
+| `stopped` | was cut by a stop |
+
+## What `agent.run` does on each phase
+
+| The session is | `agent.run` |
+|---|---|
+| `fresh` | starts the first turn |
+| `completed` | starts a new turn on the stored state |
+| `paused` on a question | resolves with `$error` and `SessionPendingInterruptError` |
+| `paused` on an error or a stop | continues at the step where it paused |
+| `running`, and the claim is free | continues at the checkpoint |
+| claimed by another instance | resolves with `$error` and `SessionBusyError` |
+
+With a `requestId` that the session already ran, `agent.run` returns that request's outcome and runs nothing.
+
+`agent.resume` works only on a session that is paused on the question you name. On any other session it rejects with `NoInterruptError`.
