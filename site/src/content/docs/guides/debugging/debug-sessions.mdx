@@ -1,0 +1,93 @@
+---
+title: Debug sessions & breakpoints
+description: Run an agent one step at a time - hold it before a step, look at the state, set breakpoints, change the state, answer questions, and step into fork branches.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+A debug session is a run that you drive by hand. It holds before each step you choose, shows you the state, and goes on when you say so. This guide shows the commands.
+
+The samples use a small agent with three steps: `score`, `review` and `notify`. `review` asks a person when the score is low.
+
+## Step through a run
+
+`agent.debug` takes the same arguments as `agent.run`. It starts the run and holds it before the first step.
+
+<Snippet file="examples/guides/debugging/debug-sessions/debug.test.ts" region="step" title="debug.ts" />
+
+<Output file="examples/guides/debugging/debug-sessions/step.out.txt" />
+
+Each command resolves with a **stop**: where the run is held now. `dbg.current` is the latest stop. Wait for it once before your first command, so that the run has reached its start.
+
+| A stop of kind | Means | Has |
+|---|---|---|
+| `step` | Held between two steps. | `reason`, `next` (the step about to run), `last` (the step that just settled), `state` |
+| `interrupt` | A step asked a question. | `interruptId`, `prompt`, `pending`, `state` |
+| `end` | The run is over. | `outcome` with `state` and `signal` |
+
+The `reason` of a `step` stop says why it is held: `start`, `step`, `breakpoint`, `resume`, `fork-entry` or `branch-end`.
+
+## Breakpoints
+
+To skip the steps you do not care about, set a breakpoint and continue:
+
+<Snippet file="examples/guides/debugging/debug-sessions/debug.test.ts" region="breakpoint" title="debug.ts" />
+
+A breakpoint holds the run **before** its step. With a condition, it holds only when the condition is true for the state at that moment. A step has one breakpoint at most. `clearBreakpoint(step)` removes it.
+
+`continue()` runs until a breakpoint, a question, or the end.
+
+## See what a step did
+
+A stop's `last` describes the step that just settled: its name, its outcome, the state it saw (`before`), what it returned (`update`), and the signal of its route.
+
+<Snippet file="examples/guides/debugging/debug-sessions/debug.test.ts" region="what-ran" title="debug.ts" />
+
+The state values are copies. You can change them without touching the run.
+
+## Answer a question
+
+A debug session drives the whole turn. When a step asks a question, you answer inside the session:
+
+<Snippet file="examples/guides/debugging/debug-sessions/debug.test.ts" region="interrupt" title="debug.ts" />
+
+<Output file="examples/guides/debugging/debug-sessions/breakpoint.out.txt" title="A low score: breakpoint, question, answer, end" />
+
+After `answer`, the run is held before the step that asked, with the reason `resume`. The step then runs again from its first line, as after any interrupt.
+
+## Change the state
+
+While the run is held at a `step` stop, you can overwrite keys of the state. Use it to try "what if":
+
+<Snippet file="examples/guides/debugging/debug-sessions/debug.test.ts" region="set-state" title="debug.ts" />
+
+`setState` writes the values as they are. Reducers are not applied, and keys that start with `$` are refused.
+
+## Step into a fork
+
+`next()` treats a fork as one step. To look inside, call `stepInto()` when the next step is a fork. Every branch starts and is held at its first step.
+
+| Command | Does |
+|---|---|
+| `stepInto()` | Enters the fork. The first branch is focused. |
+| `frames` | Lists the branches and where each stands. |
+| `focus(path)` | Switches to another held branch. |
+| `next()`, `continue()` | Drive the focused branch only. The others wait. |
+| `continueAll()` | Releases every branch, and resolves with the first stop any of them makes. |
+
+A branch is named by its branch path. When the branch you drive ends, the focus moves to the next held one.
+
+## End the session
+
+`stop()` ends the session at any time. `dbg.done` is a promise of the run's outcome, the same as you get from `await agent.run(...)`.
+
+At a question, `stop()` leaves the question open and saved. You can answer it later with `agent.resume`.
+
+## Rules
+
+- **One command at a time.** A second command while one runs is refused with `DebugCommandError`.
+- **The session is locked.** While it is debugged, `run`, `resume` and `debug` on the same session throw `SessionInDebugError` in this process.
+- **Other processes are kept out only by claims.** With a store that has claims, the debug session keeps its claim alive while it is held. Without claims, another process can start the same session.
+- **Debugging copies the state.** Before every step, the whole state is copied. Debug with small states, and not in production traffic.
+- **Effects are real.** A step that sends a mail sends it in a debug session too.

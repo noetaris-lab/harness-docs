@@ -1,0 +1,4 @@
+step       reason=start last=- next=score state={"income":80000,"score":0,"decision":""}
+step       reason=step last=score next=review state={"income":80000,"score":1,"decision":""}
+step       reason=step last=review next=notify state={"income":80000,"score":1,"decision":"approved"}
+end        signal=done decision="approved, applicant notified"

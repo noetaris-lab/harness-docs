@@ -1,0 +1,5 @@
+step       reason=breakpoint last=score next=review state={"income":10000,"score":0.2,"decision":""}
+           score saw {"income":10000,"score":0,"decision":""} and returned {"score":0.2}
+interrupt  "Score 0.2. Approve anyway?"
+step       reason=resume last=- next=review state={"income":10000,"score":0.2,"decision":""}
+end        signal=done decision="approved by a person, applicant notified"
