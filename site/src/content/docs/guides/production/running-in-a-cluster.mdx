@@ -1,0 +1,88 @@
+---
+title: Running in a cluster
+description: Run several instances of an agent service on the same sessions - the store to use, the options to set, and how each instance should answer when a session is busy.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+
+This guide lists what to set up before more than one process serves the same agent. Each item is short. The reasons are in [Concurrency](../../../concepts/concurrency/) and [Checkpoints](../../../concepts/checkpoints/).
+
+## 1. Use a store with claims
+
+Several processes need a session store that all of them reach, and that has claims: PostgreSQL or Redis. With claims, only one process works on a session at a time.
+
+<Snippet file="examples/guides/persistence/postgres/store.ts" region="open" title="store.ts" />
+
+Create the tables once per deployment, before the instances start. Do not let every instance run the migration at the same moment.
+
+## 2. Name each instance and save after every step
+
+<Snippet file="tutorial/ch-16/src/worker.ts" region="agent-options" title="worker.ts" />
+
+| Option | Set it to | Why |
+|---|---|---|
+| `instanceId` | A name that is different for each process: a host name, a pod name | Stored runs and claims then say who made them. |
+| `checkpoint` | `'step'` | A turn whose process dies continues at the step that was running, not at the start. |
+
+## 3. Choose the claim lifetime
+
+A claim ends by itself when its owner does not renew it. That time is the claim TTL.
+
+| Setting | Where |
+|---|---|
+| For one call | `claimOptions: { ttlMs }` in the resources of `agent.run` |
+| For an agent | `claimOptions: { ttlMs }` in the options of `createAgent` |
+| For a process | The environment variable `HARNESS_CLAIM_TTL_MS` |
+| Default | 30 seconds |
+
+A short TTL means a dead instance is replaced sooner. It also means a slow step loses its claim sooner. Start with the default, and lower it only when the next step is in place.
+
+## 4. Keep the claim alive in long steps
+
+The claim is renewed after each checkpoint. A single step that takes longer than the TTL must renew it itself. Model calls are the usual case:
+
+<Snippet file="tutorial/ch-16/src/agent.ts" region="keep-alive" title="agent.ts" />
+
+Stop the renewal in a `finally` block when the step's work is over. Choose an interval well below the TTL, for example a third of it.
+
+A step that loses its claim is not stopped in the middle. Its next save is refused, and its run ends with `LeaseExpiredError`. What the step did outside the store stays done, so keep long steps alive.
+
+## 5. Answer "busy" with "try again"
+
+An instance that gets a request for a session that another instance holds must not fail the request. It should tell the sender to come back:
+
+<Snippet file="tutorial/ch-16/src/worker.ts" region="busy" title="worker.ts" />
+
+| The run ends with | Meaning | Answer |
+|---|---|---|
+| `$error` with `SessionBusyError` | Another instance works on the session. | "Try again later": 409 or 503 for HTTP, a negative acknowledgement for a queue. |
+| `$error` with `LeaseExpiredError` | This instance lost the session. Its work was not saved. | The same. |
+| `SessionInFlightError`, thrown by `agent.run` | This instance already runs the session. | The same. |
+
+## 6. Give every request an id
+
+"Try again" is only safe when a repeat does not do the work twice. Pass the sender's id as `requestId` with each run. A repeat of a request that has finished then returns its result.
+
+## 7. Make sure something tries again
+
+No instance looks for work that another one dropped. When an instance dies in the middle of a turn, the turn continues only when the request comes again.
+
+| You have | Who tries again |
+|---|---|
+| A queue with acknowledgements | The queue redelivers what was not acknowledged. Acknowledge after the run, not before. |
+| Webhooks | The sender redelivers when it got no success answer. |
+| Direct calls from clients | The client retries. Or you run a job that looks for unfinished sessions. |
+
+## 8. Stop instances gently
+
+On `SIGTERM`, stop the runs in progress with `handle.stop()`, then exit. A stopped run is saved as paused and releases its claim at once, so another instance can continue it without waiting for the TTL.
+
+An instance that is killed without warning keeps its claims until they run out. That is what the TTL is for.
+
+## What you do not have to do
+
+- **Lock sessions yourself.** The claim is the lock.
+- **Route a session to "its" instance.** Any instance can take any request. Sticky sessions are not needed.
+- **Protect the store from a slow instance.** Saves from an instance that lost its claim are refused by the store.
+
+The tutorial runs this setup with two workers and stops one of them in [chapter 16](../../../tutorial/ch-16/).
