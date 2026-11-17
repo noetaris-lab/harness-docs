@@ -1,0 +1,70 @@
+---
+title: Store capabilities
+description: What each session store supports - history, branching, repeated requests, claims and fencing - and what the harness does when a store lacks a method.
+---
+
+import Output from '../../../components/Output.astro';
+
+A session store has two required methods and several optional ones. This page lists which store has which, and what each one gives you. To pick a store, read [Choosing a store](../../guides/persistence/choosing-a-store/).
+
+## The stores
+
+<Output file="examples/guides/persistence/choosing-a-store/capabilities.out.txt" title="Printed from the store classes" />
+
+| Store | Package | Constructor | Data lives |
+|---|---|---|---|
+| `InMemorySessionStore` | `@noetaris/harness-store` | `new InMemorySessionStore()` | in the store object |
+| `LocalFileSessionStore` | `@noetaris/harness-store` | `new LocalFileSessionStore({ dir })` | in files under `dir` |
+| `PostgresSessionStore` | `@noetaris/harness-store-postgres` | `new PostgresSessionStore({ pool })` | in two tables |
+| `RedisSessionStore` | `@noetaris/harness-store-redis` | `new RedisSessionStore({ client, prefix? })` | in two keys per session |
+
+The PostgreSQL and Redis stores do not open or close their connection. You make the `pg` pool or the `ioredis` client, and you end it. Call `migrate()` on the PostgreSQL store before its first use.
+
+## Methods and what they give
+
+| Method | Required | Gives you | Without it |
+|---|---|---|---|
+| `load(agentId, sessionId)` | yes | Sessions, pauses, resumes. | |
+| `save(agentId, sessionId, run, options?)` | yes | The same. Must check the version. | |
+| `loadHistory(agentId, sessionId)` | no | Every stored run of a session. Needed for playback of recordings. | `loadPlayback` throws `PlaybackUnsupportedStoreError`. |
+| `findRequest(agentId, sessionId, requestId)` | no | A repeated `requestId` is recognised also after later requests. | It is recognised only when it is the newest request of the session. |
+| `branch(agentId, sessionId, runId)` | no | A new session from the state of an earlier run. | You cannot branch. |
+| `claim`, `release`, `extendClaim` | no | Only one process works on a session at a time. | Two processes can run the same session. The version check still refuses the second save. |
+| `save` with `options.lease` | with claims | Fencing: a process that lost its claim cannot save. | |
+
+The harness looks at which methods exist, and adapts. It never calls a method that is missing.
+
+## What each feature needs
+
+| You want | The store must have | Stores |
+|---|---|---|
+| Sessions over several turns | `load`, `save` | all |
+| Pause and resume, also in another process | `load`, `save`, and shared storage | local files (same machine), PostgreSQL, Redis |
+| Checkpoints after every step | `load`, `save` | all |
+| Safe repeats of the newest request | `load`, `save` | all |
+| Safe repeats of an older request | `findRequest` | in memory, local files, PostgreSQL |
+| Playback of a recorded session | `loadHistory` | in memory, local files, PostgreSQL |
+| Branching | `branch` | in memory, local files, PostgreSQL |
+| Several instances on the same sessions | claims and fencing | PostgreSQL, Redis |
+| Span links between runs | `load`, `save` | all |
+
+## Behaviour that differs
+
+| | In memory | Local files | PostgreSQL | Redis |
+|---|---|---|---|---|
+| Keeps | every run | every run | every run | the newest run only |
+| Values that JSON cannot hold | kept as they are | changed by JSON | changed by JSON | changed by JSON |
+| Version check | yes | yes | yes | yes |
+| Safe for several processes | no | no | yes | yes |
+| Removes old data by itself | no | no | no | no |
+| A claim ends by itself | | | yes, by its expiry time | yes, by the key's expiry |
+
+"Changed by JSON" means: a `Date` comes back as a string, an `Error` as an empty object, and `undefined` keys are gone.
+
+## Errors a store throws
+
+The harness recognises them by name. See [Errors](../errors/) for when each is thrown: `ConcurrentModificationError`, `LeaseLostError`, `LeaseNotFoundError`, `BranchNotFoundError`.
+
+## Your own store
+
+A store is any object with these methods. It does not extend a class. [Write a custom store](../../guides/persistence/custom-store/) has the rules for each method and tests for them.
