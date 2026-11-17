@@ -1,0 +1,69 @@
+---
+title: Switching & fallback providers
+description: Change the provider of an agent without touching its steps, use different models for different steps, and fall back to a second provider when the first fails.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows three things you can do because steps depend on the `LLM` interface and not on a provider: switch the provider, use several models in one agent, and fall back to another provider on failure.
+
+## Switch the provider
+
+An agent gets its model as a value. To use another provider, give it another value. No step changes.
+
+<Snippet file="examples/guides/providers/assistant.ts" region="agent" title="assistant.ts" />
+
+`createAssistant(new Claude('…'))` and `createAssistant(new Ollama('…'))` are the same agent with different models.
+
+### Choose the provider from the environment
+
+To switch without changing code, read the choice from the environment. This helper imports only the adapter that was asked for, so you install only the ones you use:
+
+<Snippet file="examples/_shared/pick-model.ts" region="pick-model" title="pick-model.ts" />
+
+It is a helper that you own, not part of a package. Copy it and change it: add options for each adapter, or more providers.
+
+### What to check when you switch
+
+The `LLM` interface is the same everywhere. A few things around it are not:
+
+| Check | Why |
+|---|---|
+| Cache points | Anthropic allows 4 in a request, OpenAI 3. Gemini and Ollama ignore them. |
+| Image types | Each provider accepts its own list. `image/png` and `image/jpeg` work everywhere. |
+| Tool calling | Cloud models support it. A local model may not, or only one call at a time. |
+| Token counts for the cache | Not every provider reports them. Code that reads them must accept "unknown". |
+| Adapter options | Options such as `autoCache` or `keepAlive` belong to one adapter. |
+
+## Use different models for different steps
+
+One model for everything is a habit, not a rule. Give the agent a slot for each role:
+
+<Snippet file="examples/guides/providers/switching/two-models.ts" region="two-models" title="two-models.ts" />
+
+`createWriterAgent({ planner: new Claude('…'), writer: new Ollama('…') })` plans with one provider and writes with another. A step uses the slot it needs.
+
+## Fall back to a second provider
+
+A provider can be down, slow or over its limit. A wrapper that implements `LLM` can try a second model when the first fails:
+
+<Snippet file="examples/guides/providers/switching/fallback.ts" region="fallback" title="fallback.ts" />
+
+Use it wherever a model is expected. In this test the primary is a model that always fails, and the backup is a mock:
+
+<Snippet file="examples/guides/providers/switching/switching.test.ts" region="use-fallback" title="Using the fallback" />
+
+<Output file="examples/guides/providers/switching/fallback.out.txt" />
+
+Two details in the wrapper matter.
+
+**It does not fall back after a stop.** When the caller's signal is aborted, the error is passed on. Starting a second call would work against the stop.
+
+**It passes `withTelemetry` on.** Model adapters report each call to observers through that method. A wrapper without it would hide the calls from tracing and from token counting.
+
+### Before you rely on it
+
+- **The backup sees the same messages.** A conversation with tool calls from one provider is sent to the other as it is. The contract makes that work, but a weaker backup may handle it less well.
+- **Costs and limits differ.** A fallback that is used often is a second provider you pay for.
+- **Retry first.** Many failures pass in a second. Wrap each model in a retry with a time limit, and fall back only when that also fails. The tutorial builds all three wrappers in [chapter 10](../../../tutorial/ch-10/).
