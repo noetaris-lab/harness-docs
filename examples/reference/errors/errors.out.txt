@@ -1,0 +1,9 @@
+createAgent without a required slot:   throws MissingSlotError
+createAgent with an unknown slot:      throws UnknownSlotError
+createAgent with a runtime slot:       throws RuntimeSlotInAgentError
+run without a runtime slot:            throws or rejects MissingRuntimeSlotError
+run with an unknown key:               throws or rejects UnknownRunSlotError
+run with a required slot:              throws or rejects RequiredSlotInRunError
+run with an empty sessionId:           throws or rejects InvalidRunResourceError
+a signal with no .on():                rejects UnknownSignalError
+resume with no open question:          rejects NoInterruptError

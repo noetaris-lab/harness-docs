@@ -1,0 +1,56 @@
+import { createAgent, createHarness, field, required, runtime } from '@noetaris/harness';
+import { InMemorySessionStore } from '@noetaris/harness-store';
+import { expect, test } from 'vitest';
+import { saveOutput } from '../../_shared/capture.ts';
+
+const nameOf = (fn: () => unknown): string => {
+  try {
+    fn();
+    return 'nothing thrown';
+  } catch (error) {
+    return (error as Error).name;
+  }
+};
+
+function build(route: () => string = () => 'done') {
+  return createHarness<{ model: string; user: string }>()({ n: field<number>({ default: () => 0 }) })
+    .provide('model', required())
+    .provide('user', runtime())
+    .store({ session: new InMemorySessionStore() })
+    .loop((l) => l.start().step('work', { run: () => ({ n: 1 }), route }).on('done').end());
+}
+
+test('where each kind of error shows up', async () => {
+  const lines: string[] = [];
+  const harness = build();
+  const agent = createAgent('a', harness, { model: 'm' });
+
+  // Mistakes in createAgent are thrown at once.
+  lines.push(`createAgent without a required slot:   throws ${nameOf(() => createAgent('a', harness, {} as never))}`);
+  lines.push(`createAgent with an unknown slot:      throws ${nameOf(() => createAgent('a', harness, { model: 'm', other: 1 } as never))}`);
+  lines.push(`createAgent with a runtime slot:       throws ${nameOf(() => createAgent('a', harness, { model: 'm', user: 'u' } as never))}`);
+
+  // Mistakes in the resources of a run.
+  const how = async (resources: Record<string, unknown>) => {
+    try {
+      const outcome = await agent.run({}, resources);
+      return outcome.signal === '$error' ? `resolves with $error: ${(outcome.state.$error as Error).name}` : `resolves with ${outcome.signal}`;
+    } catch (error) {
+      return `throws or rejects ${(error as Error).name}`;
+    }
+  };
+  lines.push(`run without a runtime slot:            ${await how({})}`);
+  lines.push(`run with an unknown key:               ${await how({ user: 'u', other: 1 })}`);
+  lines.push(`run with a required slot:              ${await how({ user: 'u', model: 'm' })}`);
+  lines.push(`run with an empty sessionId:           ${await how({ user: 'u', sessionId: '' })}`);
+
+  // A mistake in the loop: a signal with no route.
+  const broken = createAgent('b', build(() => 'nope'), { model: 'm' });
+  lines.push(`a signal with no .on():                ${await broken.run({}, { user: 'u' }).then(() => 'resolves', (error: Error) => `rejects ${error.name}`)}`);
+
+  // resume with nothing to resume.
+  lines.push(`resume with no open question:          ${await agent.resume(true, 'no-such-session', 'q').then(() => 'resolves', (error: Error) => `rejects ${error.name}`)}`);
+
+  expect(lines.join('\n')).toContain('MissingSlotError');
+  saveOutput(import.meta.url, 'errors', lines.join('\n'));
+});
