@@ -1,0 +1,3 @@
+{"type":"session","sessionId":"debug-order-1","agentId":"orders","runs":2,"steps":4,"traced":true,"warnings":[]}
+{"type":"value","index":1,"which":"after","key":"total","value":20}
+{"type":"error","command":"bogus","message":"unknown command \"bogus\""}

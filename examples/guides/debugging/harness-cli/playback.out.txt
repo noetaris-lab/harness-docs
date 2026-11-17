@@ -1,0 +1,13 @@
+session debug-order-1  agent orders  ·  2 runs, 4 steps
+run 0  <run 1>  record  version v1  end: $interrupt
+>    0  price               ok            1ms
+ ~   1  discount            ok            1ms
+     2  confirm             interrupt     1ms   answered
+run 1  <run 2>  record  version v1  resumed from <run 1>  end: done
+     3  confirm             ok            1ms   retry of #2
+#1  discount  (run 0)
+outcome    ok   1ms   next: {"kind":"step","name":"confirm"}
+patches    before this step: total
+update     {"total":20}
+scope: top level
+(no change)

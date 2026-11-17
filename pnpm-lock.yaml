@@ -110,6 +110,9 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
     devDependencies:
+      '@noetaris/harness-cli':
+        specifier: ^0.1.0
+        version: 0.1.0(@noetaris/harness-recorder@0.1.1(patch_hash=9457deb7d5c498c78fffd8e958a2eed7bc08985e25c9bdc51dad8de359cd4018)(@noetaris/harness@0.13.0))(@noetaris/harness@0.13.0)
       '@noetaris/harness-testing':
         specifier: ^0.5.0
         version: 0.5.0(@noetaris/harness@0.13.0)

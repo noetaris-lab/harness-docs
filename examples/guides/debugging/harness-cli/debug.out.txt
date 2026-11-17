@@ -1,0 +1,24 @@
+session debug-order-1  agent orders
+stopped: start  ·  top level  ·  run <run 1>
+next  price
+  discount
+stopped: breakpoint  ·  top level  ·  run <run 1>
+last  price        ok         1ms  next: {"kind":"step","name":"discount"}
+  ~ total   0 → 43
+next  discount
+scope: top level
+items     ["tea","cup","pot"]
+total     43
+approved  false
+~ total   43 → 20
+stopped: step  ·  top level  ·  run <run 1>
+last  discount     ok         1ms  next: {"kind":"step","name":"confirm"}
+next  confirm
+stopped: interrupt  ·  top level  ·  run <run 1>
+last  confirm      interrupt  1ms  next: {"kind":"pause"}
+interrupt  charge  prompt: "Charge 20?"
+stopped: resume  ·  top level  ·  run <run 2>
+next  confirm
+ended: done  ·  run <run 2>
+last  confirm      ok         1ms  next: {"kind":"end"}  signal: done
+  ~ approved false → true

@@ -1,0 +1,171 @@
+---
+title: The harness CLI
+description: Debug an agent and play back recorded sessions from the terminal - the config file, harness inspect, harness debug, harness playback, and scripting with JSON output.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+The `harness` command gives you a prompt over a live run or over a recorded session. It is the terminal form of two things you can also do in code: [debug sessions](../debug-sessions/) and [playback](../record-and-playback/).
+
+| Command | Does |
+|---|---|
+| `harness inspect` | Loads your config and says what it provides. |
+| `harness debug` | Runs the agent step by step. |
+| `harness playback` | Opens a recorded session and moves through its steps. Nothing runs again. |
+
+## 1. Install
+
+```sh
+pnpm add -D @noetaris/harness-cli
+pnpm add @noetaris/harness @noetaris/harness-recorder
+```
+
+Both peer packages are needed, also when you only use `debug`. TypeScript config files work without further setup.
+
+## 2. Write a config file
+
+The CLI does not know your agent. A config file tells it. Name it `harness.config.ts` and put it where you run the command, or pass its path as the first argument.
+
+This one is for the order agent of [Record & playback](../record-and-playback/):
+
+<Snippet file="examples/guides/debugging/harness-cli/harness.config.ts" region="config" title="harness.config.ts" />
+
+| Field | Needed by | Is |
+|---|---|---|
+| `agent` | `debug` | The agent from `createAgent`. |
+| `schema` | `playback` | The schema you gave to `createHarness`, for its reducers. |
+| `sessionStore` | `playback` | A session store with `loadHistory`. |
+| `traceStore` | `playback` | The trace store the recorder writes to. |
+| `agentId` | `playback` | The agent id, when there is no `agent`. |
+| `resources` | `debug` | A function that returns the resources of the run. |
+| `version` | `playback` | Compared with the version of each recorded run. |
+| `close` | all | Called once when the command ends. Flush a recorder or close a pool here. |
+
+Every field is optional. The default export is the object, or a function that returns it. A function runs once per command, so it can read the environment and open connections.
+
+The CLI does not record by itself. To play a debug run back later, the agent must have a recorder, as this one has.
+
+The config is loaded, not type-checked. Run your type check yourself.
+
+## 3. Check it
+
+```sh
+ORDERS_DATA_DIR=./data pnpm exec harness inspect
+```
+
+<Output file="examples/guides/debugging/harness-cli/inspect.out.txt" />
+
+The last two lines say whether `debug` and `playback` can run, or what is missing. Use `inspect` first when a command complains about the config.
+
+A config that fails says where and why:
+
+<Output file="examples/guides/debugging/harness-cli/error.out.txt" />
+
+The CLI does not read `.env` files by itself. Pass `--env-path <file>` to load one before the config is read.
+
+## 4. Debug a run
+
+```sh
+pnpm exec harness debug --session debug-order-1 --input '{"items":["tea","cup","pot"]}'
+```
+
+The agent runs inside the CLI's process, held before its first step. You type commands at the prompt. The run below got these commands, one after the other:
+
+```text
+break discount
+c
+state
+set total 20
+n
+c
+answer true
+c
+```
+
+<Output file="examples/guides/debugging/harness-cli/debug.out.txt" title="What the CLI printed" />
+
+Read it from the top:
+
+1. The run is held at its start. `break discount` sets a breakpoint, and `c` continues to it.
+2. The stop banner shows the step that just ran (`price`), what it changed (`total` from 0 to 43), and the step that comes next.
+3. `state` prints the state. `set total 20` changes it before `discount` runs: a "what if" for a smaller order.
+4. `n` runs one step. With a total of 20, `discount` leaves it alone.
+5. `c` runs to the question of `confirm`. `answer true` answers it, and the run is held before `confirm` runs again.
+6. The last `c` runs to the end.
+
+The run ids and the durations in the output are replaced by fixed values, because they differ on every run.
+
+### Commands of `debug`
+
+| Command | Short | Does |
+|---|---|---|
+| `next` | `n` | Runs one step. A fork counts as one step. |
+| `continue` | `c` | Runs to a breakpoint, a question or the end. |
+| `into` | `i` | Enters the fork ahead and holds every branch at its first step. |
+| `continue all` | `ca` | Releases every held branch. |
+| `break <step> [when <expr>]` | | Stops before a step. With `when`, only if the expression over `state` is true. |
+| `clear <step>`, `breaks` | | Removes a breakpoint. Lists them. |
+| `show`, `state`, `update` | | Show the stop, the state, the last step's update. |
+| `state before`, `state diff`, `state after <key>` | | The state before the last step, what it changed, one value in full. |
+| `set <key> <json>` | | Overwrites one key of the state. |
+| `frames`, `focus <path>` | | Lists the fork branches. Moves to another one. |
+| `interrupts`, `answer [<id>] <json>` | | Lists the open questions. Answers one. |
+| `stop`, `quit`, `help` | | Ends the session. Leaves. Lists the commands. |
+
+Values are JSON: `answer "yes"`, not `answer yes`.
+
+A breakpoint condition is a JavaScript expression with one variable, `state`, for example `break review when state.total > 100`.
+
+## 5. Play back a session
+
+```sh
+pnpm exec harness playback --session debug-order-1
+```
+
+This opens the session that the debug run above recorded. The commands were `steps`, `show 1` and `state diff`:
+
+<Output file="examples/guides/debugging/harness-cli/playback.out.txt" />
+
+The list has every step of every run. `confirm` is there twice: the attempt that paused, and the retry after the answer. The marks in the first column are `>` for the current step and `~` for a step that had a `set` before it.
+
+`show 1` moves to step 1 and prints it. The line `patches` tells that the state was changed by hand before this step.
+
+### Commands of `playback`
+
+| Command | Does |
+|---|---|
+| `runs` | Lists the runs of the session. |
+| `steps [run <n>]` | Lists the steps, of the session or of one run. |
+| `show [i]` | Shows a step and moves there. |
+| `next`, `prev`, `goto <i\|name>` | Move to another step. `goto <name>` searches forward. |
+| `state [before\|after\|diff] [i] [key]` | The state around a step, or what the step changed. |
+| `update [i]` | What a step returned, in full. |
+| `warnings [i]` | What did not line up in the recording. |
+
+Playback creates new store objects in the CLI's process. So the stores must read storage that outlives your agent's process: files or a database. An in-memory store is empty there.
+
+## Scripts and JSON
+
+Both prompts read one command per line from standard input. So you can pipe a script in:
+
+```sh
+printf '%s\n' 'state after 1 total' 'bogus' | pnpm exec harness playback --session debug-order-1 --json
+```
+
+With `--json`, every command prints exactly one JSON object on one line, errors too. Each object has a `type`.
+
+<Output file="examples/guides/debugging/harness-cli/json.out.txt" />
+
+| Exit code | When |
+|---|---|
+| `0` | The command finished. |
+| `1` | A runtime error. Or, with commands piped in, a command that failed. |
+| `2` | A usage error or a config error. |
+
+## Limits
+
+- **Local only.** `debug` runs the agent in the CLI's process. It cannot attach to an agent that runs in a server.
+- **Do not debug live production sessions.** Debug a copy, or a test session.
+- **Effects are real.** A step that sends a mail sends it under `harness debug` too.
+- **Plain text.** No colours and no pager. Long values are cut in overviews. Ask for a key to see its full value.
