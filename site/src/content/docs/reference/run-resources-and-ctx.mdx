@@ -1,0 +1,121 @@
+---
+title: Run resources & ctx
+description: Reference of what you pass to agent.run and agent.resume, the options of createAgent, and what a step finds on ctx.
+---
+
+This page lists three things: the options of an agent, the resources of a run, and the `ctx` of a step. The values hold for `@noetaris/harness` 0.13.
+
+## Agent options
+
+The fourth argument of `createAgent(id, harness, slots, options)`. They apply to every run of the agent.
+
+| Option | Type | Meaning |
+|---|---|---|
+| `instanceId` | string | A name for this process or replica. Written to stored runs, and given to observers. |
+| `stores` | object | Store objects for store slots that the harness declared with `required()`, for example `{ session: myStore }`. |
+| `claimOptions` | `{ ttlMs }` | The default lifetime of a claim. `ttlMs` must be a finite number above 0. |
+| `observer` | `Observer` | An observer for every run, resume and debug session of the agent. |
+| `onObserverError` | function | Gets the errors that observer hooks throw. Default: `console.error`. |
+| `checkpoint` | `'off'` \| `'step'` | `'step'` saves the session after every finished top-level step. Default: `'off'`. Ignored without a session store. |
+
+A wrong value makes `createAgent` throw `InvalidAgentOptionError` or `InvalidClaimOptionsError`.
+
+## Run resources
+
+The second argument of `agent.run(input, resources)` and `agent.debug(input, resources)`. It holds two kinds of keys.
+
+**Your own keys** are the values of the slots that the harness declared with `runtime()`. A key that the harness does not know is an error, and so is a missing `runtime()` value.
+
+**Reserved keys** are read by the framework. They never appear on `ctx`:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `sessionId` | string | The conversation. A random id when absent. Also given to steps as `ctx.sessionId`. |
+| `requestId` | string | This turn, and its idempotency key. Needs a session store. |
+| `signal` | `AbortSignal` | Aborting it stops the run. |
+| `listeners` | `{ [event]: (payload) => void }` | Functions for events that steps emit with `ctx.emit`, by event name. |
+| `events` | object | Callbacks of the framework. See below. |
+| `observer` | `Observer` | An observer for this run. Composed on top of the agent's observer, never in place of it. |
+| `onObserverError` | function | Gets the errors of observer hooks for this run. |
+| `claimOptions` | `{ ttlMs }` | The lifetime of the claim for this run. |
+| `checkpoint` | `'off'` \| `'step'` | Overrides the agent's option for this run. |
+| `parentRunId` | string | The run id of the caller, when this run is a sub agent. Given to observers. |
+
+`sessionId` and `requestId` must be non-empty strings when given. Otherwise `run` throws `InvalidRunResourceError`. The same error is thrown for a `checkpoint` that is neither `'off'` nor `'step'`.
+
+The claim lifetime is resolved in this order: the run's `claimOptions`, the agent's `claimOptions`, the environment variable `HARNESS_CLAIM_TTL_MS`, then 30 000 ms.
+
+### `events`
+
+| Callback | Called |
+|---|---|
+| `onBeforeStep(name, state)` | Just before a step runs. |
+| `onAfterStep(name, state)` | Just after a step succeeded and its update was applied. |
+| `onComplete(state, signal)` | When the loop reaches an end. Not for a pause. |
+| `onError(error, stepName)` | When a step throws, before the error is routed. |
+| `onInterrupt(prompt, interruptId)` | When a step's question pauses the run. |
+| `onStoreError(error, phase)` | When the session store fails. `phase` is `load`, `persist`, `claim` or `checkpoint`. |
+
+The return values are ignored. For new code, an observer gives you more than these callbacks. `onStoreError` has no observer hook, so it is the one to keep.
+
+## Resume resources
+
+The fourth argument of `agent.resume(response, sessionId, interruptId, resources)`. It takes fewer keys than `run`:
+
+| Key | Meaning |
+|---|---|
+| `observer`, `onObserverError` | As for `run`. |
+| `claimOptions` | As for `run`. A later `handle.resume()` on the returned handle uses it again. |
+| `checkpoint` | As for `run`. |
+| `parentRunId` | As for `run`, for this resumed run only. |
+| `events.onStoreError` | The only callback of `events` that is read. |
+
+:::note[Current limits]
+`agent.resume` does not take values for `runtime()` slots, a `signal`, or `listeners`. A resumed run has only the resources that were given to `createAgent`.
+:::
+
+## The run handle
+
+`agent.run` and `agent.resume` return a handle at once, before the run has done anything.
+
+| Member | Does |
+|---|---|
+| `await handle` | Resolves with the outcome: `{ state, signal }`. |
+| `handle.stop()` | Stops the run. It settles at the next step boundary, or sooner when the step listens to `ctx.signal`. |
+| `handle.resume(response, interruptId)` | Answers a question of the run in the same process. Returns a handle for the continued run. |
+
+`signal` in the outcome is the signal of the loop's end, `$interrupt`, `$error`, or `null` for a run that was stopped between two steps.
+
+The promise rejects only for a mistake in the loop definition or in a callback, such as a signal with no route. A step that throws does not reject it.
+
+## Other agent methods
+
+| Method | Returns |
+|---|---|
+| `agent.id` | The id given to `createAgent`. |
+| `agent.status(sessionId)` | Where the session stands: `fresh`, `running`, `paused` (with the step and the open questions) or `completed` (with the signal). |
+| `agent.debug(input, resources)` | A debug session: the run is held before its first step. |
+
+## ctx
+
+The second argument of a step's `run` function. It has your slots and the framework's own members.
+
+**Your slots:** every key declared with `provide`, with the value from the harness, from `createAgent` (`required()`), or from the run's resources (`runtime()`). A model adapter on a slot is connected to the run's observer for you.
+
+**The framework's members:**
+
+| Member | Type | Meaning |
+|---|---|---|
+| `ctx.agentId` | string | The agent's id. |
+| `ctx.sessionId` | string | The session of this run. |
+| `ctx.runId` | string | The id of this run. A resumed run has a new one. |
+| `ctx.signal` | `AbortSignal` | Aborts when the run is stopped. Pass it to model calls and to `fetch`. |
+| `ctx.interrupt(prompt, id?)` | `Promise<unknown>` | Asks a question. The first time, it pauses the run. After the answer, the step runs again and the call returns the answer. |
+| `ctx.emit(name, payload?)` | `void` | Sends an event to the run's `listeners` and to the observer's `onEvent`. |
+| `ctx.within(type, payload, fn)` | `Promise<T>` | Runs `fn` inside the observer's scope for an event the step already emitted. Returns the result of `fn`. `runTool` calls it for you. |
+| `ctx.keepAlive()` | `Promise<void>` | Extends the session's claim once. |
+| `ctx.keepAlive({ every })` | `() => void` | Extends the claim every `every` milliseconds. Returns the function that stops it. Call that in `finally`. |
+
+A `route` function gets no `ctx`. It gets only the state.
+
+Without a session store, or with a store without claims, `ctx.keepAlive` does nothing.
