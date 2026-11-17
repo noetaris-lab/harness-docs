@@ -1,0 +1,93 @@
+---
+title: Anthropic
+description: Use Claude models in a harness agent with the Anthropic adapter - setup, options, prompt caching, images, and the mock for tests.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to use Anthropic's Claude models as the model of an agent. You need an Anthropic API key.
+
+## Install
+
+<Snippet file="examples/getting-started/install.sh" region="anthropic" title="" />
+
+The adapter reads the key from the environment variable `ANTHROPIC_API_KEY`.
+
+## Create the model
+
+<Snippet file="examples/guides/providers/anthropic/setup.ts" region="create" title="setup.ts" />
+
+`new Claude(model)` takes the name of a Claude model. The result implements `LLM`, the interface your steps use.
+
+## Use it in an agent
+
+Nothing in the agent names the provider. The model is one value:
+
+<Snippet file="examples/guides/providers/assistant.ts" region="agent" title="assistant.ts" />
+
+Pass `createModel('<model name>')` to `createAssistant`. To switch providers later, you change that one call.
+
+## Options
+
+The second argument of `new Claude` sets how the adapter calls the API:
+
+<Snippet file="examples/guides/providers/anthropic/setup.ts" region="options" title="setup.ts" />
+
+| Option | Meaning | Default |
+|---|---|---|
+| `apiKey` | The API key. | `ANTHROPIC_API_KEY` |
+| `temperature` | Sampling temperature, from 0 to 1. | Anthropic's default |
+| `maxTokens` | The most tokens the model may write in one call. | `4096` |
+| `topP` | Top-p sampling. | Anthropic's default |
+| `thinking` | Extended thinking, with a token budget. | off |
+| `autoCache` | Marks every request for caching up to its last block. | `false` |
+| `cacheTtl` | How long cache entries live: `points` for `cachePoint` marks, `auto` for `autoCache`. Each is `'5m'` or `'1h'`. | `'5m'` for both |
+| `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. They may hold private data. | `false` |
+
+### Extended thinking
+
+<Snippet file="examples/guides/providers/anthropic/setup.ts" region="thinking" title="setup.ts" />
+
+## Prompt caching
+
+Anthropic caches only where a request asks for it. You have two ways to ask, and they work together:
+
+- **`cachePoint: true`** on a content block, in the system prompt or in a user message. Use it at the end of the part that never changes.
+- **`autoCache: true`** on the adapter. It marks the end of every request, so a growing conversation is cached as it grows.
+
+Three rules of Anthropic apply. The adapter checks them before it sends anything, and throws a clear error:
+
+| Rule | If you break it |
+|---|---|
+| At most 4 cache marks in one request. `autoCache` uses one of them. | `Too many cache points for Anthropic: …` from `invoke` |
+| A longer lifetime must come before a shorter one. `autoCache` is always last. | `Invalid cacheTtl for Anthropic: …` from the constructor, for `points: '5m'` with `auto: '1h'` |
+| A mark finds an older entry only within the 20 blocks before it. | No error. The cache is missed. Add a `cachePoint` part-way through a long turn. |
+
+A good setting for an agent is `{ autoCache: true, cacheTtl: { points: '1h', auto: '5m' } }`, with one `cachePoint` at the end of the system prompt.
+
+The response's `usage` always has `cacheReadTokens` and `cacheWriteTokens`, and `cacheWriteTokensByTtl` splits the written part into `'5m'` and `'1h'`.
+
+## Images
+
+A user message can carry images as content blocks. Anthropic accepts `image/jpeg`, `image/png`, `image/gif` and `image/webp`. Any other type is refused before the request is sent:
+
+`Unsupported image media type "image/bmp" for Anthropic. Supported: image/jpeg, image/png, image/gif, image/webp.`
+
+## Cancel a call
+
+Pass a signal with the call: `ctx.model.invoke(messages, { signal: ctx.signal })`. When the signal aborts, the adapter closes the request and `invoke` rejects with the signal's reason.
+
+## Test with the mock
+
+`MockClaude` takes the place of `Claude` in tests. It returns the responses you give it, in order, and needs no key:
+
+<Snippet file="examples/guides/providers/anthropic/setup.ts" region="mock" title="setup.ts" />
+
+<Output file="examples/guides/providers/anthropic/mock.out.txt" />
+
+The mock also records `lastMessages` and `lastOptions`, so a test can check what a step sent.
+
+:::note
+The cache behaviour on this page comes from the adapter's source and its own tests. The samples of these docs were not run against Anthropic's API.
+:::
