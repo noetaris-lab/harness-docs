@@ -1,0 +1,12 @@
+the writer paused: signal $interrupt
+  question: Use the paid archive for "tide pools"?
+  id: article-1:research:paid
+the writer ended: signal done, draft "Draft based on 3 articles about tide pools"
+what ran:
+  run of writer started
+  writer started the step research
+  run of researcher started, its parent is a run of the writer
+  run of writer started
+  writer started the step research
+  run of researcher started, its parent is a run of the writer
+  researcher searched (paid sources)

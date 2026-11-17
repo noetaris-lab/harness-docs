@@ -1,0 +1,124 @@
+---
+title: Sub agents
+description: How one agent calls another - what a sub agent is, its own session, how a pause and an error come back to the caller, and how runs are linked.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains how an agent uses another agent. Read it when one loop grows too large, when part of the work needs a different model or prompt, or when you want to keep one conversation small.
+
+## A sub agent is an agent
+
+The harness has no special object for a sub agent. A **sub agent** is an ordinary agent that another agent's step calls with `agent.run`.
+
+| It has | Meaning |
+|---|---|
+| Its own harness, or the same one with other values | Its own loop, prompt, tools and model. |
+| Its own state | Nothing is shared with the caller. Data goes in as input and comes back as a result. |
+| Its own session | It can be saved, paused and continued on its own. |
+
+So calling a sub agent looks like calling any async function from a step. What makes it more than a function is the third row: the callee can pause.
+
+```mermaid
+sequenceDiagram
+  participant C as Caller's step
+  participant S as Sub agent
+  participant P as Person
+  C->>S: run(input, { sessionId })
+  S-->>C: outcome: $interrupt (a question)
+  C-->>P: the caller pauses with that question
+  P->>C: answer (the caller's step runs again)
+  C->>S: resume(answer)
+  S-->>C: outcome: done, result
+```
+
+The caller's step is in the middle. It hands the question up and the answer down.
+
+## Why use one
+
+- **A smaller context.** A sub agent works in its own conversation. The caller's conversation gets the result, not the twenty messages that led to it.
+- **A different setup.** A narrow job can use a cheaper model, fewer tools and a shorter prompt.
+- **Reuse.** The same sub agent can serve several callers.
+
+The cost is that the caller knows only what the sub agent returns. Put everything it needs into its input.
+
+## Three things the caller must do
+
+The harness runs the sub agent like any agent. It does nothing to connect the two runs. The calling step does that, in three ways.
+
+### Give the sub agent a stable session id
+
+The calling step may run again, because of a replay or after a crash. If each attempt made up a new session id, each attempt would start a new sub agent.
+
+Build the id from things that do not change between attempts: the caller's session id and a name for this call.
+
+### Make the call safe to repeat
+
+Before running the sub agent, ask where its session stands. If it has completed, read the result and run nothing.
+
+### Pass a pause up
+
+When a sub agent pauses, its `agent.run` resolves with the signal `$interrupt`. It does not throw, and the caller does not pause by itself. The caller's step must call `ctx.interrupt` with the sub agent's question.
+
+That pauses the caller. When the caller is resumed, its step runs again, `ctx.interrupt` returns the answer, and the step gives it to the sub agent with `agent.resume`.
+
+All three are in one function:
+
+<Snippet file="examples/concepts/sub-agents/call-sub-agent.ts" region="call" title="call-sub-agent.ts" />
+
+The loop inside the function reads the status, acts, and reads the status again. It handles a sub agent that asks several questions, one after the other.
+
+## In a step
+
+Here is a sub agent that asks before it uses a paid source:
+
+<Snippet file="examples/concepts/sub-agents/call-sub-agent.ts" region="researcher" title="call-sub-agent.ts" />
+
+And an agent whose step calls it:
+
+<Snippet file="examples/concepts/sub-agents/call-sub-agent.ts" region="writer" title="call-sub-agent.ts" />
+
+The sub agent reaches the step as a value on `ctx`, like a model or a tool.
+
+<Snippet file="examples/concepts/sub-agents/call-sub-agent.ts" region="run" title="call-sub-agent.ts" />
+
+<Output file="examples/concepts/sub-agents/call-sub-agent.out.txt" />
+
+Read the list at the end:
+
+- The writer's step started twice. That is the replay after your answer.
+- The researcher had two runs: the one that paused, and the one that continued with the answer.
+- The search itself happened once.
+
+The id of the question the caller asked is built from the sub session and the sub agent's own id. Two sub agents with a question called `paid` cannot be confused.
+
+## When the sub agent fails
+
+A sub agent that hits an error also resolves: its outcome has the signal `$error`. The calling step decides what that means. The function above throws the error, so the caller's step fails like any step. Another caller could return a text for its model, or try a different sub agent.
+
+## Linking the runs
+
+Two runs of two agents are two separate things for an observer. To show that one started the other, pass the caller's run id as `parentRunId` in the sub agent's resources. The function above does that.
+
+<Snippet file="examples/concepts/sub-agents/call-sub-agent.ts" region="lineage" title="call-sub-agent.ts" />
+
+The observer sees it on the sub agent's run. Tracing tools use it to draw the sub agent's work inside the caller's.
+
+## Several sub agents at once
+
+It is tempting to start several sub agents with `Promise.all` in one step. It works until one of them pauses: the whole step pauses and later runs again, with all of its calls.
+
+Put each sub agent in its own branch of a fork instead. Each branch is saved on its own, and after a pause only the branch that paused runs again.
+
+## Current limits
+
+:::note
+A sub agent that is resumed with `agent.resume` does not get `runtime()` resources and takes no `listeners`. Give a sub agent its model with `required()`. If you forward its events to the caller, the events of a resumed run are missing.
+:::
+
+The tutorial builds two sub agents this way in [chapter 8](../../tutorial/ch-08/) and runs them in parallel in [chapter 9](../../tutorial/ch-09/).
+
+## Why the harness does not do this for you
+
+A built-in "call sub agent" would have to decide things that depend on your agent: how the session id is formed, what the result is, what a failure means, whether a question goes to the same person. The parts it would use, `status`, `interrupt` and `resume`, are public. So the pattern is a short function that you own and can change.
