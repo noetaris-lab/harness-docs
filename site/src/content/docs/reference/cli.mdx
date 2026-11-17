@@ -1,0 +1,192 @@
+---
+title: CLI
+description: Reference of the harness command - usage, options, the config file, the commands of the debug and playback prompts, JSON output types and exit codes.
+---
+
+import Output from '../../../components/Output.astro';
+
+The `harness` command comes with `@noetaris/harness-cli`. For a walk through it, read [The harness CLI](../../guides/debugging/harness-cli/).
+
+## Usage
+
+```text
+harness inspect  [config] [--agent <id>] [--json] [--env-path <path>]
+harness debug    [config] [--session <id>] [--input <json> | --input-file <path>] [--json] [--env-path <path>]
+harness playback [config] --session <id> [--agent <id>] [--json] [--env-path <path>]
+```
+
+| Command | Does |
+|---|---|
+| `inspect` | Loads the config, and prints what it provides and which commands are ready. |
+| `debug` | Runs the config's agent under `agent.debug()`, held before its first step, and reads commands. |
+| `playback` | Opens a recorded session with `loadPlayback()` and reads commands. Nothing runs again. |
+
+## Options
+
+| Option | Commands | Meaning |
+|---|---|---|
+| `--session <id>` | `playback` (required), `debug` | The session to open, or to run in. `debug` makes a new id without it. |
+| `--input <json>` | `debug` | The initial state, as a JSON object. Default: `{}`. |
+| `--input-file <path>` | `debug` | The initial state, from a JSON file. Not together with `--input`. |
+| `--agent <id>` | `playback`, `inspect` | The agent id for playback. Default: the config's `agent.id`, else `agentId`. |
+| `--json` | all | Print results as JSON, one object per line. |
+| `--env-path <path>` | all | Load environment variables from a file before the config is read. Repeatable. |
+| `-h`, `--help` | | Show the help. |
+| `-v`, `--version` | | Show the version. |
+
+A flag that a command does not read is a usage error.
+
+With several `--env-path` files, a later file wins over an earlier one. A variable that is already set in the shell wins over every file. The CLI never loads `.env` by itself.
+
+## The config file
+
+`[config]` is the path of the config file. Without it, the CLI looks in the current folder for `harness.config.ts`, `harness.config.mts`, `harness.config.js` and `harness.config.mjs`, in this order.
+
+The default export is a config object, or a function that returns one. The function may be async. It runs once per command. `defineConfig()` gives types and returns its argument unchanged.
+
+| Field | Type | Used by |
+|---|---|---|
+| `agent` | The `Agent` from `createAgent()` | `debug`. `playback` takes its id when there is no `--agent`. |
+| `agentId` | string | `playback`, when there is no `agent`. |
+| `schema` | The schema given to `createHarness` | `playback`, to merge updates with their reducers. |
+| `sessionStore` | A `SessionStore` with `loadHistory` | `playback` |
+| `traceStore` | The `TraceStore` the recorder writes to | `playback` |
+| `resources` | `() => object`, may be async | `debug`: the resources of the run. |
+| `version` | string | `playback`: compared with the version of each recorded run. |
+| `close` | `() => void`, may be async | Every command: called once at the end, also after an error. |
+
+- Every field is optional. Each command checks only the ones it needs.
+- An unknown key or a field of the wrong shape is a config error.
+- TypeScript configs are transpiled, not type-checked.
+- Relative paths inside the config are relative to the current folder.
+- The CLI adds `sessionId` and `signal` to what `resources()` returns. `resources()` must not return a `signal`.
+
+## `harness inspect`
+
+Prints one `key: value` line per field. `-` means absent. `*` marks schema keys with a reducer.
+
+<Output file="examples/guides/debugging/harness-cli/inspect.out.txt" />
+
+It exits 0 when the config loads, also when a command is not ready.
+
+## `harness debug`
+
+The agent runs inside the CLI's process. The CLI records nothing by itself.
+
+### Commands
+
+| Command | Alias | Does |
+|---|---|---|
+| `next` | `n` | Run one step of the focused frame. A whole fork counts as one step. |
+| `into` | `i` | Enter the fork ahead. Every branch is held at its first step. |
+| `continue` | `c` | Run the focused frame to a breakpoint or its end. |
+| `continue all` | `ca` | Release every held frame. |
+| `stop` | | End the session. |
+| `break <step> [when <expr>]` | | Stop before a step, when the expression over `state` is true. |
+| `clear <step>` | | Remove the breakpoint on a step. |
+| `breaks` | | List the breakpoints. |
+| `show [--stack]` | | Show the stop and the last step: its update, error and fork branches. |
+| `state [before\|after\|diff] [key]` | | Show the state after (default) or before the last step, or what it changed. With a key, its full value. |
+| `update [key]` | | Print the last step's update in full. |
+| `set <key> <json>` | | Set a state key of the focused frame. |
+| `frames` | | List the frames. |
+| `focus <path>` | | Focus a held frame: `web`, `a/b`, or `top`. |
+| `interrupts` | | List the interrupts the run waits on. |
+| `answer [<id>] <json>` | | Answer an interrupt. Default: the first one. |
+| `help` | | List the commands. |
+| `quit` | | Stop the session and leave. |
+
+- Values are strict JSON.
+- A breakpoint condition is a JavaScript expression with one variable, `state`. It is compiled when you type it. If it throws during the run, the run stops there.
+- `set` overwrites the value without a reducer, works only at a step stop, and refuses `$` keys.
+- A command that fails prints `error: …`, and nothing changes.
+
+### The stop banner
+
+<Output file="examples/guides/debugging/harness-cli/debug.out.txt" />
+
+| Line | Tells |
+|---|---|
+| `stopped: <reason> · <frame> · run <id>` | Why it stopped: `start`, `step`, `breakpoint`, `resume`, `fork-entry`, `branch-end` or `interrupt`. In which frame. At the end: `ended: <signal>`. |
+| `last` | The step that just settled: outcome, duration, where it routes, its signal. |
+| `~`, `+`, `-` | What that step changed, added or removed. At most 10 lines. Values are cut at 120 characters. |
+| `next` | The step that runs next. |
+
+### Ctrl+C
+
+| Where | The CLI |
+|---|---|
+| On a terminal, while a command runs | Stops the run. The prompt stays. |
+| On a terminal, at the prompt | Stops the session and leaves. |
+| With commands piped in | Stops the run and leaves. |
+
+## `harness playback`
+
+Needs from the config: `sessionStore` with `loadHistory`, `traceStore`, an agent id, and `schema`.
+
+### Commands
+
+| Command | Does |
+|---|---|
+| `runs` | List the runs of the session. |
+| `steps [run <n>]` | List the steps, or the steps of one run. |
+| `show [i] [--stack]` | Show a step (default: the current one) and move there. |
+| `next` / `prev` | Move to the next or the previous step. |
+| `goto <i\|name>` | Move to step `i`, or to the next step with that name. |
+| `state [before\|after\|diff] [i] [key]` | Show the state after (default) or before a step, or what it changed. With a key, its full value. |
+| `update [i]` | Print a step's update in full. |
+| `warnings [i]` | List the warnings, or those of step `i`. |
+| `help` | List the commands. |
+| `quit` | End the session. |
+
+The current step starts at 0. A command with an index works on that step and moves there.
+
+### The step list
+
+<Output file="examples/guides/debugging/harness-cli/playback.out.txt" />
+
+| Mark | Means |
+|---|---|
+| `>` | The current step. |
+| `~` | A debug `set` was made before this step. |
+| `!` | Records were lost before this step. |
+| `answered` | The attempt of a step that paused on an interrupt. |
+| `retry of #n` | The run of that step after the answer. |
+
+Branch steps are indented and carry their branch path. The fork step comes after its branches.
+
+## JSON output
+
+With `--json`, every command prints exactly one JSON object on one line. Every object has a `type`.
+
+<Output file="examples/guides/debugging/harness-cli/json.out.txt" />
+
+| `type` | Printed by |
+|---|---|
+| `session` | Opening. `debug` adds the first `stop`. |
+| `stop` | `debug`: `next`, `into`, `continue`, `continue all`, `answer`, `stop`, `focus`, `show` |
+| `step`, `steps`, `runs`, `warnings` | `playback`: `show`, `next`, `prev`, `goto`; `steps`; `runs`; `warnings` |
+| `state`, `diff`, `value`, `update` | `state`, `state diff`, `state … <key>`, `update` |
+| `set`, `frames`, `interrupts`, `breakpoints` | `debug`: `set`, `frames`, `interrupts`, and `break`, `clear`, `breaks` |
+| `help` | `help` |
+| `error` | Any command that failed: `command`, `message`, and `reason` when the debug API refused it. |
+
+`quit` and the end of the input print nothing.
+
+## Exit codes
+
+| Code | When |
+|---|---|
+| `0` | The command finished. On a terminal, also when some prompt commands failed. |
+| `1` | A runtime error: thrown by your config, a store or `close()`. A debug session that broke. Or, with commands piped in, any command that failed. |
+| `2` | A usage error: unknown command or flag, bad `--input`. Or a config error: file not found, wrong export, missing or invalid field. |
+
+A run that ends with an error of your agent is not a failure of the CLI. The exit code does not change.
+
+## Limits
+
+- `debug` runs the agent inside the CLI's process. It cannot attach to an agent in a server.
+- A session under debug is locked only inside the CLI's process. Another process is kept out only by store claims.
+- Debug copies the state before every step it runs.
+- In-memory stores cannot be played back from the CLI. Sessions in the Redis store cannot be played back at all.
+- Plain text only: no colours, no pager.
