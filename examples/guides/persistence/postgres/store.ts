@@ -1,0 +1,82 @@
+import { createAgent, createHarness, field, type SessionStore } from '@noetaris/harness';
+import { PostgresSessionStore } from '@noetaris/harness-store-postgres';
+import pg from 'pg';
+
+// #region open
+/** Opens the store on a PostgreSQL database. Call `close` when the program ends. */
+export function openStore(connectionString: string) {
+  // The store uses a pool that you create, and that you close.
+  const pool = new pg.Pool({ connectionString });
+  const store = new PostgresSessionStore({ pool });
+  return { store, pool, close: () => pool.end() };
+}
+// #endregion open
+
+// #region migrate
+/** Creates the store's tables when they are missing. Run it once, before the workers start. */
+export async function migrate(connectionString: string): Promise<void> {
+  const { store, close } = openStore(connectionString);
+  try {
+    await store.migrate();
+  } finally {
+    await close();
+  }
+}
+// #endregion migrate
+
+// #region agent
+/** A job that takes a moment, so that two workers can meet on the same session. */
+export function createWorker(store: SessionStore, instanceId: string) {
+  const harness = createHarness()({
+    log: field<string[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }),
+  })
+    .store({ session: store })
+    .loop((l) =>
+      l
+        .start()
+        .step('work', {
+          run: async () => {
+            await new Promise((done) => setTimeout(done, 100));
+            return { log: [`${instanceId} worked`] };
+          },
+          route: () => 'done',
+        })
+        .on('done')
+        .end(),
+    );
+  return createAgent('job', harness, {}, { instanceId });
+}
+// #endregion agent
+
+// #region demo
+export async function demo(connectionString: string, sessionId: string): Promise<void> {
+  const a = openStore(connectionString);
+  const b = openStore(connectionString);
+  try {
+    // Two workers, each with its own pool, as two processes would have.
+    const first = createWorker(a.store, 'worker-a').run({}, { sessionId });
+    await new Promise((done) => setTimeout(done, 30));
+    const busy = await createWorker(b.store, 'worker-b').run({}, { sessionId });
+    console.log(`worker-b while worker-a works: ${busy.signal} (${(busy.state.$error as Error).name})`);
+
+    console.log(`worker-a: ${(await first).signal}`);
+    const second = await createWorker(b.store, 'worker-b').run({}, { sessionId });
+    console.log(`worker-b afterwards: ${second.signal}, log ${JSON.stringify(second.state.log)}`);
+
+    // Every run is a row. The history is the rows of one session, oldest first.
+    const history = await b.store.loadHistory('job', sessionId);
+    console.log(`history: ${history.map((run) => `v${run.version} ${run.phase} by ${run.metadata?.instanceId}`).join(', ')}`);
+
+    const rows = await b.pool.query(
+      'select version, request_id from session_runs where agent_id = $1 and session_id = $2 order by version',
+      ['job', sessionId],
+    );
+    console.log(`rows in session_runs: ${rows.rowCount}`);
+    const claims = await b.pool.query('select count(*)::int as open from session_claims where session_id = $1', [sessionId]);
+    console.log(`open claims after the runs: ${claims.rows[0].open}`);
+  } finally {
+    await a.close();
+    await b.close();
+  }
+}
+// #endregion demo

@@ -1,0 +1,75 @@
+---
+title: PostgreSQL store
+description: Save sessions in PostgreSQL with harness-store-postgres - setup, migration, what is stored, and what several workers get from it.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to keep sessions in a PostgreSQL database. It is the store to use when several processes share sessions: it has history, branching, repeated-request lookup, claims and fencing.
+
+## Install
+
+<Snippet file="examples/guides/persistence/postgres/commands.sh" region="install-postgres" title="" />
+
+`pg` is a peer dependency: the store uses the pool that your application creates.
+
+## Open the store
+
+<Snippet file="examples/guides/persistence/postgres/store.ts" region="open" title="store.ts" />
+
+The store does not own the pool. You create it, with the settings your application needs, and you close it. You can share one pool between the store and the rest of your code.
+
+Give the store to the harness as usual, with `.store({ session: store })`.
+
+## Create the tables
+
+<Snippet file="examples/guides/persistence/postgres/store.ts" region="migrate" title="store.ts" />
+
+`migrate()` creates two tables if they are missing. Running it again changes nothing.
+
+:::caution[Current limit]
+Do not let several processes run `migrate()` at the same moment. Two that start together both try to create the tables, and one fails with the PostgreSQL error `23505`. Run the migration once, for example as a step of your deployment, before the workers start. If your workers must migrate themselves, try again after that error.
+:::
+
+## What is stored
+
+| Table | One row for | Columns |
+|---|---|---|
+| `session_runs` | each saved run | `agent_id`, `session_id`, `version`, `run_id`, `request_id`, and `run`: the stored run as JSON text |
+| `session_claims` | each session that is being worked on | `agent_id`, `session_id`, `nonce`, `instance_id`, `expires_at` |
+
+The primary key of `session_runs` is the agent, the session and the version. That key is what makes the version check safe: two saves of the same version cannot both succeed.
+
+Rows are never removed by the store. A long session, or one that saves a checkpoint after every step, has many rows. Decide how long you keep sessions, and delete old rows with a job of your own.
+
+The state is saved as JSON. Keep it plain data, and keep large values such as images out of it.
+
+## Several workers
+
+With this store, a run claims its session before it starts. A second worker that asks for the same session is told that it is busy:
+
+<Snippet file="examples/guides/persistence/postgres/store.ts" region="agent" title="store.ts" />
+
+<Snippet file="examples/guides/persistence/postgres/store.ts" region="demo" title="store.ts" />
+
+This output comes from a run against a real PostgreSQL database:
+
+<Output file="examples/guides/persistence/postgres/demo.out.txt" />
+
+- `worker-b` did not run while `worker-a` worked. Its outcome is `$error` with `SessionBusyError`.
+- Afterwards it ran on top of `worker-a`'s result.
+- The history shows who saved what: each stored run carries the `instanceId` of its worker.
+- No claim is left when the runs are over.
+
+You wrote no code for this. A claim lives 30 seconds by default, or the value of `HARNESS_CLAIM_TTL_MS`, and a worker that dies loses it when that time is over. For how claims, keep-alive and fencing work, read [Concurrency](../../../concepts/concurrency/).
+
+## Checklist for production
+
+- Run `migrate()` once per deployment, not in every worker.
+- Size the pool for your workers: each run uses a connection for short moments, at its start, at each save and at its end.
+- Give each worker an `instanceId`, so stored runs and claims say who made them.
+- Answer `SessionBusyError` with "try again later", and give requests a `requestId` so that a repeat is safe.
+- Plan how old sessions are deleted.
+
+The tutorial runs two workers on this store in [chapter 16](../../../tutorial/ch-16/).

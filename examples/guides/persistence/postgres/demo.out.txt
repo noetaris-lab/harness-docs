@@ -1,0 +1,6 @@
+worker-b while worker-a works: $error (SessionBusyError)
+worker-a: done
+worker-b afterwards: done, log ["worker-a worked","worker-b worked"]
+history: v0 completed by worker-a, v1 completed by worker-b
+rows in session_runs: 2
+open claims after the runs: 0
