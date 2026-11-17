@@ -1,0 +1,6 @@
+event: progress
+data: {"message":"asking the model"}
+
+event: result
+data: {"status":"answered","answer":"We open at nine."}
+

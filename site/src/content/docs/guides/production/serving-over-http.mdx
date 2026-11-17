@@ -1,0 +1,96 @@
+---
+title: Serving over HTTP
+description: Put a harness agent behind an HTTP API - a turn per request, status codes for each outcome, answers to open questions, progress events, and a clean shutdown.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to offer an agent as an HTTP service. The sample uses Node's own `http` module, so nothing here depends on a web framework. The same handlers fit into any of them.
+
+## The shape of the API
+
+| Request | Does | Harness call |
+|---|---|---|
+| `POST /sessions/:id/messages` | Sends a message: one turn | `agent.run` |
+| `POST /sessions/:id/answers` | Answers an open question | `agent.resume` |
+| `GET /sessions/:id` | Tells where the session stands | `agent.status` |
+| `POST /sessions/:id/stream` | A turn with progress events | `agent.run` with `listeners` |
+
+The session id is in the URL. The client chooses it, or your API hands one out. Use a session store, so that a session lives longer than one request.
+
+## One turn per request
+
+<Snippet file="examples/guides/production/serving-over-http/server.ts" region="messages" title="server.ts" />
+
+The handler sends only the new message. The store has the rest of the conversation.
+
+The header `Idempotency-Key` becomes the `requestId`. A client that sends the same request again, after a timeout for example, gets the answer of the first time, and the agent does not work twice.
+
+<Output file="examples/guides/production/serving-over-http/turn.out.txt" />
+
+## A status code for each outcome
+
+`agent.run` resolves also when something went wrong, so the handler reads the outcome and chooses the answer:
+
+<Snippet file="examples/guides/production/serving-over-http/server.ts" region="outcome" title="server.ts" />
+
+| Outcome | Status | The client should |
+|---|---|---|
+| The loop's own end signal | `200` | Show the answer. |
+| `$interrupt` | `202` | Show the questions, and post an answer. |
+| `$error` with `SessionPendingInterruptError` | `409` | Answer the open question first. |
+| `$error` with `SessionBusyError` | `409` | Try again shortly. |
+| `$error` from a step | `502` | Try again. The session is saved. |
+| A stop | `503` | Try again. The turn continues. |
+
+Send a `requestId` with every request you may repeat. Then "try again" is always safe.
+
+## Questions and answers
+
+A turn that pauses is not an error. The handler answers `202` with the open questions, and the request ends. No connection is held open while a person decides.
+
+<Snippet file="examples/guides/production/serving-over-http/server.ts" region="answers" title="server.ts" />
+
+<Output file="examples/guides/production/serving-over-http/approval.out.txt" />
+
+The handler checks the status before it resumes. An answer to a question that is not open, such as a repeated request, gets `409` and changes nothing.
+
+Any instance of your service can take the answer, also after a restart. The paused run is in the store.
+
+:::note[Current limit]
+A run that is resumed with `agent.resume` gets no `runtime()` resources. Give the agent its model with `required()`, as the sample does, so that a resumed run has it.
+:::
+
+## Where a session stands
+
+<Snippet file="examples/guides/production/serving-over-http/server.ts" region="status" title="server.ts" />
+
+A client that lost its connection can ask for the status, and for the open questions of a paused session.
+
+## Progress while a turn runs
+
+A turn can take a while. Server-sent events let the client show what happens. The step emits events with `ctx.emit`, and the handler writes each one to the response:
+
+<Snippet file="examples/guides/production/serving-over-http/server.ts" region="stream" title="server.ts" />
+
+<Output file="examples/guides/production/serving-over-http/stream.out.txt" title="Response body" />
+
+When the client closes the connection, the handler stops the run. A stopped run is saved, so nothing is lost if the client comes back.
+
+## Shut down cleanly
+
+When the service is asked to stop, do not kill runs in the middle. Keep track of the runs in progress, and stop them:
+
+<Snippet file="examples/guides/production/serving-over-http/server.ts" region="track" title="server.ts" />
+
+<Snippet file="examples/guides/production/serving-over-http/server.ts" region="shutdown" title="server.ts" />
+
+Call `stopRuns()` when the process gets `SIGTERM`, then close the server. Each stopped run is saved as paused. The client gets `503`, sends the request again, and another instance continues the turn.
+
+## Before production
+
+- **Several instances.** Use a store with claims, such as PostgreSQL. Then two instances cannot run the same session at once.
+- **Long turns.** A turn that takes minutes should not be one HTTP request. Accept the message, answer `202`, run the turn in the background, and let the client poll the status.
+- **Authorisation.** Check that the caller may use the session id in the URL. A session id is not a secret.
+- **Limits.** Limit the size of a message and the number of requests per caller. Each request can start model calls that cost money.

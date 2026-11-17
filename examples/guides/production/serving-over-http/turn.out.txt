@@ -1,0 +1,4 @@
+POST /sessions/s1/messages {"text":"When do you open?"}
+  -> 200 {"status":"answered","answer":"We open at nine."}
+GET  /sessions/s1
+  -> 200 {"phase":"completed","signal":"answered"}

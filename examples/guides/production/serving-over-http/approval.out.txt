@@ -1,0 +1,6 @@
+POST /sessions/s2/messages {"text":"I want a refund."}
+  -> 202 {"status":"waiting","questions":[{"interruptId":"refund","prompt":{"question":"Approve this refund?","message":"I want a refund."}}]}
+POST /sessions/s2/messages {"text":"Hello?"}
+  -> 409 {"status":"waiting"}
+POST /sessions/s2/answers {"interruptId":"refund","answer":true}
+  -> 200 {"status":"answered","answer":"Your refund is on its way."}
