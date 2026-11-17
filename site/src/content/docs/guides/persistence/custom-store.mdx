@@ -1,0 +1,105 @@
+---
+title: Write a custom store
+description: Save sessions in your own storage - the two required methods, the version check, history, repeated requests, claims and fencing, and tests for each rule.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+
+This guide shows how to write a session store for storage that the existing stores do not cover. The sample keeps everything in two `Map` objects, so you can read the rules without a database in the way. Each rule comes with a test.
+
+## What a store is
+
+A store is an object with two required methods and a few optional ones. The harness checks which optional methods exist, and turns features on and off to match.
+
+| Method | Required | Gives you |
+|---|---|---|
+| `load`, `save` | yes | Sessions |
+| `loadHistory` | no | Reading earlier runs, playback of recordings |
+| `findRequest` | no | Recognising a late repeat of an earlier request |
+| `branch` | no | New sessions from earlier states |
+| `claim`, `release`, `extendClaim` | no | Safe use by several processes |
+
+Start with the two required ones. Add the others when you need what they give.
+
+The store saves and loads `StoredRun` objects. It does not need to understand them. It needs four of their fields: `agentId` and `sessionId` to find a session, `version` for the check below, and `requestId` for `findRequest`.
+
+## Load and save
+
+<Snippet file="examples/guides/persistence/custom-store/map-store.ts" region="required" title="map-store.ts" />
+
+### The version check
+
+Every stored run has a `version`. The first run of a session has 0, and each save is one higher than the last. `save` must refuse any other version.
+
+This one rule is what keeps two writers from overwriting each other. It must be **atomic**: reading the newest version and writing the new run must be one step that no other writer can get between. In a database that is a transaction, a unique key on session and version, or a compare-and-set.
+
+The error must have the name `ConcurrentModificationError`. The harness recognises it by that name, not by its class:
+
+<Snippet file="examples/guides/persistence/custom-store/map-store.ts" region="errors" title="map-store.ts" />
+
+### Copies, not references
+
+`load` must return data the caller can change without changing the store, and `save` must not keep a reference to the object it was given. Storage that serialises, such as a database, does this by itself. The sample uses `structuredClone`.
+
+Most stores write JSON. Then a value that JSON cannot hold comes back changed: a `Date` as a string, an `Error` as an empty object. Say so in your store's documentation.
+
+## History and repeated requests
+
+<Snippet file="examples/guides/persistence/custom-store/map-store.ts" region="history" title="map-store.ts" />
+
+A store that keeps every run can offer both methods cheaply. A store that keeps only the newest run can offer neither. Then leave them out, and the harness adapts: a repeated `requestId` is then recognised only when it belongs to the newest run.
+
+Do not add a method that returns wrong answers. A missing method is a clear statement.
+
+## Claims
+
+Claims let several processes use the same sessions. A claim says: this session is held by one caller until a time.
+
+<Snippet file="examples/guides/persistence/custom-store/map-store.ts" region="claims" title="map-store.ts" />
+
+| Method | Rule |
+|---|---|
+| `claim` | Return a lease, or `null` while another claim is alive. An expired claim counts as free. Reading the old claim and writing the new one must be atomic. |
+| `extendClaim` | Move the end of the claim. Throw when the claim is no longer the caller's. |
+| `release` | Remove the caller's claim. Never throw. Never remove a claim that belongs to someone else. |
+
+The lease you return has `agentId`, `sessionId`, `expiresAt` and `token`. The token is yours: any value that lets you recognise this claim later. Use a new random value for each claim, and compare tokens, never times.
+
+Let claims expire by themselves. A process that dies cannot release anything.
+
+## Fencing
+
+A process can be slower than its own claim. Its claim expires, another process takes the session, and the first one is still working. It is stale.
+
+To stop a stale process from saving, the harness passes the lease with every save a run makes while it holds a claim. A store with claims must check it, as the `save` method above does:
+
+- If `options.lease` is given and the session's claim is not that lease, write nothing and throw an error with the name `LeaseLostError`.
+- Do this check **before** the version check, and in the same atomic step.
+
+A store that has `claim` but ignores the lease in `save` gives a false sense of safety. Implement both or neither.
+
+## Test the rules
+
+These tests state the contract. Run them against your store:
+
+<Snippet file="examples/guides/persistence/custom-store/map-store.test.ts" region="contract" title="map-store.test.ts" />
+
+Then run a real agent on it. These two tests cover turns, a repeated request, a pause and a resume, a busy session, and a stale process:
+
+<Snippet file="examples/guides/persistence/custom-store/map-store.test.ts" region="with-agent" title="map-store.test.ts" />
+
+If your storage is shared between machines, also test with two real processes. A `Map` cannot show what a network does to "one step".
+
+## Branching
+
+`branch(agentId, sessionId, runId)` creates a new session that starts from the state of one stored run, and returns the new session's id. The sample leaves it out.
+
+If you add it, the first record of the new session must be a completed run with no step to continue from, with the source run's final state, and with `branchedFrom` pointing at the source. The local file store is a short implementation to read.
+
+## Checklist
+
+- `save` checks the version atomically and throws `ConcurrentModificationError`.
+- `load` returns `null` for an unknown session, and a copy otherwise.
+- Optional methods are present only when they are correct.
+- With claims: tokens are random, claims expire, `release` never throws, and `save` is fenced with `LeaseLostError`.
+- Your documentation says what the store does to values that are not plain data.
