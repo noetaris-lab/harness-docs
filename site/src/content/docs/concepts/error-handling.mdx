@@ -1,0 +1,135 @@
+---
+title: Error handling
+description: What happens when something fails in a harness agent - step errors, graph errors, forks, sub agents, sessions, stores and observers, and where each one is handled.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains what the harness does when something fails, and where you can step in. Read it when you decide how your agent should react to errors, or when a run ends in a way you did not expect.
+
+## Two kinds of failure
+
+The harness treats a failure in one of two ways. Everything on this page follows from the difference.
+
+| | An error of the run | An error in the definition or the call |
+|---|---|---|
+| Examples | A model call fails. A tool throws. A step has a bug. | A route returns a signal no transition handles. A slot is missing. |
+| Meaning | The agent hit a problem while it worked. | The program is wrong. |
+| What `agent.run` does | Resolves. The outcome tells you what happened. | Throws or rejects. |
+| The session | Is saved, and can continue. | Is not the issue. Fix the code. |
+
+A run that hits a problem is still a run with a state worth keeping. So a step that throws does not reject the promise. You always get an outcome, and with a store the session is saved.
+
+## When a step throws
+
+A step can throw at any time. There are three places to handle it, from closest to farthest.
+
+```mermaid
+flowchart TD
+  T[A step throws] --> Q1{Does its route opt in?}
+  Q1 -->|yes| R[The step's route decides]
+  Q1 -->|no| Q2{Does the loop have onError?}
+  Q2 -->|yes| E[The error step runs]
+  Q2 -->|no| P[The run pauses with $error]
+```
+
+In every case the update of the failed attempt is discarded. A step that throws has changed nothing in the state.
+
+### Nobody handles it
+
+<Snippet file="examples/concepts/error-handling/levels.ts" region="unhandled" title="levels.ts" />
+
+<Output file="examples/concepts/error-handling/unhandled.out.txt" />
+
+The run ends with the signal `$error`, and the error is in `state.$error`. The session is paused at the step that failed. When you run the session again, that step runs again.
+
+This default is safe, and often enough: a failed turn can be tried again without losing what came before.
+
+### The step's own route handles it
+
+Normally a route is not called when its step throws. A step can ask for it with `optin: '$error'`. Its route then runs after a success and after a failure, and sees `state.$error`:
+
+<Snippet file="examples/concepts/error-handling/levels.ts" region="route" title="levels.ts" />
+
+<Output file="examples/concepts/error-handling/route.out.txt" />
+
+Use this when the answer to an error depends on the step: try again, take another path, or give up with a signal of your own.
+
+### The loop handles it
+
+`.onError(step)` names one step for every error that no route handled:
+
+<Snippet file="examples/concepts/error-handling/levels.ts" region="on-error" title="levels.ts" />
+
+<Output file="examples/concepts/error-handling/on-error.out.txt" />
+
+The error step reads `state.$error`, writes what it wants to keep, and its route ends the run with a normal signal. The session is completed, not paused, and `$error` is `null` in the outcome.
+
+:::note[Current limit]
+Copy what you need from `state.$error` in the error step. A session store that saves JSON keeps an `Error` object as `{}`, so its message is gone when a paused session is loaded again.
+:::
+
+## Inside a fork
+
+When a step in one branch throws and nothing in the branch handles it, the fork fails fast. The other branches are stopped, and the fork as a whole counts as a failed step. From there the same three places apply: the loop's error step, or a pause with `$error`.
+
+Branches that were paused on a question are dropped with the fork.
+
+## A sub agent that fails
+
+A sub agent is called with `agent.run` from inside a step. Like every run, it resolves with an outcome. If the sub agent hit an error, the outcome says `$error`, and nothing is thrown into the calling step.
+
+So the calling step must look at the outcome and decide: return a message for the model, try again, or throw to fail itself. The tutorial does the first in [chapter 8](../../tutorial/ch-08/).
+
+## Errors in the definition
+
+These are bugs, and they reject or throw.
+
+| Error | When | Thrown by |
+|---|---|---|
+| `LoopValidationError` | The graph is malformed. | `harness.loop(...)`, at once |
+| `UnknownSignalError` | A route returned a signal with no transition. | The run rejects. |
+| `NoNextStepError` | A step without a route has nowhere to go. | The run rejects. |
+| `MissingReducerError` | Two fork branches wrote the same field, and the field has no reducer. | The run rejects. |
+| `MissingSlotError` and its relatives | A provider value is missing, or given in the wrong place. | `createAgent(...)` or `agent.run(...)` |
+
+A rejected run fired its observer hooks first, so traces and recordings are complete.
+
+## Errors about the session
+
+Some errors are not about your steps but about the state of the session. They tell the caller what to do instead.
+
+| Error | Meaning | How it arrives | What to do |
+|---|---|---|---|
+| `SessionPendingInterruptError` | The session waits for an answer. | `$error` in the outcome | Call `resume` with the answer. |
+| `SessionBusyError` | Another process holds the session. | `$error` in the outcome | Try again later. |
+| `LeaseExpiredError` | This process lost the session to another one. | `$error` in the outcome | Nothing. The other process continues. |
+| `SessionInFlightError` | This agent object already runs the session. | `agent.run` throws | Wait for the first call. |
+| `NoInterruptError` | `resume` was called, and there is no such open question. | `resume` fails | Check `agent.status` first. |
+| `StoreLoadError` | The store could not load or claim the session. | `$error` in the outcome | Try again. The cause is in `error.cause`. |
+
+## Errors around the run
+
+Two helpers of a run can fail without being part of it: the store and the observers.
+
+<Snippet file="examples/concepts/error-handling/levels.ts" region="around" title="levels.ts" />
+
+<Output file="examples/concepts/error-handling/around.out.txt" />
+
+**Observers never break a run.** An observer that throws is cut off from that call, the error goes to `onObserverError`, and the run goes on.
+
+**A store that cannot save is reported, and the run keeps its outcome.** The error goes to `events.onStoreError` with a phase: `load`, `claim`, `checkpoint` or `persist`. In the sample the run still ends with `done`.
+
+But nothing was saved, so the next turn will not see this one. If your callers rely on saved sessions, treat `onStoreError` as an alarm.
+
+## Choosing where to handle
+
+| The failure | Handle it |
+|---|---|
+| A tool fails | In the step that runs tools: give the error text to the model. |
+| A model call is slow or flaky | Around the model: time limit, retry, fallback. |
+| One step has a special way to recover | In that step's route, with `optin: '$error'`. |
+| Anything else | In the loop's error step, or let the run pause. |
+
+The closer to the cause you handle an error, the more you know about it. The farther away, the fewer places you have to write. The tutorial builds all four in [chapter 10](../../tutorial/ch-10/).

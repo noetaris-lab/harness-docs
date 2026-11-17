@@ -1,0 +1,1 @@
+signal done, result: ok after 3 tries, $error: null

@@ -1,0 +1,3 @@
+observer error reported: the metrics client crashed
+store error reported (persist): the database is not reachable
+signal done, result: ok

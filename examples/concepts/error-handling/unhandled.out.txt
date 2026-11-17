@@ -1,0 +1,3 @@
+first run:  signal $error, $error: the service is down (try 1)
+status:     {"phase":"paused","step":"work","signal":"$error","pendingInterrupts":[]}
+second run: signal done, result: ok after 2 tries
