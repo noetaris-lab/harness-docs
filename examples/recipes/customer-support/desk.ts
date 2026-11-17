@@ -1,5 +1,5 @@
 // #region setup
-import type { SessionStore } from '@noetaris/harness';
+import { SessionInFlightError, type SessionStore } from '@noetaris/harness';
 import type { LLM, Message } from '@noetaris/harness-types';
 import { createSupportAgent, type ApprovalRequest } from './agent.ts';
 import type { Shop } from './shop.ts';
@@ -78,7 +78,13 @@ export function createDesk(model: LLM, shop: Shop, store: SessionStore, instance
       const open = status.phase === 'paused' && status.pendingInterrupts.some((item) => item.interruptId === interruptId);
       // Someone else already decided, or the request is unknown.
       if (!open) return { status: 'failed', error: 'this request is not open' };
-      return toReply(ticketId, await agent.resume(approve, ticketId, interruptId));
+      try {
+        return toReply(ticketId, await agent.resume(approve, ticketId, interruptId));
+      } catch (error) {
+        // This process already resumes the ticket: two decisions came at the same moment.
+        if (error instanceof SessionInFlightError) return { status: 'try-again' };
+        throw error;
+      }
     },
     // #endregion approvals
   };

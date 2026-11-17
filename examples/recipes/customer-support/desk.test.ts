@@ -63,6 +63,19 @@ test('a decision that comes twice is refused the second time', async () => {
   expect(refunds()).toEqual(['A-17']);
 });
 
+test('two decisions at the same moment: one resumes the turn, the other is told to try again', async () => {
+  const { shop, refunds } = createFakeShop();
+  const desk = createDesk(scripted(refundScript('A-17', 'Done.'), { latencyMs: 30 }), shop, new ClaimingMemoryStore());
+  await desk.customerSays('ticket-1', 'm1', 'Refund order A-17, please.');
+
+  const replies = await Promise.all([desk.staffDecides('ticket-1', 'refund-A-17', true), desk.staffDecides('ticket-1', 'refund-A-17', true)]);
+  const later = await desk.staffDecides('ticket-1', 'refund-A-17', true);
+
+  expect(replies.map((reply) => reply.status).sort()).toEqual(['answered', 'try-again']);
+  expect(later).toEqual({ status: 'failed', error: 'this request is not open' });
+  expect(refunds()).toEqual(['A-17']);
+});
+
 test('a message that is delivered twice gets the same answer and runs once', async () => {
   const { shop } = createFakeShop();
   const model = scripted([callTools([{ name: 'find_order', input: { orderId: 'B-02' } }]), say('Your cups are on their way.'), say('never used')]);

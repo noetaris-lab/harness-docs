@@ -141,7 +141,7 @@ The staff screen lists the open questions with what the model asked for. A decis
 The desk checks that the question is still open before it resumes. This check refuses a decision that comes later. Two clicks at the same moment can both pass it, and then something else stops the second one:
 
 - **On two instances**, the store's claim. The second resume gets `try-again`, and afterwards it finds the question closed. A store without claims does not give this protection.
-- **In one process**, the harness. A second `agent.resume` for a session that this process already runs throws `SessionInFlightError`. Catch it in your service and answer "try again".
+- **In one process**, the harness. A second `agent.resume` for a session that this process already runs throws `SessionInFlightError`. The desk catches it and answers `try-again`.
 
 If both fail, the refund key is the last guard: the shop pays once.
 

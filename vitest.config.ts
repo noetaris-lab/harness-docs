@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
-// One test run for the whole workspace. Tests use mock providers only:
-// no network, no API keys.
+// One test run for the whole workspace. Tests use mock providers only: no API keys,
+// and no network beyond servers that a test starts itself on localhost.
 export default defineConfig({
   test: {
     include: [
