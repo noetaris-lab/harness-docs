@@ -1,0 +1,32 @@
+---
+title: Next steps
+description: Choose what to read after your first agent - the tutorial, the concepts, the guides or the reference.
+---
+
+You have run [your first agent](../first-agent/). This page helps you choose where to go next. The docs have four kinds of pages, and each kind answers a different need.
+
+| You want to | Read | What you get |
+|---|---|---|
+| Learn by building something real | **Tutorial: build a coding agent** | One project across 16 chapters. It starts as a small coding agent on the command line and ends as workers behind a queue. |
+| Understand how the harness works | **Concepts** | One idea per page: the loop, state, interrupts, sessions, concurrency. Each page explains why it works this way. |
+| Solve one problem now | **Guides** | Short, direct pages: connect a provider, add a store, serve over HTTP, set up tracing, write tests. |
+| Look something up | **Reference** | Complete lists: the API, errors, events, environment variables, what each provider and store supports. |
+
+## A good order for most readers
+
+1. Do the first chapters of the tutorial. They add tools, state and a session store to an agent like the one you just built.
+2. When a chapter makes you ask "why?", read the concept page it links to.
+3. Come back to the guides when you build your own agent.
+
+## What the first agent did not show
+
+The first agent is one step with one model call. Real agents need more, and the harness has a part for each need:
+
+| Need | Part of the harness |
+|---|---|
+| Call tools and loop until the work is done | Steps, routes and signals |
+| Keep a conversation between runs | Session stores |
+| Ask a person before a risky action | Interrupts |
+| Split work between agents, or do work in parallel | Sub agents, fork and join |
+| Run many workers safely | Claims and checkpoints |
+| See what happened inside a run | Observers, OpenTelemetry, recording and playback |
