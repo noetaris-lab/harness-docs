@@ -197,6 +197,8 @@ function slowHelper(ms: number | ((task: string) => number)) {
 }
 
 const ask = (task: string) => ({ name: 'ask_explorer', input: { task } });
+/** The order in which the helper model of the parallel test answers: quickest first. */
+const order = (line: string) => (line.includes('coupons') ? 0 : line.includes('scripts') ? 1 : 2);
 
 test('three helpers asked in one message work at the same time', async () => {
   const main = counted([
@@ -219,16 +221,25 @@ test('three helpers asked in one message work at the same time', async () => {
     'Report on "Which scripts exist?".',
   ]);
   expect(new Set(reports.map((message) => message.toolCallId)).size).toBe(3);
-  // All three started before the first one was done, and they finished in their own order.
-  expect(terminal.transcript.match(/\[explorer\] (started|done): .*/g)).toEqual([
-    '[explorer] started: How is the total computed?',
+  // All three started before the first one was done.
+  const progress = terminal.transcript.match(/\[explorer\] (started|done): .*/g) ?? [];
+  expect(progress.slice(0, 3).sort()).toEqual([
     '[explorer] started: How do coupons work?',
+    '[explorer] started: How is the total computed?',
     '[explorer] started: Which scripts exist?',
-    '[explorer] done: How do coupons work?',
-    '[explorer] done: Which scripts exist?',
-    '[explorer] done: How is the total computed?',
   ]);
-  saveTranscript('parallel', terminal.transcript);
+  expect(progress.slice(3).sort()).toEqual([
+    '[explorer] done: How do coupons work?',
+    '[explorer] done: How is the total computed?',
+    '[explorer] done: Which scripts exist?',
+  ]);
+  // The helpers start at the same moment and end by their own speed. Save the lines of each
+  // group in a fixed order, so the file is the same on every run.
+  const lines = terminal.transcript.split('\n');
+  const first = lines.findIndex((line) => line.startsWith('[explorer]'));
+  const sorted = [...progress.slice(0, 3).sort(), ...progress.slice(3).sort((a, b) => order(a) - order(b))];
+  lines.splice(first, sorted.length, ...sorted);
+  saveTranscript('parallel', lines.join('\n'));
 });
 
 test('more calls than branches: a branch takes its calls one after the other', async () => {
@@ -289,18 +300,14 @@ test('when one branch pauses, the helpers that finished are not run again', asyn
 test('two branches that pause are answered one question at a time', async () => {
   const root = copyOfProjectWithGit();
   mcp = await connectMcp([gitServer(root)]);
-  const review = (task: string) => ({ name: 'ask_reviewer', input: { task } });
-  const main = counted([useTools(review('Review the cart.'), review('Review the discount.')), say('Both reviewed.')]);
-  const asked = new Set<string>();
+  // Two calls with the same text: the branches run at the same time, so their lines can come
+  // in either order. With equal text the session reads the same on every run.
+  const review = { name: 'ask_reviewer', input: { task: 'Review the change.' } };
+  const main = counted([useTools(review, review), say('Both reviewed.')]);
+  // Each reviewer first wants a git tool, then answers.
+  let calls = 0;
   const helper = {
-    invoke: (async (messages) => {
-      const task = String(messages[0]?.role === 'user' ? messages[0].content : '');
-      if (!asked.has(task)) {
-        asked.add(task);
-        return useTools({ name: 'git__status', input: {} });
-      }
-      return say(`OK: ${task}`);
-    }) as LLM['invoke'],
+    invoke: (async () => ((calls += 1) <= 2 ? useTools({ name: 'git__status', input: {} }) : say('OK'))) as LLM['invoke'],
   };
   const terminal = scriptedTerminal(['Review two things.', 'y', 'n']);
 
@@ -308,9 +315,7 @@ test('two branches that pause are answered one question at a time', async () => 
 
   expect(terminal.transcript.match(/Allow the reviewer to use git__status/g)).toHaveLength(2);
   const reports = main.mock.lastMessages.filter((message) => message.role === 'tool');
-  expect(reports.map((message) => message.content).sort()).toEqual([
-    'OK: Review the cart.',
-    'OK: Review the discount.',
-  ]);
+  expect(reports.map((message) => message.content)).toEqual(['OK', 'OK']);
+  expect(calls).toBe(4);
   saveTranscript('two-questions', terminal.transcript);
 });

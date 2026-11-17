@@ -1,7 +1,7 @@
 [session] new session session-1
 > Give me an overview of this project.
-[explorer] started: How is the total computed?
 [explorer] started: How do coupons work?
+[explorer] started: How is the total computed?
 [explorer] started: Which scripts exist?
 [explorer] done: How do coupons work?
 [explorer] done: Which scripts exist?

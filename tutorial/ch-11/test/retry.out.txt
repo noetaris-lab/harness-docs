@@ -1,6 +1,0 @@
-[session] new session session-1
-> What is this project?
-[model] try 2 after: HTTP 503
-[model] try 3 after: HTTP 503
-
-The project is a small shopping cart.

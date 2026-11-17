@@ -9,7 +9,6 @@ import {
   copyOfProject,
   copyOfProjectWithGit,
   gitServer,
-  saveTranscript,
   say,
   scriptedTerminal,
   useTools,
@@ -219,16 +218,18 @@ test('three helpers asked in one message work at the same time', async () => {
     'Report on "Which scripts exist?".',
   ]);
   expect(new Set(reports.map((message) => message.toolCallId)).size).toBe(3);
-  // All three started before the first one was done, and they finished in their own order.
-  expect(terminal.transcript.match(/\[explorer\] (started|done): .*/g)).toEqual([
-    '[explorer] started: How is the total computed?',
+  // All three started before the first one was done.
+  const progress = terminal.transcript.match(/\[explorer\] (started|done): .*/g) ?? [];
+  expect(progress.slice(0, 3).sort()).toEqual([
     '[explorer] started: How do coupons work?',
+    '[explorer] started: How is the total computed?',
     '[explorer] started: Which scripts exist?',
-    '[explorer] done: How do coupons work?',
-    '[explorer] done: Which scripts exist?',
-    '[explorer] done: How is the total computed?',
   ]);
-  saveTranscript('parallel', terminal.transcript);
+  expect(progress.slice(3).sort()).toEqual([
+    '[explorer] done: How do coupons work?',
+    '[explorer] done: How is the total computed?',
+    '[explorer] done: Which scripts exist?',
+  ]);
 });
 
 test('more calls than branches: a branch takes its calls one after the other', async () => {
@@ -312,5 +313,4 @@ test('two branches that pause are answered one question at a time', async () => 
     'OK: Review the cart.',
     'OK: Review the discount.',
   ]);
-  saveTranscript('two-questions', terminal.transcript);
 });

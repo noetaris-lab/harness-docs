@@ -3,7 +3,7 @@ import type { LLM } from '@noetaris/harness-types';
 import { expect, test } from 'vitest';
 import { chat } from '../src/chat.ts';
 import { isRetryable, withFallback, withRetry, withTimeout } from '../src/resilient.ts';
-import { copyOfProject, saveTranscript, say, scriptedTerminal } from './support.ts';
+import { copyOfProject, say, scriptedTerminal } from './support.ts';
 
 /** A model that fails `failures` times with `error`, then answers. */
 function failing(failures: number, error: unknown, answer = 'ok') {
@@ -146,7 +146,6 @@ test('the chat survives a model that fails twice, then answers', async () => {
   expect(flaky.calls).toBe(3);
   expect(terminal.transcript).toContain('[model] try 2 after: HTTP 503');
   expect(terminal.transcript).toContain('The project is a small shopping cart.');
-  saveTranscript('retry', terminal.transcript);
 });
 
 test('when every try fails, the turn ends as failed and the session stays usable', async () => {
@@ -158,7 +157,6 @@ test('when every try fails, the turn ends as failed and the session stays usable
 
   expect(terminal.transcript).toContain('The turn failed: HTTP 503');
   expect(terminal.transcript).toContain('Back again.');
-  saveTranscript('failed', terminal.transcript);
 });
 
 test('a bug in a step also ends the turn as failed, with the error message', async () => {

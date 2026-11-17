@@ -1,10 +1,10 @@
 [session] new session session-1
 > Review two things.
-[reviewer] started: Review the cart.
-[reviewer] started: Review the discount.
+[reviewer] started: Review the change.
+[reviewer] started: Review the change.
 Allow the reviewer to use git__status {}? [y/n] y
-[reviewer] done: Review the cart.
+[reviewer] done: Review the change.
 Allow the reviewer to use git__status {}? [y/n] n
-[reviewer] done: Review the discount.
+[reviewer] done: Review the change.
 
 Both reviewed.
