@@ -1,0 +1,121 @@
+---
+title: Events
+description: Reference of the events in a run - the model and tool events with their payloads, your own events, who receives them, and the observer hooks that are not events.
+---
+
+import Output from '../../../components/Output.astro';
+
+An event is a name and a payload that is sent while a step runs. This page lists the events the packages send. For the idea, read [Observers, events & lifecycle](../../concepts/observers-events-lifecycle/).
+
+## Who gets an event
+
+| Sent by | With | Goes to |
+|---|---|---|
+| Your step | `ctx.emit(name, payload)` | The run's `listeners` for that name, and the observer's `onEvent`. |
+| `runTool` | `ctx.emit` | The same two. |
+| A model adapter | the observer, directly | The observer's `onEvent` only. |
+
+So `listeners` never get the model events. Use an observer for those.
+
+<Output file="examples/reference/events/events.out.txt" title="One run of a tool agent" />
+
+The observer gets every event with the `ctx` of the step it came from: agent, session, run, step name and branch path.
+
+## Model events
+
+Sent by the adapters of this project and by their mocks. Each call that sends `llm.request` then sends exactly one of `llm.response` or `llm.error`, with the same `callId`.
+
+### `llm.request`
+
+Sent just before the call to the provider.
+
+| Field | Type | Is |
+|---|---|---|
+| `callId` | string | An id for this one call. Pairs the request with its response or error, also when fork branches call at the same time. |
+| `modelId` | string | The model id of the adapter. |
+| `providerName` | string | `anthropic`, `openai`, `gcp.gemini`, `ollama`, or `mock`. |
+| `messages` | `Message[]` | Only with the adapter's `captureIO`. The messages given to `invoke`. |
+| `tools` | `Tool[]` | Only with `captureIO`. |
+| `system` | string or text blocks | Only with `captureIO`. |
+
+### `llm.response`
+
+Sent after a call that succeeded.
+
+| Field | Type | Is |
+|---|---|---|
+| `callId`, `modelId`, `providerName` | string | As above. |
+| `tokens.input` | number | All input tokens, cached ones included. |
+| `tokens.output` | number | The tokens the model wrote. |
+| `tokens.cacheRead` | number | The part of the input that was read from the cache. Absent when the provider does not report it. |
+| `tokens.cacheWrite` | number | The part of the input that was written to the cache. Absent when not reported. |
+| `tokens.cacheWriteByTtl` | `{ [ttl]: number }` | `cacheWrite` split by lifetime, for example `5m` and `1h`. Absent when not reported. |
+| `stopReason` | `end` \| `tool_use` \| `max_tokens` | Why the model stopped. |
+| `contextWindowSize` | number | The model's context window, when the adapter knows it. |
+| `output` | `LLMResponse` | Only with `captureIO`. The response `invoke` returns. |
+
+### `llm.error`
+
+Sent when anything throws after `llm.request`. The adapter then throws the same value.
+
+| Field | Type | Is |
+|---|---|---|
+| `callId`, `modelId`, `providerName` | string | As above. |
+| `error` | unknown | The thrown value, unchanged. For a call that was cancelled, the reason of its signal. |
+
+A call whose signal is already aborted when `invoke` is called sends no event at all.
+
+## Tool events
+
+Sent by `runTool` from `@noetaris/harness-types`.
+
+### `tool.call`
+
+Sent before the tool runs.
+
+| Field | Type | Is |
+|---|---|---|
+| `toolName` | string | The name of the tool. |
+| `toolCallId` | string | The id of the call, as the model gave it. |
+| `input` | unknown | Only with `runTool`'s `captureIO`. The arguments. |
+
+### `tool.result`
+
+Sent after the tool returned or threw.
+
+| Field | Type | Is |
+|---|---|---|
+| `toolName`, `toolCallId` | string | As above. |
+| `durationMs` | number | How long the tool took. |
+| `result` | unknown | Only with `captureIO`, and only on success. |
+| `error` | unknown | The thrown value, when the tool threw. Always present on a failure. |
+
+## Debug event
+
+| Event | Payload | Sent |
+|---|---|---|
+| `debug.setState` | `{ patch }` | When a debug session's `setState` changed the state, before the next step. To the observer only. |
+
+## Your own events
+
+A step can emit any name with any payload. Some advice on names:
+
+- Use a prefix of your own, such as `order.shipped`. The prefixes `llm.`, `tool.` and `debug.` are in use.
+- Keep payloads small and plain. Listeners and observers get the same object, not a copy.
+- An event is a notice, not a call. `ctx.emit` returns nothing.
+- Keep listeners from throwing. An observer hook that throws is caught for you. A listener is not: its error comes out of `ctx.emit` and fails the step.
+
+## Scopes
+
+`ctx.within(type, payload, fn)` is not an event. It runs `fn` inside the observer's scope for an event that was already sent, so that a tracing observer can make a span around the work. The packages use two scopes:
+
+| Scope `type` | Opened by | Around |
+|---|---|---|
+| `llm.request` | the adapters | The call to the provider. |
+| `tool.call` | `runTool` | The tool function. |
+
+## Hooks that are not events
+
+The lifecycle of a run does not come as events. It comes through the observer's own hooks: `onRunStart`, `onRunEnd`, `onStepStart`, `onStepEnd`, `onStepError`, `onStepSettled`, `onInterrupt` and `onCheckpoint`. [Write a custom observer](../../guides/observability/custom-observer/) lists them.
+
+The `events` resource of a run is a third thing: a set of plain callbacks of the framework, such as `onStoreError`. [Run resources & ctx](../run-resources-and-ctx/) lists them.

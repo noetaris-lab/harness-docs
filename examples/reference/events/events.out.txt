@@ -1,0 +1,9 @@
+observer.onEvent (step, event, payload keys):
+  think  llm.request   modelId, providerName, callId
+  think  llm.response  tokens, modelId, stopReason, providerName, callId
+  act    tool.call     toolName, toolCallId
+  act    tool.result   toolName, toolCallId, durationMs
+  think  llm.request   modelId, providerName, callId
+  think  llm.response  tokens, modelId, stopReason, providerName, callId
+
+listeners: tool.call, tool.result
