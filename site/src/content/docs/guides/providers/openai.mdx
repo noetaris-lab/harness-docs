@@ -1,0 +1,80 @@
+---
+title: OpenAI
+description: Use OpenAI models in a harness agent with the OpenAI adapter - setup, options, prompt caching, images, and the mock for tests.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to use OpenAI's models as the model of an agent. You need an OpenAI API key.
+
+## Install
+
+<Snippet file="examples/getting-started/install.sh" region="openai" title="" />
+
+`@noetaris/harness-openai-models` is a peer dependency of the adapter. It holds facts about OpenAI models, such as the size of their context window. The adapter reads the key from `OPENAI_API_KEY`.
+
+## Create the model
+
+<Snippet file="examples/guides/providers/openai/setup.ts" region="create" title="setup.ts" />
+
+The adapter uses OpenAI's Chat Completions API. The result implements `LLM`, the interface your steps use.
+
+## Use it in an agent
+
+Nothing in the agent names the provider. The model is one value:
+
+<Snippet file="examples/guides/providers/assistant.ts" region="agent" title="assistant.ts" />
+
+Pass `createModel('<model name>')` to `createAssistant`.
+
+## Options
+
+<Snippet file="examples/guides/providers/openai/setup.ts" region="options" title="setup.ts" />
+
+| Option | Meaning | Default |
+|---|---|---|
+| `apiKey` | The API key. | `OPENAI_API_KEY` |
+| `temperature` | Sampling temperature, from 0 to 2. | OpenAI's default |
+| `maxTokens` | The most tokens the model may write, reasoning tokens included. Sent as `max_completion_tokens`. | OpenAI's default |
+| `topP` | Top-p sampling. | OpenAI's default |
+| `seed` | A seed for more repeatable answers. | none |
+| `promptCacheKey` | A routing key for the prompt cache. | none |
+| `promptCacheRetention` | The longest time OpenAI may keep cached prompts: `'in_memory'` or `'24h'`. | OpenAI's default |
+| `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. They may hold private data. | `false` |
+
+## Prompt caching
+
+OpenAI caches the start of long prompts by itself. You do not have to mark anything. Two things help it:
+
+- **`promptCacheKey`.** Requests with the same start and the same key go to the same cache. Use one key for each tenant or each agent, and keep a key below about 15 requests per minute.
+- **`cachePoint: true`** on a content block. On gpt-5.6 and later it is sent as a cache breakpoint. For models that are known to be older, the adapter leaves it out, because they reject it.
+
+| Rule | If you break it |
+|---|---|
+| At most 3 cache points in one request, on models that take them. | `invoke` throws before the request is sent. |
+| A model with an unknown name gets the cache point. | If that model is older than gpt-5.6, OpenAI answers with a 400. Remove the `cachePoint` for it. |
+
+<Output file="examples/guides/providers/openai/too-many-cache-points.out.txt" title="Error for four cache points" />
+
+An agent written for Anthropic may use 4 cache points. Check that number before you move it to OpenAI.
+
+In `usage`, `cacheReadTokens` is always present. `cacheWriteTokens` is present only when OpenAI reports it. When it is absent, the written amount is unknown, not zero.
+
+## Images
+
+OpenAI accepts `image/jpeg`, `image/png`, `image/gif` and `image/webp` in user messages. Any other type is refused before the request is sent.
+
+## Cancel a call
+
+Pass a signal with the call: `ctx.model.invoke(messages, { signal: ctx.signal })`. When the signal aborts, `invoke` rejects with the signal's reason.
+
+## Test with the mock
+
+<Snippet file="examples/guides/providers/openai/setup.ts" region="mock" title="setup.ts" />
+
+<Output file="examples/guides/providers/openai/mock.out.txt" />
+
+:::note
+The cache behaviour on this page comes from the adapter's source and its own tests. The samples of these docs were not run against OpenAI's API.
+:::
