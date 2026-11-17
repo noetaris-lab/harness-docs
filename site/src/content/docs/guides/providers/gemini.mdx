@@ -1,0 +1,66 @@
+---
+title: Gemini
+description: Use Google Gemini models in a harness agent with the Google adapter - setup, options, caching, images, and the mock for tests.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to use Google's Gemini models as the model of an agent. You need a Gemini API key.
+
+## Install
+
+<Snippet file="examples/getting-started/install.sh" region="google" title="" />
+
+The package is `@noetaris/harness-google`, and its class is `Gemini`. The adapter reads the key from `GEMINI_API_KEY`.
+
+## Create the model
+
+<Snippet file="examples/guides/providers/gemini/setup.ts" region="create" title="setup.ts" />
+
+## Use it in an agent
+
+Nothing in the agent names the provider. The model is one value:
+
+<Snippet file="examples/guides/providers/assistant.ts" region="agent" title="assistant.ts" />
+
+Pass `createModel('<model name>')` to `createAssistant`.
+
+## Options
+
+<Snippet file="examples/guides/providers/gemini/setup.ts" region="options" title="setup.ts" />
+
+| Option | Meaning | Default |
+|---|---|---|
+| `apiKey` | The API key. | `GEMINI_API_KEY` |
+| `temperature` | Sampling temperature. | Google's default |
+| `maxTokens` | The most tokens the model may write in one call. | Google's default |
+| `topP`, `topK` | Top-p and top-k sampling. | Google's default |
+| `thinkingConfig` | For models that think first: the token budget for thinking. | off |
+| `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. They may hold private data. | `false` |
+
+## Prompt caching
+
+Gemini caches repeated starts of a prompt by itself. There is nothing to set.
+
+- A `cachePoint` on a block is ignored. You can leave the marks in an agent that also runs on other providers.
+- `usage.cacheReadTokens` is always present. `usage.cacheWriteTokens` is never present: Gemini does not report it.
+- Gemini's explicit caching, where you create a cache object first, is not supported by this adapter.
+
+## Images
+
+A user message can carry images as content blocks. The adapter passes the media type to Gemini as it is, and Gemini decides whether it accepts it.
+
+## Cancel a call
+
+Pass a signal with the call: `ctx.model.invoke(messages, { signal: ctx.signal })`. When the signal aborts, `invoke` rejects with the signal's reason.
+
+## Test with the mock
+
+<Snippet file="examples/guides/providers/gemini/setup.ts" region="mock" title="setup.ts" />
+
+<Output file="examples/guides/providers/gemini/mock.out.txt" />
+
+:::note
+The samples of these docs were not run against Google's API. What this page says about caching comes from the adapter's source and its own tests.
+:::
