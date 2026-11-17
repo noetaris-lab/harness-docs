@@ -1,0 +1,112 @@
+---
+title: Record & playback
+description: Record what each step of your agent did, and look at a finished session step by step afterwards - set up the recorder, choose a level, play back, and find the step that went wrong.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to record the runs of an agent and how to play a session back later, without running any step again. For how it works, read [Recording & playback](../../../concepts/recording-and-playback/).
+
+Use it to answer "what did the agent do in that session last night?" A debug session cannot answer that: it needs the run to happen in front of you.
+
+## 1. Install
+
+```sh
+pnpm add @noetaris/harness-recorder
+```
+
+You need two stores:
+
+- A **trace store** for the records. It belongs to the recorder.
+- A **session store** with `loadHistory`. Playback reads each run's start state from it. The in-memory, local file and PostgreSQL stores have it. The Redis store does not.
+
+## 2. Record
+
+The recorder is an observer. Give it to the agent, and every run of the agent is recorded:
+
+<Snippet file="examples/guides/debugging/record-and-playback/recording.ts" region="record" title="recording.ts" />
+
+### Choose a level
+
+| Level | Stores for each step | Playback shows |
+|---|---|---|
+| `off` | nothing | nothing |
+| `trace` (the default) | name, outcome, duration, signal, next step, error | the path the run took |
+| `record` | all of `trace`, and what the step returned | the path, and the state before and after every step |
+
+`level` can be a function of the run. The sample records everything for sessions whose id starts with `debug-`, and the path only for the rest.
+
+`record` stores what each step **returned**, not the whole state, so its cost does not grow with the state. But the updates hold your users' data. Decide where they may be stored.
+
+### Wait for the writes
+
+Recording never slows or fails a run. Records are queued and written in the background. Before you read them, and before the process ends, wait:
+
+<Snippet file="examples/guides/debugging/record-and-playback/recording.test.ts" region="run" title="app.ts" />
+
+## 3. Play back
+
+<Snippet file="examples/guides/debugging/record-and-playback/recording.ts" region="playback" title="recording.ts" />
+
+Playback needs the agent's **schema**, because it rebuilds the state by applying each recorded update with your reducers. Export the schema object from your agent's code, and pass the same one:
+
+<Snippet file="examples/guides/debugging/record-and-playback/recording.ts" region="schema" title="recording.ts" />
+
+A playback has the runs of the session, every step in order, and the state around each step:
+
+<Snippet file="examples/guides/debugging/record-and-playback/recording.ts" region="print" title="recording.ts" />
+
+<Output file="examples/guides/debugging/record-and-playback/playback.out.txt" title="One session: a run that paused, and the run that resumed it" />
+
+The step `confirm` is there twice. The first attempt paused on its question. The second ran again after the answer.
+
+The same call on a session that was recorded at `trace` level:
+
+<Output file="examples/guides/debugging/record-and-playback/trace-level.out.txt" />
+
+## 4. Find the step that went wrong
+
+The total in the output above is negative. Which step did that? With the state after every step, a short loop answers it:
+
+<Snippet file="examples/guides/debugging/record-and-playback/recording.ts" region="find" title="recording.ts" />
+
+<Snippet file="examples/guides/debugging/record-and-playback/recording.test.ts" region="find-use" title="app.ts" />
+
+The last line of the output names the step: `discount`. `playback.stateAt(1).before` then shows what that step saw.
+
+## Play back from another process
+
+The process that plays back does not have to be the one that recorded. It needs to read the same two stores, and to import the same schema.
+
+| Store | Readable from |
+|---|---|
+| In-memory stores | the same process only |
+| Local file stores | any process that sees the same folder |
+| The PostgreSQL session store | any machine |
+
+There is no trace store for a database in the package. To play back from another machine, put the trace folder on a shared volume, or write a trace store over your own storage. It has two methods:
+
+<Snippet file="examples/guides/debugging/record-and-playback/recording.ts" region="trace-store" title="recording.ts" />
+
+## Read the warnings
+
+`playback.warnings` lists what did not line up. Check it before you trust a state.
+
+| Warning | Means |
+|---|---|
+| `version-mismatch` | The code that plays back is not the code that recorded. Reducers may differ. |
+| `version-unknown` | The run was recorded without a version. |
+| `final-state-mismatch` | The rebuilt end state is not the stored one. Often the wrong schema. |
+| `gap` | Records were lost here: the buffer was full, or a write failed. |
+
+Pass a `version` on both sides, such as a git commit, to get the first two.
+
+When playback cannot know a state, it says so instead of guessing: the state view has `known: false` and a `reason`.
+
+## Before production
+
+- **Keep trace data apart.** Traces have their own retention. Delete old ones on a schedule: the local file store keeps everything.
+- **Call `flush()` on shutdown.** Records that are still queued when the process dies are lost, and nothing marks that.
+- **Watch `onError`.** A trace store that fails does not fail your runs. You only learn of it there.
+- **Do not replace the session store.** Recording is for looking back. Resuming a session still needs the session store.

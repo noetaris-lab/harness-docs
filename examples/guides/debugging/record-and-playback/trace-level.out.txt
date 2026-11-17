@@ -1,0 +1,3 @@
+0  price     ok         update=null  state=unknown (trace-level)
+1  discount  ok         update=null  state=unknown (trace-level)
+2  confirm   interrupt  update=null  state=unknown (trace-level)
