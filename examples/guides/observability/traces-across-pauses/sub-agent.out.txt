@@ -1,0 +1,4 @@
+invoke_agent editor
+  harness.step research
+    invoke_agent researcher
+      harness.step search

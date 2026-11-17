@@ -1,0 +1,11 @@
+T1  invoke_agent writer
+    link: none
+    harness.request.id = req-1
+T2  invoke_agent writer
+    link: resumed_from -> T1
+    harness.request.id = req-1
+    harness.resumed_from.run_id
+T3  invoke_agent writer
+    link: continued_from -> T2
+    harness.request.id = req-2
+    harness.continued_from.run_id

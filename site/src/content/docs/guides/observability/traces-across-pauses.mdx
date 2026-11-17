@@ -1,0 +1,83 @@
+---
+title: Traces across pauses & sub agents
+description: Follow one piece of work through several traces - how runs of a session are linked, how to find all traces of a request, and how sub agents join the trace of their caller.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+A trace shows one run. But the work you care about is often more than one run: a session that pauses and continues, or an agent that calls other agents. This guide shows how to follow such work in your tracing backend. It assumes the [OpenTelemetry setup](../opentelemetry-setup/).
+
+## A session is several traces
+
+Each run is its own trace. A session that pauses on a question and is resumed is two runs, so two traces. A new turn on the session is a third.
+
+<Snippet file="examples/guides/observability/traces-across-pauses/traces.test.ts" region="session" title="app.ts" />
+
+The traces are not left alone. The root span of each run has a **span link** to the root span of the run before it:
+
+<Output file="examples/guides/observability/traces-across-pauses/session.out.txt" title="The root spans of the three runs" />
+
+| The run is | Link type | Attribute on the root span |
+|---|---|---|
+| the next run after a pause: an interrupt, a stop, or an unhandled error | `resumed_from` | `harness.resumed_from.run_id` |
+| a new turn on a session whose last run completed | `continued_from` | `harness.continued_from.run_id` |
+| the first run of a session made with `store.branch()` | `branched_from` | `harness.branched_from.session_id`, `harness.branched_from.run_id` |
+
+The link type is the link's attribute `harness.link.type`. A link points one run back, not to the start of the session. Most backends show links on the span, and let you jump to the linked trace.
+
+Why not one long trace? The root span of a paused run has already ended, and a pause can last for days. A trace that stays open that long is hard to store and to show.
+
+### Find every trace of a session or a request
+
+Links take you from one run to the one before. To get all of them at once, search by attribute:
+
+| You want | Search the root spans for |
+|---|---|
+| Every run of a session | `gen_ai.conversation.id` = the session id |
+| Every run of one request, pauses included | `harness.request.id` = the `requestId` you passed |
+
+`harness.request.id` is set when you pass a `requestId` to `agent.run`. The runs that resume that turn carry it too, as the output above shows for `req-1`.
+
+### What the link needs
+
+The link works through the session store. When a run starts, the observer hands the harness the position of its root span, and the harness saves it with the run. The next run reads it back.
+
+So there is no link when the earlier run had no OpenTelemetry observer, or when the session has no store. The `run_id` attributes are still set.
+
+## Sub agents join the caller's trace
+
+When a step calls another agent, you want that agent inside the same trace. Two things make it so:
+
+1. A context manager is registered. `tracerProvider.register()` and `NodeSDK` do that.
+2. The sub agent's run gets the observer.
+
+<Snippet file="examples/guides/observability/traces-across-pauses/agents.ts" region="sub-agent" title="agents.ts" />
+
+<Output file="examples/guides/observability/traces-across-pauses/sub-agent.out.txt" title="One trace" />
+
+The sub agent's root span is a child of the step that called it. When the call happens inside a tool that runs with `runTool`, it is a child of that tool's span.
+
+A sub agent that does not get the observer still works. It leaves no spans.
+
+The model calls and tool calls of a sub agent count toward the sub agent in the metrics, not toward its caller.
+
+## One trace across a pause
+
+If you do want the resumed run inside the trace of the paused one, for a short pause for example, build an observer for that one resume:
+
+<Snippet file="examples/guides/observability/traces-across-pauses/agents.ts" region="one-trace" title="agents.ts" />
+
+The stored run has a `carrier`: the position of its root span in the W3C format. `propagation.extract` turns it into a context, and `parentContext` makes the new root span a child of the old one. The link is still set.
+
+Use this observer for that one call only. `parentContext` applies to every top-level run the observer sees.
+
+## Logs
+
+A harness span is the active span while a step runs. A logger that reads the active span can add `trace_id` and `span_id` to each record, and your backend then shows logs next to spans. The OpenTelemetry instrumentations for pino, winston and bunyan do this for you.
+
+Logs of a paused run and of the run that resumes it have different trace ids. Add the session id to your log records as well.
+
+## Fork branches
+
+The branches of a fork are not separate runs. Their spans are inside the trace of their run, and they never get links.
