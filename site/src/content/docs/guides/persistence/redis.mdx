@@ -1,0 +1,69 @@
+---
+title: Redis store
+description: Save sessions in Redis with harness-store-redis - setup, keys, claims, and what this store does not keep.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to keep sessions in Redis. The Redis store is fast and has claims, so several processes can share sessions. It keeps only the newest run of each session. Read [what you give up](#what-this-store-does-not-keep) before you choose it.
+
+## Install
+
+<Snippet file="examples/guides/persistence/postgres/commands.sh" region="install-redis" title="" />
+
+`ioredis` is a peer dependency: the store uses the client that your application creates.
+
+## Open the store
+
+<Snippet file="examples/guides/persistence/redis/store.ts" region="open" title="store.ts" />
+
+The store does not own the connection. You create the client and you close it.
+
+| Option | Meaning | Default |
+|---|---|---|
+| `client` | An `ioredis` client. | required |
+| `prefix` | The first part of every key the store writes. | `harness` |
+
+There is nothing to migrate. Give the store to the harness with `.store({ session: store })`.
+
+## What is stored
+
+| Key | Holds |
+|---|---|
+| `<prefix>:{<agent id>:<session id>}:runs` | The newest stored run of the session, as JSON |
+| `<prefix>:{<agent id>:<session id>}:claims` | The claim on the session, while a run works on it. It expires by itself. |
+
+The braces are a Redis Cluster hash tag. They put both keys of a session in the same slot, so the store works on a cluster.
+
+The `runs` key has no expiry. Sessions stay until you delete their keys. Set your own policy for that.
+
+## Several workers
+
+<Snippet file="examples/guides/persistence/redis/store.ts" region="demo" title="store.ts" />
+
+This output comes from a run against a real Redis server:
+
+<Output file="examples/guides/persistence/redis/demo.out.txt" />
+
+The claims work as with PostgreSQL: the second worker got `SessionBusyError` while the first one worked, and ran on top of its result afterwards. One key is left for the session. The claim key is gone.
+
+## What this store does not keep
+
+The store has one record for each session. Every save replaces it.
+
+| Missing | What does not work |
+|---|---|
+| History (`loadHistory`) | Reading earlier runs of a session. Playback of recorded sessions, which needs the start state of every run. |
+| Branching (`branch`) | Starting a new session from an earlier state. |
+| `findRequest` | A repeated `requestId` is recognised only when it belongs to the newest run. A late repeat of an older request runs as a new turn. |
+
+If you need any of these, use the PostgreSQL store.
+
+## When Redis is the right choice
+
+- Sessions are short-lived, such as a chat that ends in minutes.
+- You already run Redis and do not want a second database.
+- You do not need to look back: no history, no undo, no playback.
+
+Keep in mind that Redis must be set up to keep its data. A Redis that is only a cache can drop a session at any time, and a paused run is gone with it.

@@ -1,0 +1,5 @@
+worker-b while worker-a works: $error (SessionBusyError)
+worker-a: done
+worker-b afterwards: done, log ["worker-a worked","worker-b worked"]
+keys: myapp:{job:<session>}:runs
+history: not supported
