@@ -1,0 +1,101 @@
+---
+title: Comparison
+description: How Noetaris Harness differs from LangGraph, the Vercel AI SDK and Mastra - what each one is built around, and how to choose.
+---
+
+This page compares Noetaris Harness with three other ways to build agents in TypeScript. It is written by the authors of Noetaris Harness, so read it as one side's view.
+
+:::caution[Checked in November 2026]
+The statements about other projects come from their public documentation as read in November 2026. These projects change fast. Follow the links and check what matters to you. If something here is wrong or out of date, please tell us.
+:::
+
+## The short version
+
+| | Built around | You write |
+|---|---|---|
+| **Noetaris Harness** | A loop of steps over a state, with no model inside the engine | The steps, also the one that calls the model |
+| **LangGraph** | A graph of nodes over a state, as part of the LangChain ecosystem | Nodes and edges, often with LangChain's model classes |
+| **Vercel AI SDK** | Model calls with tools, and a loop that the SDK runs | Tools and settings for the loop |
+| **Mastra** | Agents and workflows as a full framework with storage | Agents, tools and workflow steps |
+
+All four can build a working agent. They differ in how much they decide for you.
+
+## What is particular about Noetaris Harness
+
+These are facts about Noetaris Harness. Each links to the page that shows it.
+
+- **The engine has no model in it.** `@noetaris/harness` has no runtime dependency and never calls a model. Your step does. See [Architecture](../../concepts/architecture/).
+- **Every model call is your code.** There is no built-in agent loop that hides the request. See [Implement a tool loop](../../guides/tools/tool-loop/).
+- **A pause is a normal ending of a run.** A step asks a question, the run ends, and an answer continues it later, also in another process. See [Interrupts & replay](../../concepts/interrupts-and-replay/).
+- **Several instances are part of the design.** Stores have claims and fencing, and requests have ids that make repeats safe. See [Concurrency](../../concepts/concurrency/).
+- **Telemetry is OpenTelemetry.** Spans and metrics go to any backend, with no service of ours in between. See [OpenTelemetry setup](../../guides/observability/opentelemetry-setup/).
+- **You can step through a run and play one back.** See [Debug sessions & breakpoints](../../guides/debugging/debug-sessions/) and [Record & playback](../../guides/debugging/record-and-playback/).
+
+And these are things it does not have today:
+
+- **No streaming of model output.** The adapters return the full response.
+- **Four model providers**, not dozens: Anthropic, OpenAI, Gemini and Ollama. Others need an adapter of your own.
+- **No hosted service**, no visual tools, and a small community.
+- **TypeScript only.**
+
+[Limitations](../../reference/limitations/) has the full list.
+
+## LangGraph
+
+[LangGraph](https://docs.langchain.com/oss/javascript/langgraph/persistence) is the closest in shape: a state, nodes that update it, and edges between them. Its documentation describes a persistence layer that saves a snapshot at each step, grouped into threads, an `interrupt` function for human input, and streaming of state updates and of model tokens.
+
+| | Noetaris Harness | LangGraph |
+|---|---|---|
+| Main language | TypeScript only | Python first, with a JavaScript version |
+| Model in the engine | No. Steps call a model you provide. | Usually used with LangChain's model classes |
+| Saving state | A session store. Once per run, or after every step with checkpoints. | A checkpointer saves at each step |
+| Human input | `ctx.interrupt`, and the step runs again with the answer | `interrupt` inside a node, resumed with input |
+| Streaming of tokens | No | Yes |
+| Tracing | OpenTelemetry | LangSmith, a product of the same company |
+| Around it | A set of small packages | The LangChain ecosystem and its integrations |
+
+**Choose LangGraph** when you work in Python, want many ready-made integrations, need token streaming, or want a hosted tracing product.
+
+**Choose Noetaris Harness** when you work in TypeScript, want an engine with no dependencies, and want to write the model calls yourself.
+
+## Vercel AI SDK
+
+The [AI SDK](https://ai-sdk.dev/docs/ai-sdk-core/agents) starts from the model call. You give a model, tools and a prompt, and the SDK runs the loop of tool calls for you. Its documentation describes `stopWhen` and `prepareStep` to control that loop, and a tool approval feature for human review. It is strong at streaming to a web user interface.
+
+| | Noetaris Harness | Vercel AI SDK |
+|---|---|---|
+| The loop | Yours: steps and routes | The SDK's, with settings |
+| Streaming to a UI | Events only, no tokens | A main feature |
+| A pause that lasts days | Built in, with a session store | Not what the SDK itself is about. Vercel has a separate workflow kit for long pauses. |
+| Model providers | Four adapters | Many |
+
+**Choose the AI SDK** when the agent lives in one request of a web app, and streaming text to the user matters most.
+
+**Choose Noetaris Harness** when the agent's work outlives a request: it pauses, continues, is retried, or runs on several instances.
+
+The two can be used together. A step of a harness agent may call a model through any library, as long as the step returns an update.
+
+## Mastra
+
+[Mastra](https://mastra.ai/docs/workflows/suspend-and-resume) is a full framework in TypeScript. It has agents, workflows whose steps can suspend and resume from a stored snapshot, and storage providers that you configure once for the whole application.
+
+| | Noetaris Harness | Mastra |
+|---|---|---|
+| Scope | An engine and small add-on packages | A framework with many parts included |
+| Agent | A loop that you define | A ready-made agent that you configure, and workflows next to it |
+| Pause and resume | In the same loop as everything else | In workflows, with `suspend` and `resume` |
+| Dependencies of the core | None | The framework's own |
+
+**Choose Mastra** when you want a framework that brings its parts with it and gets you to a working agent with less code.
+
+**Choose Noetaris Harness** when you want few moving parts, and want to see and own each of them.
+
+## How to choose
+
+Ask three questions.
+
+1. **Does the agent's work end with the request?** If yes, a model-call library with a built-in loop is the shortest way. If the work pauses, waits for people, or must survive a restart, you need an engine with sessions.
+2. **How much do you want decided for you?** A framework with a ready-made agent is faster at the start. An engine with steps you write is easier to change later.
+3. **What must it run next to?** Your language, your tracing backend, your database, and how many instances.
+
+If your answers are "it outlives the request", "I want to own the loop" and "TypeScript, OpenTelemetry, PostgreSQL", Noetaris Harness was made for you. [Your first agent](../../getting-started/first-agent/) takes five minutes.
