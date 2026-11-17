@@ -1,3 +1,4 @@
+// #region setup
 import type { SessionStore } from '@noetaris/harness';
 import type { LLM, Message } from '@noetaris/harness-types';
 import { createSupportAgent, type ApprovalRequest } from './agent.ts';
@@ -22,6 +23,7 @@ export function createDesk(model: LLM, shop: Shop, store: SessionStore, instance
   const openTickets = new Set<string>();
 
   type Outcome = Awaited<ReturnType<typeof agent.run>>;
+  // #endregion setup
 
   // #region reply
   function toReply(ticketId: string, outcome: Outcome): Reply {
@@ -35,6 +37,8 @@ export function createDesk(model: LLM, shop: Shop, store: SessionStore, instance
       return { status: 'failed', error: error?.message ?? 'unknown error' };
     }
     openTickets.delete(ticketId);
+    // The model still asked for tools when its budget of rounds was used up. There is no answer.
+    if (outcome.signal === 'give_up') return { status: 'failed', error: 'the agent needed too many rounds' };
     const last = (outcome.state.messages as Message[]).at(-1);
     return { status: 'answered', text: last?.role === 'assistant' && typeof last.content === 'string' ? last.content : '' };
   }

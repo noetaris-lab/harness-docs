@@ -54,11 +54,12 @@ You can write each of them yourself.
 |---|---|---|
 | `@noetaris/harness-anthropic` | Anthropic Claude | [Anthropic](../../guides/providers/anthropic/) |
 | `@noetaris/harness-openai` | OpenAI | [OpenAI](../../guides/providers/openai/) |
-| `@noetaris/harness-openai-models` | Facts about OpenAI models: context windows, cache support. Used by the OpenAI adapter. | [OpenAI model facts](../../guides/providers/openai-model-facts/) |
 | `@noetaris/harness-google` | Google Gemini | [Gemini](../../guides/providers/gemini/) |
 | `@noetaris/harness-ollama` | Local models through Ollama | [Ollama](../../guides/providers/ollama/) |
 
 Each adapter package also has a mock model for tests.
+
+The OpenAI adapter needs one more package next to it: `@noetaris/harness-openai-models`. It holds facts about OpenAI models, such as context windows and cache support. See [OpenAI model facts](../../guides/providers/openai-model-facts/).
 
 ### Session stores
 
@@ -93,7 +94,7 @@ Each adapter package also has a mock model for tests.
 
 | You are building | Packages |
 |---|---|
-| A first agent | `harness`, `harness-types`, one adapter |
+| A first agent | `harness`, `harness-types`, one adapter (OpenAI also needs `harness-openai-models`) |
 | An agent with a conversation that lasts | add `harness-store` |
 | A service with several instances | add `harness-store-postgres` |
 | Anything in production | add `harness-otel` and `harness-otel-genai` |

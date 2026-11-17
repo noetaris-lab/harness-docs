@@ -1,6 +1,8 @@
+// #region imports
 import { createAgent, createHarness, field, runtime } from '@noetaris/harness';
 import type { LLM, Message } from '@noetaris/harness-types';
 import { pickModel } from './pick-model.ts';
+// #endregion imports
 
 // #region harness
 // What the steps need. The model is supplied for each run.

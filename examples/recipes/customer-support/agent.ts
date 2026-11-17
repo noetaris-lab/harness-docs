@@ -1,3 +1,4 @@
+// #region setup
 import { createAgent, createHarness, field, required, type SessionStore } from '@noetaris/harness';
 import { runTool, type LLM, type Message, type Tool, type ToolCall } from '@noetaris/harness-types';
 import type { Shop } from './shop.ts';
@@ -13,6 +14,7 @@ export const SYSTEM = [
   'You may ask for a refund with the refund_order tool. A member of staff decides.',
   'Answer in one or two short sentences.',
 ].join(' ');
+// #endregion setup
 
 // #region tools
 const tools: Tool[] = [
@@ -36,6 +38,7 @@ const tools: Tool[] = [
 const NEEDS_APPROVAL = new Set(['refund_order']);
 // #endregion tools
 
+// #region think
 /** What the staff sees for one request. */
 export interface ApprovalRequest {
   kind: 'refund';
@@ -76,6 +79,7 @@ export function createSupportAgent(model: LLM, shop: Shop, store: SessionStore, 
         .end()
         .on('give_up')
         .end()
+        // #endregion think
         // #region act
         .step('act', {
           run: async (state, ctx) => {

@@ -19,11 +19,15 @@ The **harness** is everything around the model that makes it an agent: the loop 
 
 An agent is a loop of steps over a state. This one has a single step that asks the model:
 
-<Snippet file="examples/getting-started/first-agent.ts" region="harness" title="first-agent.ts" />
+<Snippet file="examples/getting-started/first-agent.ts" region="imports" title="first-agent.ts" />
+
+<Snippet file="examples/getting-started/first-agent.ts" region="harness" title="first-agent.ts (continued)" />
 
 <Snippet file="examples/getting-started/first-agent.ts" region="run" title="first-agent.ts (continued)" />
 
 <Output file="examples/getting-started/first-agent.out.txt" />
+
+`pickModel()` is not part of the framework. It is a small helper of your own that returns a model adapter. [Your first agent](./getting-started/first-agent/) shows it.
 
 Three things to see:
 

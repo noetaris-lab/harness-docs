@@ -24,6 +24,12 @@ The commands on this page use pnpm. npm and yarn work the same way.
 
 `tsx` runs TypeScript files directly, so you do not need a build step while you learn.
 
+Then create `tsconfig.json` in the project folder:
+
+<Snippet file="tsconfig.base.json" title="tsconfig.json" />
+
+`tsx` does not need this file. Your editor and `tsc` do: the samples in these docs import files with the `.ts` extension and use `await` at the top level of a file, and without these settings the editor reports both as errors.
+
 ## Install the harness
 
 <Snippet file="examples/getting-started/install.sh" region="core" title="" />
@@ -46,19 +52,21 @@ The harness does not include a model. You install an adapter for the provider yo
   <TabItem label="Anthropic">
     <Snippet file="examples/getting-started/install.sh" region="anthropic" title="" />
 
-    The adapter reads the key from `ANTHROPIC_API_KEY`.
+    The adapter reads the key from `ANTHROPIC_API_KEY`. More about this adapter: [Anthropic](../../guides/providers/anthropic/).
   </TabItem>
   <TabItem label="OpenAI">
     <Snippet file="examples/getting-started/install.sh" region="openai" title="" />
 
-    The adapter reads the key from `OPENAI_API_KEY`. `@noetaris/harness-openai-models` is a peer dependency of the adapter: it holds facts about OpenAI models, such as context window sizes.
+    The adapter reads the key from `OPENAI_API_KEY`. `@noetaris/harness-openai-models` is a peer dependency of the adapter: it holds facts about OpenAI models, such as context window sizes. More about this adapter: [OpenAI](../../guides/providers/openai/).
   </TabItem>
   <TabItem label="Google">
     <Snippet file="examples/getting-started/install.sh" region="google" title="" />
 
-    The adapter reads the key from `GEMINI_API_KEY`.
+    The adapter reads the key from `GEMINI_API_KEY`. More about this adapter: [Gemini](../../guides/providers/gemini/).
   </TabItem>
 </Tabs>
+
+You also need the name of one model. With Ollama it is the model you pulled, `qwen3:4b`. With a cloud provider it is the model id that the provider's API uses. Take it from the provider's own list of models.
 
 ## Next
 

@@ -105,6 +105,17 @@ test('two instances on one ticket: the second is told to try again, and then get
   expect(late).toEqual({ status: 'answered', text: 'We open at nine.' });
 });
 
+test('a model that never stops asking for tools: the customer gets a failure, not an empty answer', async () => {
+  const { shop } = createFakeShop();
+  // The last response repeats, so the model asks for the same lookup in every round.
+  const model = scripted([callTools([{ name: 'find_order', input: { orderId: 'B-02' } }])]);
+  const desk = createDesk(model, shop, new ClaimingMemoryStore());
+
+  const reply = await desk.customerSays('ticket-4', 'm1', 'Where is order B-02?');
+
+  expect(reply).toEqual({ status: 'failed', error: 'the agent needed too many rounds' });
+});
+
 // A smoke test with a real model: HARNESS_PROVIDER=ollama HARNESS_MODEL=gemma4:e4b pnpm test
 test.skipIf(!process.env.HARNESS_PROVIDER)(
   'with a real model: a question about an order is answered from the shop data',

@@ -1,12 +1,14 @@
 ---
 title: Customer support agent
-description: A complete recipe - an agent that answers customers, looks up orders, and asks a member of staff before it refunds, for many customers at once.
+description: A complete recipe with all of its code - an agent that answers customers, looks up orders, and asks a member of staff before it refunds, for many customers at once.
 ---
 
 import Snippet from '../../../components/Snippet.astro';
 import Output from '../../../components/Output.astro';
 
 This recipe builds a support agent for a small shop. It puts together parts that the guides show one at a time: a tool loop, approval by a person, sessions, safe repeats, and several instances.
+
+The page walks through the important parts of three files: `shop.ts`, `agent.ts` and `desk.ts`. [The complete files](#the-complete-files) are at the end of the page.
 
 What makes it more than a chat bot:
 
@@ -44,17 +46,43 @@ sequenceDiagram
 | Approval | An interrupt in the tool step | The run ends while staff decides. Nothing waits in memory. |
 | Question id | The id of the tool call | One question for each call, and staff answers exactly that one. |
 | Refund key | The id of the tool call | If the step runs twice, the money moves once. |
-| Store | One with claims | Two instances cannot work on the same ticket at once. |
+| Store | One with claims | Two instances cannot work on the same ticket at once. The sample uses `ClaimingMemoryStore`, a store in memory from the guide [Write a custom store](../../guides/persistence/custom-store/). In production use the [PostgreSQL store](../../guides/persistence/postgres/). |
 
-## The tools
+## The shop
+
+The agent does not know your order system. It sees it through a small interface. The sample has a fake shop behind it, with two orders in memory:
+
+<Snippet file="examples/recipes/customer-support/shop.ts" title="shop.ts" />
+
+`refund` takes a key. A real shop system must do the same: the same key never pays twice.
+
+## The agent
+
+`agent.ts` needs two packages. `@noetaris/harness` builds and runs the agent. `@noetaris/harness-types` has the types of the model contract, such as `LLM`, `Message` and `Tool`:
+
+<Snippet file="examples/recipes/customer-support/agent.ts" region="setup" title="agent.ts" />
+
+`Ctx` lists what the steps get at run time: a model and the shop.
+
+### The tools
 
 <Snippet file="examples/recipes/customer-support/agent.ts" region="tools" title="agent.ts" />
 
 `find_order` only reads. `refund_order` changes something outside, so it is in the set of tools that need a person's yes. The model can ask for a refund. It cannot give one.
 
-## The step that acts
+### The loop
 
-The agent is a [tool loop](../../guides/tools/tool-loop/): `think` asks the model, `act` runs the tools it asked for, and back. The `act` step is where the approval lives:
+The agent is a [tool loop](../../guides/tools/tool-loop/): `think` asks the model, `act` runs the tools it asked for, and back. The function `createSupportAgent` starts with the state and the step `think`:
+
+<Snippet file="examples/recipes/customer-support/agent.ts" region="think" title="agent.ts" />
+
+- **State.** `messages` is the conversation; an update is appended to it. `rounds` counts the model calls of one turn.
+- **Providers.** `model` and `shop` are `required()`: the agent must be given both when it is created.
+- **Routes.** After `think`, the route returns a signal. `use_tools` goes to `act`. `answer` ends the turn. `give_up` ends it too, when the model still asks for tools after `MAX_ROUNDS` calls.
+
+### The step that acts
+
+The `act` step comes next in the same chain. It is where the approval lives:
 
 <Snippet file="examples/recipes/customer-support/agent.ts" region="act" title="agent.ts" />
 
@@ -64,12 +92,14 @@ Each tool call then runs here:
 
 <Snippet file="examples/recipes/customer-support/agent.ts" region="run-call" title="agent.ts" />
 
+`runTool` comes from `@noetaris/harness-types`. It runs the function and emits the events `tool.call` and `tool.result`, which observers and traces show. The guide explains it in [Use `runTool`](../../guides/tools/tool-loop/#use-runtool). The long type of `ctx` means: what `runTool` needs, plus the shop.
+
 Two details:
 
 - A refund that was not approved is not an error. The tool answers the model with what happened, and the model tells the customer.
 - The shop gets the id of the tool call as a key. A shop system that sees the same key twice refunds once.
 
-The agent saves after every step, and carries the name of its instance:
+The last line of `createSupportAgent` creates the agent. It saves after every step, and carries the name of its instance:
 
 <Snippet file="examples/recipes/customer-support/agent.ts" region="agent" title="agent.ts" />
 
@@ -77,11 +107,17 @@ The agent saves after every step, and carries the name of its instance:
 
 The desk is your service: the code behind the customer's chat and the staff's screen. It is the only place that calls the agent.
 
+`desk.ts` starts with the types of its answers and the function `createDesk`, which creates the agent:
+
+<Snippet file="examples/recipes/customer-support/desk.ts" region="setup" title="desk.ts" />
+
+The blocks below are inside `createDesk`. `customerSays`, `openApprovals` and `staffDecides` are the methods of the object it returns.
+
 ### A customer writes
 
 <Snippet file="examples/recipes/customer-support/desk.ts" region="customer" title="desk.ts" />
 
-The input resets `rounds` to 0, so that each message gets its own budget of model calls.
+The input resets `rounds` to 0, so that each message gets its own budget of `MAX_ROUNDS` model calls.
 
 Every outcome of a run becomes one of four replies:
 
@@ -92,7 +128,7 @@ Every outcome of a run becomes one of four replies:
 | `answered` | The agent's text. |
 | `waiting-for-staff` | "A colleague is looking at your request." |
 | `try-again` | Nothing. The client sends the same message again shortly, with the same message id. |
-| `failed` | An apology. The same message can be sent again. |
+| `failed` | An apology. The same message can be sent again. Also the reply when the turn ended with `give_up`: the budget was used up and there is no answer. |
 
 A customer who writes while the ticket waits for staff gets `waiting-for-staff`. That message is not added to the conversation. If you want to keep such messages, store them yourself and send them after the decision.
 
@@ -102,7 +138,12 @@ A customer who writes while the ticket waits for staff gets `waiting-for-staff`.
 
 The staff screen lists the open questions with what the model asked for. A decision resumes the paused turn. Its reply belongs to the customer, so your service pushes it to the customer's chat.
 
-The desk checks that the question is still open before it resumes. Two members of staff who click at the same moment cannot both decide.
+The desk checks that the question is still open before it resumes. This check refuses a decision that comes later. Two clicks at the same moment can both pass it, and then something else stops the second one:
+
+- **On two instances**, the store's claim. The second resume gets `try-again`, and afterwards it finds the question closed. A store without claims does not give this protection.
+- **In one process**, the harness. A second `agent.resume` for a session that this process already runs throws `SessionInFlightError`. Catch it in your service and answer "try again".
+
+If both fail, the refund key is the last guard: the shop pays once.
 
 A session store cannot list its sessions. So the desk keeps its own list of tickets with an unfinished turn. The sample keeps it in memory. Use a table of your own in production.
 
@@ -111,6 +152,8 @@ A session store cannot list its sessions. So the desk keeps its own list of tick
 <Output file="examples/recipes/customer-support/refund.out.txt" title="A test run with a scripted model" />
 
 Read the lines in order. The first message pauses the turn. The second message finds the ticket waiting. Staff sees one open request, and nothing was refunded yet.
+
+`refund-A-17` is the id that the scripted model of the test gave its tool call. A real model gives ids of its own.
 
 After the yes, the turn goes on, the shop refunds, and the customer gets the answer.
 
@@ -123,12 +166,13 @@ The tests of the sample also cover what the output does not show:
 | A message is delivered twice | The same answer, and the agent runs once. |
 | Twenty customers at once | Twenty answers, each for its own ticket. |
 | Two instances get the same message | One works. The other says `try-again`, and then gets the first one's result. |
+| The model never stops asking for tools | The turn ends after `MAX_ROUNDS` calls, and the customer gets `failed`. |
 
 ## Taking it to production
 
 | Part of the sample | In production |
 |---|---|
-| A store in memory with claims | [PostgreSQL store](../../guides/persistence/postgres/) |
+| `ClaimingMemoryStore`, a store in memory with claims | [PostgreSQL store](../../guides/persistence/postgres/) |
 | A fake shop | Your order system, with an idempotency key on every write |
 | A list of open tickets in memory | A table of your own, also used by a job that [recovers unfinished turns](../../guides/production/recover-after-a-crash/) |
 | Function calls | An HTTP API, as in [Serving over HTTP](../../guides/production/serving-over-http/) |
@@ -146,3 +190,38 @@ Three more things a real desk needs:
 This is the point of the design. The model reads orders and writes text. It can **ask** for a refund. Whether money moves is decided by a person, checked by your code, and done once by your shop system.
 
 A wrong or tricked model can waste a member of staff's minute. It cannot pay anyone.
+
+## The complete files
+
+The sample is the folder `examples/recipes/customer-support` of the docs repository. It needs `@noetaris/harness` and `@noetaris/harness-types`, a model adapter (see [Installation](../../getting-started/installation/)), and a session store with claims.
+
+<details>
+<summary>shop.ts</summary>
+
+<Snippet file="examples/recipes/customer-support/shop.ts" title="shop.ts" />
+
+</details>
+
+<details>
+<summary>agent.ts</summary>
+
+<Snippet file="examples/recipes/customer-support/agent.ts" title="agent.ts" />
+
+</details>
+
+<details>
+<summary>desk.ts</summary>
+
+<Snippet file="examples/recipes/customer-support/desk.ts" title="desk.ts" />
+
+</details>
+
+To use it, create a desk and call its methods from your service. `model` is any adapter, for example `new Claude(...)` from `@noetaris/harness-anthropic`, and `createFakeShop()` gives the `shop`. The test of the sample does this with a scripted model.
+
+## Related pages
+
+- [Implement a tool loop](../../guides/tools/tool-loop/)
+- [Interrupts & replay](../../concepts/interrupts-and-replay/)
+- [Idempotent requests](../../guides/production/idempotent-requests/)
+- [Running in a cluster](../../guides/production/running-in-a-cluster/)
+- [Write a custom store](../../guides/persistence/custom-store/)

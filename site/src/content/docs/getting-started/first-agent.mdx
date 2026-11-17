@@ -18,11 +18,17 @@ Your agent code should not name a provider. Create `pick-model.ts`:
 
 `pickModel()` is not part of any package. It is a small helper that you own, and the rest of these docs use it in every sample. It reads two environment variables and imports only the adapter you asked for, so you install only the adapter you use.
 
+Your editor may report "cannot find module" for the adapters that you did not install. This is expected. The program imports only the adapter you ask for, so it still runs.
+
 ## 2. Describe the agent
 
-Create `first-agent.ts` and start with the harness:
+Create `first-agent.ts`. Start with the imports:
 
-<Snippet file="examples/getting-started/first-agent.ts" region="harness" title="first-agent.ts" />
+<Snippet file="examples/getting-started/first-agent.ts" region="imports" title="first-agent.ts" />
+
+Then add the harness:
+
+<Snippet file="examples/getting-started/first-agent.ts" region="harness" title="first-agent.ts (continued)" />
 
 This code has four parts:
 
@@ -49,9 +55,11 @@ Run it with the provider you installed. With Ollama:
 
 <Snippet file="examples/getting-started/install.sh" region="run-ollama" title="" />
 
-With a cloud provider, use its name and one of its model names:
+With a cloud provider, run one of these lines, not all three. Replace `<model name>` with a model id from that provider's list of models:
 
 <Snippet file="examples/getting-started/install.sh" region="run-cloud" title="" />
+
+Each provider has a guide for its adapter: [Anthropic](../../guides/providers/anthropic/), [OpenAI](../../guides/providers/openai/), [Gemini](../../guides/providers/gemini/).
 
 The program prints the signal that ended the run, then the answer. Your answer will differ, because a real model wrote it:
 
