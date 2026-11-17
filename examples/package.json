@@ -9,6 +9,7 @@
     "@noetaris/harness-ollama": "^0.10.0",
     "@noetaris/harness-openai": "^0.11.0",
     "@noetaris/harness-openai-models": "^0.2.0",
+    "@noetaris/harness-recorder": "^0.1.1",
     "@noetaris/harness-store": "^0.6.0",
     "@noetaris/harness-types": "^0.10.0"
   }

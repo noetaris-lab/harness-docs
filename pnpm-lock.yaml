@@ -58,6 +58,9 @@ importers:
       '@noetaris/harness-openai-models':
         specifier: ^0.2.0
         version: 0.2.0
+      '@noetaris/harness-recorder':
+        specifier: ^0.1.1
+        version: 0.1.1(patch_hash=9457deb7d5c498c78fffd8e958a2eed7bc08985e25c9bdc51dad8de359cd4018)(@noetaris/harness@0.13.0)
       '@noetaris/harness-store':
         specifier: ^0.6.0
         version: 0.6.0(patch_hash=d2b8d71d6eb1ba456ef58b007c64953c3b6d63f2198e06bbb1f7e274aa5d5293)

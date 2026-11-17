@@ -1,0 +1,130 @@
+---
+title: Recording & playback
+description: How runs are recorded and played back - recording levels, what a record holds, how state is rebuilt without running anything, and when it cannot be known.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains how the harness can record what each step did, and show it to you later, step by step. Read it when you need to answer "what exactly happened in that session?" after the fact.
+
+## The idea
+
+A session store keeps the state at the end of each run. That is enough to continue a session. It is not enough to see how the session got there: which steps ran, in which order, and what each one changed.
+
+The **recorder** fills that gap. It is an observer that writes one record for each step into a **trace store**. **Playback** reads the records and the stored runs, and rebuilds the state before and after every step.
+
+```mermaid
+flowchart TD
+  R[A run] -->|each step settles| REC[Recorder: an observer]
+  REC -->|records, in the background| TS[(Trace store)]
+  R -->|start and end state of each run| SS[(Session store)]
+  TS --> PB[loadPlayback]
+  SS --> PB
+  PB --> V[Runs, steps, and the state at every step]
+```
+
+Playback needs both stores. The session store has where each run started. The trace store has what each step did after that.
+
+Nothing runs during playback. No step, no model call, no tool. It is arithmetic over saved data: start state plus update plus update.
+
+## Recording
+
+<Snippet file="examples/concepts/recording-and-playback/playback.ts" region="agent" title="playback.ts" />
+
+<Snippet file="examples/concepts/recording-and-playback/playback.ts" region="record" title="playback.ts" />
+
+The recorder is given to the agent as its observer, so it sees every run: the first run and the resumed one.
+
+### Levels
+
+The level decides how much is kept for each step.
+
+| Level | Kept for each step | Playback shows |
+|---|---|---|
+| `off` | Nothing | Nothing |
+| `trace` (the default) | Name, branch, outcome, duration, signal, next step, error, interrupt id | The path of the run |
+| `record` | The same, plus the step's update and the interrupt prompt | The path, and the state before and after every step |
+
+`record` stores what each step **returned**, not the whole state. So the cost of a step's record depends on the size of its update, not on the size of the state.
+
+The updates are your data: messages, tool results, whatever your steps return. Choose `record` where it is acceptable to keep that. The level can also be a function of the run, for example `record` for sessions you are investigating and `trace` for the rest.
+
+### Recording never gets in the way
+
+- The recorder copies what it needs when a step settles and returns at once. Writing happens in the background.
+- If the store is slow or fails, records are dropped, and a `gap` record marks the hole. The run is never slowed, blocked or failed.
+- Because of the background writing, call `recorder.flush()` before a process ends, and before you read what was just recorded.
+
+## Playback
+
+<Snippet file="examples/concepts/recording-and-playback/playback.ts" region="playback" title="playback.ts" />
+
+<Output file="examples/concepts/recording-and-playback/playback.out.txt" />
+
+| Part | What it is |
+|---|---|
+| `playback.runs` | Every run of the session, in order, with how it ended |
+| `playback.steps` | Every step attempt, in order: name, branch, outcome, signal, update, error |
+| `playback.stateAt(i)` | The state that step `i` saw (`before`) and left (`after`) |
+| `playback.warnings` | Anything that did not line up |
+
+Read the first half of the output. The session had two runs, because it paused on a question. The step `approve` is there twice: the attempt that paused, and the attempt that ran again after the answer. Playback links them.
+
+The state after each step shows exactly where `approved` became true and where each note was added.
+
+### How state is rebuilt
+
+For each run, playback takes the start state from the session store. Then it applies each recorded update in order, with your reducers, exactly as the loop did.
+
+That is why `loadPlayback` takes the same `schema` object you gave to `createHarness`. Without it, playback cannot know that `notes` is appended and not replaced.
+
+It is also why the session store must keep history. A store that keeps only the newest run cannot give playback the start state of earlier runs.
+
+| Session store | Playback |
+|---|---|
+| In memory, local files, PostgreSQL | yes |
+| Redis | no: it keeps only the newest run |
+
+### When state is unknown
+
+Playback does not guess. A state is either known, with its values, or unknown, with a reason. The second half of the output shows the most common reason: the session was recorded at `trace`, so there are no updates to apply.
+
+| Reason | Cause |
+|---|---|
+| `trace-level` | The run was recorded without updates. |
+| `no-initial-state` | The session store has no record of this run. |
+| `gap` | Records were lost before this step. |
+| `update-error` | A step's update could not be stored as JSON. |
+| `missing-reducer`, `reducer-error` | The schema does not fit the recording, or a reducer threw. |
+
+Once a state is unknown, it stays unknown until the run ends. The next run starts again from its own stored start state.
+
+### When the code has changed
+
+Playback applies old updates with today's reducers. If a reducer changed since the recording, the rebuilt state may differ from what really happened.
+
+Two things help. Give the recorder a `version`, such as a commit id, and give `loadPlayback` the current one: a difference is reported as a warning. And playback compares the state it rebuilt at the end of a run with the one the store has. A difference is reported as `final-state-mismatch`.
+
+## Recording, tracing, or the session store
+
+| | Session store | Tracing | Recording |
+|---|---|---|---|
+| Purpose | Continue a session | See timing and structure across systems | See what each step changed |
+| Keeps | The state at the end of each run | Names, durations, counts | Each step's outcome and update |
+| Content of your data | The whole state | None, by default | The updates, at level `record` |
+| Read with | `agent.status`, `store.load` | A tracing tool | `loadPlayback`, `harness playback` |
+
+They answer different questions, and they work side by side as observers of the same run.
+
+## Limits
+
+- **Two stores.** The trace stores that exist today keep records in memory or in local files. To play back from another machine, share the folder or write a trace store for your own storage. It needs two methods.
+- **A dead process loses its last records.** Records that were still waiting to be written when a process died are gone, and nothing warns about it. The run then shows fewer steps than it ran.
+- **Values must fit in JSON.** An update is stored as JSON. A `Date` becomes a string, and a `Map` becomes an empty object.
+
+## Why record updates
+
+A recorder that saved the whole state after every step would be simple and heavy. Recording the update is cheap, because a step's update is small. And it is exact, because the update is what the step actually returned. The state at any point is then a matter of replaying, which the harness already knows how to do.
+
+The same records feed the `harness playback` command. The tutorial uses it to find the cause of a bad run in [chapter 14](../../tutorial/ch-14/).

@@ -1,0 +1,14 @@
+level 'record':
+  2 runs, 4 step attempts
+  #0 collect  ok                     state after: {"notes":["collected 3 items"],"approved":false}
+  #1 approve  interrupt              state after: {"notes":["collected 3 items"],"approved":false}
+  #2 approve  ok, again after #1     state after: {"notes":["collected 3 items"],"approved":true}
+  #3 publish  ok                     state after: {"notes":["collected 3 items","published"],"approved":true}
+  warnings: none
+level 'trace':
+  2 runs, 4 step attempts
+  #0 collect  ok                     state after: unknown (trace-level)
+  #1 approve  interrupt              state after: unknown (trace-level)
+  #2 approve  ok, again after #1     state after: unknown (trace-level)
+  #3 publish  ok                     state after: unknown (trace-level)
+  warnings: none
