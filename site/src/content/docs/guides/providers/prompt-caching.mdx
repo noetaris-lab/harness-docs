@@ -1,0 +1,87 @@
+---
+title: Prompt caching
+description: Set up prompt caching for an agent on each provider - order the request, mark the fixed part, set the adapter options, and check that it works.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+
+This guide shows how to make an agent's model calls cheaper with the provider's prompt cache. It is the short path. For how caching works and what the numbers mean, read [Prompt caching](../../../concepts/prompt-caching/) in the concepts.
+
+## 1. Put the fixed part first
+
+A cache matches a request from its start. Order what you send so that the part that never changes comes first:
+
+1. the tools, always in the same order;
+2. the system prompt, with its fixed text first;
+3. the conversation, where you only add to the end.
+
+Keep dates, ids and names out of the fixed text.
+
+## 2. Mark where the fixed part ends
+
+Send the system prompt as blocks, and put `cachePoint: true` on the last block that is the same for every call:
+
+<Snippet file="examples/concepts/prompt-caching/prefix.ts" region="system" title="prefix.ts" />
+
+<Snippet file="examples/concepts/prompt-caching/prefix.ts" region="ask" title="prefix.ts" />
+
+One mark is enough for most agents. It is safe on every provider: adapters whose provider does not need it leave it out.
+
+A mark can sit on a text or image block of the system prompt or of a user message. Assistant and tool messages have no place for one.
+
+## 3. Set the adapter's cache options
+
+The rest is different for each provider, so it is set where the adapter is created:
+
+<Snippet file="tutorial/ch-13/src/pick-model.ts" region="cache-options" title="pick-model.ts" />
+
+| Provider | Set | Effect |
+|---|---|---|
+| Anthropic | `autoCache: true` | Every request is also cached up to its last block, so the conversation is cached as it grows. |
+| Anthropic | `cacheTtl: { points: '1h', auto: '5m' }` | Marked blocks live an hour. The moving end of the conversation lives five minutes. |
+| OpenAI | `promptCacheKey` | Requests with the same key share a cache. |
+| OpenAI | `promptCacheRetention: '24h'` | The longest time OpenAI may keep cached prompts. |
+| Gemini | nothing | Gemini caches by itself. |
+| Ollama | `keepAlive: '30m'` | The model stays loaded, and with it the reuse of the prompt's start. |
+
+### One adapter for each tenant
+
+OpenAI's cache key is an option of the adapter, not of a call. If each tenant should have its own cache, create one adapter for each tenant and reuse it:
+
+<Snippet file="examples/guides/providers/prompt-caching/per-tenant.ts" region="per-tenant" title="per-tenant.ts" />
+
+Keep one key below about 15 requests per minute. Above that, OpenAI spreads the requests over more machines and the hit rate drops.
+
+## 4. Check that it works
+
+Read `usage` of a response, or the `llm.response` event:
+
+| You see | Meaning |
+|---|---|
+| `cacheWriteTokens` high on the first call, `cacheReadTokens` high on the next | It works. |
+| `cacheReadTokens` is `0` on every call | Nothing is reused. See the list below. |
+| `cacheReadTokens` is absent | The provider does not report it. Ollama never does. |
+
+Compare two calls that are close together in time. The first call of a session always writes.
+
+## Limits to know
+
+| Limit | Provider | What happens |
+|---|---|---|
+| At most 4 cache marks in a request, and `autoCache` uses one | Anthropic | The adapter throws before the request is sent. |
+| A longer lifetime must come before a shorter one; `autoCache` is last | Anthropic | `points: '5m'` with `auto: '1h'` throws when the adapter is created. |
+| A mark finds an older entry only within the 20 blocks before it | Anthropic | No error. A call that adds more than 20 blocks since the last cached point misses the cache. `autoCache` moves the mark with every request, which keeps the distance short. |
+| At most 3 cache points in a request, on gpt-5.6 and later | OpenAI | The adapter throws before the request is sent. |
+| Older models reject cache points | OpenAI | The adapter leaves the mark out for models it knows to be older. |
+| A short start is not cached | all | No error. Each provider has a minimum length. |
+
+## When reads stay at zero
+
+- Something in the fixed part changes between calls. Log the system prompt of two calls and compare them.
+- The tools come in a different order each time, for example from an object whose keys are not sorted.
+- The calls are further apart than the cache lifetime.
+- The prompt is shorter than the provider's minimum.
+
+:::note
+The provider behaviour on this page comes from the adapters' source and tests. The samples of these docs were not run against Anthropic, OpenAI or Google.
+:::
