@@ -1,0 +1,101 @@
+---
+title: Cancellation
+description: How a run is stopped - stopping at a step boundary, aborting a model call through ctx.signal, time limits, and how a stopped run ends and continues.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains what happens when you stop a run. Read it when your agent has a cancel button, a time limit, or a server that shuts down while runs are in progress.
+
+## Two things called "stop"
+
+Stopping a run can mean two different things, and the harness keeps them apart.
+
+| | Stop the run | Abort the work in progress |
+|---|---|---|
+| What it does | The run does not start another step. | The call a step is waiting for is cut now. |
+| Who does it | The harness, at the next step boundary | Your step, by passing a signal to the call |
+| How fast | When the current step returns | At once |
+
+The harness can always do the first. It can do the second only with your help, because the work in progress is inside your step.
+
+## How to ask for a stop
+
+There are two ways, and they have the same effect on a run started with `agent.run`:
+
+- **`handle.stop()`** on the handle that `agent.run` returned.
+- **The `signal` resource:** pass an `AbortSignal` as `signal` in the resources of `agent.run`, and abort it.
+
+Both set a flag that the harness checks between steps. Both also abort `ctx.signal`, the `AbortSignal` that every step gets.
+
+## `ctx.signal` is yours to pass on
+
+The harness does not pass `ctx.signal` to a model call. It could not: it never makes one. A step that wants its call to end with the run passes the signal itself:
+
+<Snippet file="examples/concepts/cancellation/stop.ts" region="harness" title="stop.ts" />
+
+This is on purpose. A step may want to cut some calls and finish others. A call that writes to a database, for example, is often better finished than half done. So the step decides, call by call.
+
+## Where the stop lands
+
+The sample runs the same loop five times. The model call takes about 200 ms, and the stop comes after 40 ms.
+
+<Snippet file="examples/concepts/cancellation/stop.ts" region="scenario" title="stop.ts" />
+
+<Output file="examples/concepts/cancellation/stop.out.txt" />
+
+| Case | What happened |
+|---|---|
+| No stop | The run reached its end. |
+| Stop, signal forwarded | The model call was cut. `invoke` rejected with an `AbortError`, the step threw it, and the run ended with `$error`. |
+| Stop, signal not forwarded | The model call finished and the step returned. Then the harness saw the flag and stopped before `save`. The signal is `null`. |
+| Signal resource | The same as `handle.stop()` with a forwarded signal. |
+| Time limit | Not a stop at all. See below. |
+
+So a stop has two possible endings, and your caller should treat both as "stopped":
+
+| The stop arrives | Outcome |
+|---|---|
+| Between two steps, or during a step that does not react | `signal: null` |
+| During a call that listens to `ctx.signal` | `signal: '$error'`, and `state.$error` is an `AbortError` |
+
+If you prefer one ending, catch the abort in the step. Check `ctx.signal.aborted`, return no update, and let the route return a signal of your own. The tutorial does this in [chapter 10](../../tutorial/ch-10/).
+
+## A time limit is not a stop
+
+`AbortSignal.timeout(ms)` gives a signal that aborts by itself. Join it with `ctx.signal` using `AbortSignal.any`, as the sample does, and the call ends on whichever comes first.
+
+A call cut by the time limit rejects with a `TimeoutError`, not an `AbortError`, and `ctx.signal.aborted` stays `false`. That is how a step tells "the run was stopped" from "this call was too slow". The first should end the turn. The second is usually worth a retry.
+
+## What an abort does and does not do
+
+Aborting a call frees your process: the adapter closes the request, and `invoke` rejects with the signal's reason.
+
+It does not promise anything about the provider. The provider may have done part of the work, and may bill for it. An abort is a way to stop waiting, not a refund.
+
+## After a stop
+
+With a session store, a stopped run is saved as paused. Nothing is lost:
+
+- `agent.status(sessionId)` reports the phase `paused`, with no open interrupt.
+- The next `agent.run` on the session merges its input and continues from the step where the run stopped.
+- `resume` is not the way to continue. It is only for answering interrupts, and fails with `NoInterruptError` here.
+
+A stopped step runs again from its first line when the run continues. Its update was never applied, so the state is as it was before the step.
+
+## Current limits
+
+:::note[Resumed runs and the signal resource]
+The `signal` resource is followed by runs started with `agent.run` only. A run continued with `handle.resume` or `agent.resume` gets a new internal signal and does not react to yours. Use `stop()` on the handle that `resume` returned.
+:::
+
+:::note[Stops and error steps]
+In a loop with `.onError(step)`, an abort thrown by a step is routed to the error step like any other error, and the stopped run then pauses at the error step. If your loop has an error step, catch the abort in the step that makes the call, as described above.
+:::
+
+## Why it works this way
+
+- **A step boundary is the only safe place for the harness to stop.** Between steps the state is consistent and saved. In the middle of a step, only the step knows what is safe.
+- **Cancelling is cooperative everywhere in JavaScript.** There is no way to kill a promise. `AbortSignal` is the standard way to ask, so the harness uses it and nothing else.
+- **A stopped run is a paused run.** The same machinery that waits for a person lets a run continue after a stop, in the same process or another.
