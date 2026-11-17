@@ -1,0 +1,2 @@
+same store object:   count 5
+a new store object:  count 1

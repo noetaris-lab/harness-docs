@@ -1,0 +1,57 @@
+---
+title: In-memory & local file stores
+description: Save sessions in memory for tests, or in local files for a tool that runs on one machine, with the two stores of harness-store.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows the two session stores that need no service: one that keeps sessions in memory, and one that writes them to files. Both come with `@noetaris/harness-store`.
+
+## Install
+
+<Snippet file="tutorial/ch-04/commands.sh" region="install" title="" />
+
+## Give a store to the harness
+
+A store is given to the harness with `.store({ session: store })`. From then on the harness loads the session before a run and saves it after.
+
+<Snippet file="examples/guides/persistence/in-memory-and-local-file/stores.ts" region="agent" title="stores.ts" />
+
+Pass a `sessionId` with each run to say which session it belongs to. Without one, the harness makes a new id, and each run is a session of its own.
+
+## In memory
+
+<Snippet file="examples/guides/persistence/in-memory-and-local-file/stores.ts" region="memory" title="stores.ts" />
+
+<Output file="examples/guides/persistence/in-memory-and-local-file/memory.out.txt" />
+
+The second run continued the first: 2 plus 3. A new store object knows nothing.
+
+Use it for tests, and for programs where sessions need not outlive the process. Keep one store object and share it between your agents. Nothing limits its size, so it is not for a long-running server.
+
+## In local files
+
+<Snippet file="examples/guides/persistence/in-memory-and-local-file/stores.ts" region="files" title="stores.ts" />
+
+<Output file="examples/guides/persistence/in-memory-and-local-file/files.out.txt" />
+
+A new store object on the same folder finds the session again. This is what a command line tool needs.
+
+| Fact | Detail |
+|---|---|
+| Layout | `<dir>/<agent id>/<session id>.jsonl` |
+| One file | One line for each saved run, oldest first. The last line is the current state. |
+| Ids | Characters that are not safe in a file name are encoded, so any id gets its own file. |
+| The folder | Created on the first save. |
+| Locking | None. Use it from one process at a time. |
+
+The files only grow: every save adds a line. For a long-lived session, that is its whole history. Delete a session by deleting its file.
+
+## What both can do
+
+Both stores keep history, can branch a session, and can find an earlier request by its `requestId`. Neither has claims, so neither protects a session from two processes at once.
+
+## Moving on
+
+When a second process needs the same sessions, change the one line that creates the store. The harness, the agent and the steps stay as they are.
