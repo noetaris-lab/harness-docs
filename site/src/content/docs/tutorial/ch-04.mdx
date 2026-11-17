@@ -127,6 +127,8 @@ A store that keeps history can start a new session from any record. The `/rewind
 
 `store.branch` does not change the old session. It creates a new session whose state is the state after the chosen turn, and returns the new id. The chat loop continues in the new session, so the last turn is no longer part of the conversation.
 
+The new session has one record: the state it started from. The records before it stay in the old session. So `/rewind` takes back one turn, and a second `/rewind` right after it prints `nothing to rewind to`. After your next message, `/rewind` works again and takes that message back.
+
 :::caution
 `/rewind` takes back the conversation, not the files. If the last turn edited a file, the edit stays on disk. Use version control to undo file changes.
 :::
