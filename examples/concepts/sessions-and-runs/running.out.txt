@@ -1,0 +1,2 @@
+in the middle: {"phase":"running","step":"wait","instanceId":"worker-1","checkpointedAt":"a timestamp"}
+at the end:    {"phase":"completed","signal":"done"}
