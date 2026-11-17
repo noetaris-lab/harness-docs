@@ -1,5 +1,7 @@
+// #region imports
 import { createAgent, createHarness, field, runtime } from '@noetaris/harness';
 import type { LLM, Message } from '@noetaris/harness-types';
+// #endregion imports
 
 // #region prompt
 const SYSTEM_PROMPT = `You are a coding agent that works in a terminal.

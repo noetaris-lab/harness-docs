@@ -7,6 +7,7 @@ sidebar:
 
 import Snippet from '../../../components/Snippet.astro';
 import Output from '../../../components/Output.astro';
+import Diff from '../../../components/Diff.astro';
 
 In chapter 8 the helpers ran one after the other. Three questions for the explorer took three times as long as one. In this chapter they run at the same time.
 
@@ -40,9 +41,9 @@ A fork also shows in the state what belongs to which branch, which matters as so
 
 ## Step 1: Give each branch its own field
 
-Branches run at the same time, each with its own copy of the state. At the join, the harness merges what they wrote. Two branches that write the same field would be a conflict, so give each branch a field of its own. In `src/agent.ts`:
+Branches run at the same time, each with its own copy of the state. At the join, the harness merges what they wrote. Two branches that write the same field would be a conflict, so give each branch a field of its own. Add three fields to the state in `src/agent.ts`:
 
-<Snippet file="tutorial/ch-09/src/agent.ts" region="slots" title="src/agent.ts" />
+<Diff from="tutorial/ch-08/src/agent.ts" to="tutorial/ch-09/src/agent.ts" hunks={[3]} title="src/agent.ts" />
 
 The fields have no reducer. A branch writes its list, and the join reads all three.
 
@@ -52,9 +53,13 @@ Do not let branches write a field that has a reducer, such as `messages`. Today 
 
 ## Step 2: Share the work between branches
 
-The model decides how many helpers it asks, but a fork has a fixed number of branches. So each branch takes every third call. Add this function to `src/agent.ts`:
+The model decides how many helpers it asks, but a fork has a fixed number of branches. So each branch takes every third call. Add this function to `src/agent.ts`, below the `harness` definition and above `AGENT_ID`:
 
 <Snippet file="tutorial/ch-09/src/agent.ts" region="ask-helpers" title="src/agent.ts" />
+
+The function needs the type `CallerContext`, so the import from `./specialists.ts` gets one more name. `CallerContext` is the interface at the top of `src/specialists.ts` from chapter 8: the part of a step's `ctx` that a helper call needs.
+
+<Diff from="tutorial/ch-08/src/agent.ts" to="tutorial/ch-09/src/agent.ts" hunks={[1]} title="src/agent.ts" />
 
 With one call, branch 0 does the work and the others return an empty list. With five calls, branch 0 takes the first and the fourth, one after the other.
 
@@ -62,37 +67,45 @@ The function calls `ctx.specialists.call` from chapter 8 and changes nothing abo
 
 ## Step 3: Replace the step with a fork
 
-Replace the step `delegate` with a fork of the same name. `action` still continues to `delegate`:
+The old step `delegate` did all helper calls itself, one after the other. Remove it, and put a fork of the same name and a join in its place. `action` still continues to `delegate`, and the `.next('think')` after it stays:
 
-<Snippet file="tutorial/ch-09/src/agent.ts" region="delegate" title="src/agent.ts" />
+<Diff from="tutorial/ch-08/src/agent.ts" to="tutorial/ch-09/src/agent.ts" context={1} hunks={[4]} title="src/agent.ts" />
 
 A branch is a small loop of its own. It has a start, steps, signals, and `.end()`, which here ends the branch and not the run. These branches have one step each.
 
 ## Step 4: Join the results
 
-After the branches, add the join:
-
-<Snippet file="tutorial/ch-09/src/agent.ts" region="collect" title="src/agent.ts" />
+The change in step 3 ends with the join, `.join('collect', …)`.
 
 `join` is a normal step that runs when every branch has ended. It sees the fields the branches wrote. It appends all reports to `messages` in one update, and it empties the three fields for the next round.
 
-Also tell the model that it may ask several helpers at once. Add one line to the system prompt:
+Also tell the model that it may ask several helpers at once. Add one line to the system prompt, the line that starts with `You can ask several helpers`:
 
-<Snippet file="tutorial/ch-09/src/agent.ts" region="prompt" title="src/agent.ts" />
+<Diff from="tutorial/ch-08/src/agent.ts" to="tutorial/ch-09/src/agent.ts" hunks={[2]} title="src/agent.ts" />
 
 ## Step 5: Read open questions from the status
 
-Two branches can pause at the same time, each with its own question. The outcome of a run cannot show more than one, so inside a fork `state.$interrupt` is empty. Ask the status. In `src/chat.ts`, change how `finishTurn` finds the question:
+Two branches can pause at the same time, each with its own question. The outcome of a run cannot show more than one, so inside a fork `state.$interrupt` is empty. Ask the status.
 
-<Snippet file="tutorial/ch-09/src/chat.ts" region="pending" title="src/chat.ts" />
+In `finishTurn` in `src/chat.ts`, the two lines that read `outcome.state.$interrupt` go away. The new lines take the question from the status. The two lines after them stay:
+
+<Diff from="tutorial/ch-08/src/chat.ts" to="tutorial/ch-09/src/chat.ts" hunks={[1]} title="src/chat.ts" />
 
 `pendingInterrupts` has one entry for each paused branch. The chat loop answers the first one and resumes. The run pauses again while another question is open, and the loop comes back here.
 
+When `pending` is `undefined`, no open question is left. The turn is over, so `finishTurn` returns `true`.
+
 ## Step 6: Show who is working
 
-With parallel work, a person wants to see what started and what is done. `src/specialists.ts` emits two more events, `specialist.start` and `specialist.done`. Print them in `src/chat.ts`:
+With parallel work, a person wants to see what started and what is done. Make `call` in `src/specialists.ts` emit two more events, `specialist.start` and `specialist.done`:
 
-<Snippet file="tutorial/ch-09/src/chat.ts" region="progress" title="src/chat.ts" />
+<Diff from="tutorial/ch-08/src/specialists.ts" to="tutorial/ch-09/src/specialists.ts" title="src/specialists.ts" />
+
+`specialist.start` is sent only for a helper that has not started yet (`fresh`). The variable `worked` is there for the replay. When a step runs again after a pause, a helper that finished earlier is found as `completed` at once. It did no work in this attempt, so it must not print `done` a second time.
+
+Print the two events in `src/chat.ts`. Add two entries to the `listeners` object of `agent.run`, after `'specialist.tool'`:
+
+<Diff from="tutorial/ch-08/src/chat.ts" to="tutorial/ch-09/src/chat.ts" hunks={[2]} title="src/chat.ts" />
 
 ## Run it
 

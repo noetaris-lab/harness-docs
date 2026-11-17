@@ -1,6 +1,8 @@
+// #region imports
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import type { Tool } from '@noetaris/harness-types';
+// #endregion imports
 
 // #region definitions
 /** What the model sees: a name, a description and a JSON Schema for the input. */
@@ -35,6 +37,7 @@ const definitions: Tool[] = [
 ];
 // #endregion definitions
 
+// #region limits
 const SKIP = new Set(['node_modules', '.git', 'dist']);
 const MAX_LINES = 400;
 const MAX_MATCHES = 50;
@@ -45,6 +48,7 @@ export interface Toolbox {
   /** Runs one tool and returns its result as text. Throws when the call is not valid. */
   run(name: string, input: unknown): Promise<string>;
 }
+// #endregion limits
 
 // #region toolbox
 export function createTools(root: string): Toolbox {

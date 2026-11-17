@@ -7,6 +7,7 @@ sidebar:
 
 import Snippet from '../../../components/Snippet.astro';
 import Output from '../../../components/Output.astro';
+import Diff from '../../../components/Diff.astro';
 
 Part IV takes the agent out of your terminal. In this chapter it becomes a worker: a server with no person in front of it. An issue comes in, the agent works on it, asks for approval in a comment, and opens a pull request.
 
@@ -49,7 +50,7 @@ The agent itself does not change. Its loop, tools, helpers and permission questi
 
 Create `src/postgres.ts`:
 
-<Snippet file="tutorial/ch-15/src/postgres.ts" region="postgres" title="src/postgres.ts" />
+<Snippet file="tutorial/ch-15/src/postgres.ts" title="src/postgres.ts" />
 
 `PostgresSessionStore` takes a connection pool. `migrate()` creates its tables if they are missing. This store has everything the file store has, and what a server with several processes needs. Chapter 16 uses that.
 
@@ -57,7 +58,23 @@ Create `src/postgres.ts`:
 
 ## Step 2: Turn an issue into a turn
 
-Create `src/worker.ts`. The first handler starts a session for a new issue:
+The worker makes two calls to GitHub: it writes a comment, and it opens a pull request. Create `src/github.ts`:
+
+<Snippet file="tutorial/ch-15/src/github.ts" title="src/github.ts" />
+
+`BOT` is the account name the worker comments with. The worker needs it later, to know its own comments.
+
+Now create `src/worker.ts`. It starts with the imports, two types, a helper and the first lines of the function `createWorker`:
+
+<Snippet file="tutorial/ch-15/src/worker.ts" region="frame-start" title="src/worker.ts" />
+
+`createWorker` makes the agent once, with the function from the earlier chapters. `codeOf` turns an interrupt id into a short code that fits in a comment. The file ends like this:
+
+<Snippet file="tutorial/ch-15/src/worker.ts" region="frame-end" title="src/worker.ts" />
+
+The next five blocks of `src/worker.ts` are functions inside `createWorker`, between these two parts. Their order does not matter.
+
+The first handler starts a session for a new issue:
 
 <Snippet file="tutorial/ch-15/src/worker.ts" region="issue-opened" title="src/worker.ts" />
 
@@ -82,13 +99,15 @@ A run can end with a question, with an answer, or with a failure. On the command
 
 <Snippet file="tutorial/ch-15/src/worker.ts" region="publish" title="src/worker.ts" />
 
-For a question, the worker reads the open interrupt from `agent.status`, as `chat.ts` does since chapter 9. It posts the question with a short code made from the interrupt id. Then the webhook request ends. No process waits for the answer.
+For a question, the worker reads the open interrupt from `agent.status`, as `chat.ts` does since chapter 9. It posts the question with the short code that `codeOf` makes from the interrupt id. Then the webhook request ends. No process waits for the answer.
 
 ## Step 4: Resume from a comment
 
 The answer arrives as a new webhook, maybe in another process:
 
 <Snippet file="tutorial/ch-15/src/worker.ts" region="comment" title="src/worker.ts" />
+
+The first line ignores the comments of the worker's own account. GitHub sends a webhook for every comment, also for the ones the agent writes.
 
 `agent.resume(answer, sessionId, interruptId)` loads the paused run from the store and continues it. This is the call you used in chapter 5 after a restart of the program. Here it is the normal path.
 
@@ -98,7 +117,7 @@ This is why the model is a `required()` provider since chapter 5: a resumed run 
 
 ## Step 5: Receive webhooks
 
-The rest of `src/worker.ts` is a plain HTTP server:
+The last two functions in `createWorker` are a plain HTTP server:
 
 <Snippet file="tutorial/ch-15/src/worker.ts" region="handle" title="src/worker.ts" />
 
@@ -106,31 +125,97 @@ The rest of `src/worker.ts` is a plain HTTP server:
 
 The server answers after the work is done. An error answer makes the sender deliver again later, and the request id makes that safe.
 
-`src/worker-main.ts` reads the settings from the environment and starts the server:
+Create `src/worker-main.ts`. It reads the settings from the environment and starts the server:
 
 <Snippet file="tutorial/ch-15/src/worker-main.ts" title="src/worker-main.ts" />
 
-## Step 6: Describe the services
+It imports `src/scripted-model.ts`, a stand-in model that you add in the next step.
 
-The chapter folder has three more parts that you can read there:
+## Step 6: Add the stand-ins
 
-| Part | What it is |
+To try the worker without a GitHub account and without a model key, the chapter uses three stand-ins and a sample project. They teach nothing about the harness, but the run needs every one of them. Open each block and copy the file into your project.
+
+| File | What it is |
 |---|---|
-| `fake-github/` | The stand-in for GitHub: issues, comments, pull requests, and webhooks with a delivery id that can be sent again. |
 | `src/scripted-model.ts` | A stand-in model that fixes the sample bug in three calls. It needs no key, and it gives the same answers every time. |
+| `fake-github/server.ts`, `fake-github/main.ts` | The stand-in for GitHub: issues, comments, pull requests, and webhooks with a delivery id that can be sent again. |
 | `sim.ts` | A script that plays the user: it opens an issue, repeats a delivery, approves, and repeats again. |
+| `test/fixtures/project/src/` | The sample project with the bug. It is the repository the agent works on. |
 
-`docker-compose.yml` starts PostgreSQL, the stand-in and the worker:
+<details>
+<summary>src/scripted-model.ts</summary>
 
-<Snippet file="tutorial/ch-15/docker-compose.yml" region="worker" title="docker-compose.yml" />
+<Snippet file="tutorial/ch-15/src/scripted-model.ts" title="src/scripted-model.ts" />
 
-The worker's image contains a copy of the sample project as `/workspace`. That is the repository the agent works on.
+</details>
+
+<details>
+<summary>fake-github/server.ts</summary>
+
+<Snippet file="tutorial/ch-15/fake-github/server.ts" title="fake-github/server.ts" />
+
+</details>
+
+<details>
+<summary>fake-github/main.ts</summary>
+
+<Snippet file="tutorial/ch-15/fake-github/main.ts" title="fake-github/main.ts" />
+
+</details>
+
+<details>
+<summary>sim.ts</summary>
+
+<Snippet file="tutorial/ch-15/sim.ts" title="sim.ts" />
+
+</details>
+
+<details>
+<summary>test/fixtures/project/src/cart.ts and discount.ts</summary>
+
+<Snippet file="tutorial/ch-15/test/fixtures/project/src/cart.ts" title="test/fixtures/project/src/cart.ts" />
+
+<Snippet file="tutorial/ch-15/test/fixtures/project/src/discount.ts" title="test/fixtures/project/src/discount.ts" />
+
+</details>
+
+Add three scripts to `package.json`, one for each program. The `name` line is only the name of the chapter folder; leave yours as it is:
+
+<Diff from="tutorial/ch-14/package.json" to="tutorial/ch-15/package.json" hunks={[1]} title="package.json" />
+
+Add the two new places to `include` in `tsconfig.json`, so that they are type-checked:
+
+<Diff from="tutorial/ch-14/tsconfig.json" to="tutorial/ch-15/tsconfig.json" title="tsconfig.json" />
+
+## Step 7: Describe the services
+
+Create `docker-compose.yml`. It starts PostgreSQL, the stand-in for GitHub and the worker:
+
+<Snippet file="tutorial/ch-15/docker-compose.yml" title="docker-compose.yml" />
+
+The stand-in and the worker use one image. It needs a `Dockerfile` and a `.dockerignore`:
+
+<details>
+<summary>Dockerfile</summary>
+
+<Snippet file="tutorial/ch-15/Dockerfile" title="Dockerfile" />
+
+</details>
+
+<details>
+<summary>.dockerignore</summary>
+
+<Snippet file="tutorial/ch-15/.dockerignore" title=".dockerignore" />
+
+</details>
+
+The image contains a copy of the sample project as `/workspace`. That is the repository the agent works on.
 
 ## Run it
 
 <Snippet file="tutorial/ch-15/commands.sh" region="up" title="" />
 
-Then play the user:
+Then play the user. `14010` is the port that the compose file gives the stand-in. It is also the default of `sim.ts`, so plain `pnpm sim` does the same:
 
 <Snippet file="tutorial/ch-15/commands.sh" region="sim" title="" />
 
@@ -145,13 +230,20 @@ Read the four steps:
 3. The approval resumed the run in a new worker process. The agent edited the file and answered, and the worker opened a pull request.
 4. The approval again: the question is closed, nothing happens.
 
-Four webhooks and a restart, and the model was called three times: read, edit, answer. The test checks that number.
+The output has no `delivery-2`. That is the webhook for the agent's own comment, which `onComment` ignores in its first line.
+
+Four webhooks from the user's side and a restart, and the model was called three times: read, edit, answer. The test checks that number.
 
 You can restart the worker at any time. The sessions are in PostgreSQL, so a paused issue is still paused afterwards:
 
 <Snippet file="tutorial/ch-15/commands.sh" region="restart" title="" />
 
-To use a real model, set `HARNESS_PROVIDER`, `HARNESS_MODEL` and the provider's key for the worker in `docker-compose.yml`. When you are done:
+To use a real model in place of the scripted one, the worker needs the provider's settings:
+
+- **A cloud provider.** Add its key as a new line under `environment` of the worker in `docker-compose.yml`, for example `ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}`. Then start with `HARNESS_PROVIDER=anthropic HARNESS_MODEL=<model name> docker compose up --build -d`.
+- **Ollama on your machine.** Inside the container, `localhost` is the container itself, so the adapter does not find Ollama there. Pass `baseUrl` to `new Ollama(...)` in `src/pick-model.ts`, for example `http://host.docker.internal:11434`. On Linux, also add `extra_hosts: ['host.docker.internal:host-gateway']` to the worker service.
+
+When you are done:
 
 <Snippet file="tutorial/ch-15/commands.sh" region="down" title="" />
 

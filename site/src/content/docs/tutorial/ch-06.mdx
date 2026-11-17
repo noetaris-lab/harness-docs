@@ -7,6 +7,7 @@ sidebar:
 
 import Snippet from '../../../components/Snippet.astro';
 import Output from '../../../components/Output.astro';
+import Diff from '../../../components/Diff.astro';
 
 Every tool so far is a function in your program. In this chapter the agent also uses tools from other programs. They speak MCP, the Model Context Protocol, an open standard for giving tools to models.
 
@@ -34,19 +35,30 @@ You build two things: a small MCP server that reads git state, and the code that
 
 ## Step 2: Write a small MCP server
 
-A server is its own program. Create `mcp-servers/git.ts`. It answers two requests. The first lists its tools:
+A server is its own program. Create the folder `mcp-servers` next to `src`, and in it the file `git.ts`. This is the whole file:
 
-<Snippet file="tutorial/ch-06/mcp-servers/git.ts" region="list" title="mcp-servers/git.ts" />
+<Snippet file="tutorial/ch-06/mcp-servers/git.ts" title="mcp-servers/git.ts" />
 
-A tool has a name, a description and a JSON Schema, the same three parts as in chapter 2. The second request runs a tool:
+The file has four parts:
 
-<Snippet file="tutorial/ch-06/mcp-servers/git.ts" region="call" title="mcp-servers/git.ts" />
+- **The start.** The helper `git` runs one git command in the folder that the server got as its argument. `new Server(...)` creates the server and says that it has tools.
+- **The handler for `ListToolsRequestSchema`** lists the tools. A tool has a name, a description and a JSON Schema, the same three parts as in chapter 2.
+- **The handler for `CallToolRequestSchema`** runs one tool. A failed tool is reported in the result, with `isError`.
+- **The last line** connects the server to stdin and stdout. From then on it answers requests.
 
-The rest of the file starts the server on stdin and stdout. You can see it in the chapter folder. In real work you often do not write the server: many tools already ship one.
+In real work you often do not write the server: many tools already ship one.
+
+If your project has a `tsconfig.json` and you type-check it, add `mcp-servers` to its `include` list.
 
 ## Step 3: Connect servers and collect their tools
 
-Create `src/mcp.ts`. `connectMcp` starts each server and reads its tools:
+Create `src/mcp.ts`. This step and step 5 show the whole file, in order. It starts with the imports and two types:
+
+<Snippet file="tutorial/ch-06/src/mcp.ts" region="types" title="src/mcp.ts" />
+
+`McpServer` describes one server to start. `McpToolbox` is a `Toolbox`, the type from chapter 2, with a `close` function.
+
+Then `connectMcp`. It starts each server and reads its tools:
 
 <Snippet file="tutorial/ch-06/src/mcp.ts" region="connect" title="src/mcp.ts" />
 
@@ -62,6 +74,8 @@ Now the calls. Add the rest of the function:
 
 <Snippet file="tutorial/ch-06/src/mcp.ts" region="call" title="src/mcp.ts" />
 
+`needsPermission` and `changesFile` are new members of `Toolbox`. Step 4 adds them to the type.
+
 `client.callTool` sends the call to the server, with the tool's own name. The result is a list of content parts, and the agent keeps the text. A result with `isError` becomes a thrown error, and since chapter 2 the step `action` turns that into a message for the model.
 
 :::note[Current limit]
@@ -70,15 +84,15 @@ The package also has `MCPManager`, which keeps a list of servers and can reload 
 
 ## Step 4: Decide which tools need permission
 
-In chapter 5 the agent asked before `edit_file` and `write_file`. With MCP the agent gets tools you did not write, and it cannot know what they do. Let each toolbox answer two questions. Add them to the `Toolbox` type in `src/tools.ts`:
+In chapter 5 the agent asked before `edit_file` and `write_file`. With MCP the agent gets tools you did not write, and it cannot know what they do. Let each toolbox answer two questions. In `src/tools.ts`, add them to the `Toolbox` type, and let the file tools answer both with the list of write tools. `WRITE_TOOLS` is no longer exported, because no other file needs it now:
 
-<Snippet file="tutorial/ch-06/src/tools.ts" region="toolbox-type" title="src/tools.ts" />
+<Diff from="tutorial/ch-05/src/tools.ts" to="tutorial/ch-06/src/tools.ts" title="src/tools.ts" />
 
-The file tools answer with the list of write tools. The MCP toolbox in step 3 answers `needsPermission: () => true`: every call of a connected tool needs a yes.
+The MCP toolbox in step 3 answers `needsPermission: () => true`: every call of a connected tool needs a yes. It answers `changesFile: () => false`, because the agent cannot know which files such a tool touches.
 
-In `src/agent.ts`, the step `action` now asks the toolbox, not a fixed list:
+In `src/agent.ts`, the step `action` now asks the toolbox, not a fixed list. That is two lines. The text of a refusal changes too, because a refused call is not always a change:
 
-<Snippet file="tutorial/ch-06/src/agent.ts" region="ask" title="src/agent.ts" />
+<Diff from="tutorial/ch-05/src/agent.ts" to="tutorial/ch-06/src/agent.ts" title="src/agent.ts" hunks={[2, 3, 4]} />
 
 ## Step 5: Merge the toolboxes
 
@@ -86,35 +100,43 @@ Add `mergeTools` to `src/mcp.ts`. It makes one toolbox out of several:
 
 <Snippet file="tutorial/ch-06/src/mcp.ts" region="merge" title="src/mcp.ts" />
 
-Use it when the agent is created:
+Use it in `src/agent.ts` when the agent is created. `createCodingAgent` gets a fourth parameter for the extra toolboxes. The imports change, and the system prompt tells the model about the new tools and that each of their calls needs a yes:
 
-<Snippet file="tutorial/ch-06/src/agent.ts" region="agent" title="src/agent.ts" />
+<Diff from="tutorial/ch-05/src/agent.ts" to="tutorial/ch-06/src/agent.ts" title="src/agent.ts" hunks={[1, 5]} />
 
 The loop did not change. `think` offers `ctx.tools.definitions` to the model and `action` calls `ctx.tools.run`. Both now see more tools.
 
 ## Step 6: Read the server list at startup
 
-In `src/main.ts`, read an optional config file, connect, and close the servers at the end:
+In `src/main.ts`, read an optional config file and connect the servers. Pass `[mcp]` as the last argument of `chat`, and close the servers after it returns:
 
-<Snippet file="tutorial/ch-06/src/main.ts" region="mcp" title="src/main.ts" />
+<Diff from="tutorial/ch-05/src/main.ts" to="tutorial/ch-06/src/main.ts" title="src/main.ts" />
 
-Pass `[mcp]` as the last argument of `chat`, and call `await mcp.close()` after it returns. `chat` hands the extra toolboxes to `createCodingAgent`.
+`chat` in `src/chat.ts` gets a fifth parameter for the extra toolboxes and hands them to `createCodingAgent`:
 
-The session files and this config live in `.coding-agent`. Keep that folder out of the project's git status. In `src/sessions.ts`:
+<Diff from="tutorial/ch-05/src/chat.ts" to="tutorial/ch-06/src/chat.ts" title="src/chat.ts" />
 
-<Snippet file="tutorial/ch-06/src/sessions.ts" region="gitignore" title="src/sessions.ts" />
+The session files and this config live in `.coding-agent`. Keep that folder out of the project's git status. In `src/sessions.ts`, write a `.gitignore` file into it:
+
+<Diff from="tutorial/ch-05/src/sessions.ts" to="tutorial/ch-06/src/sessions.ts" title="src/sessions.ts" />
 
 ## Run it
 
-The chapter folder has an example config:
+Create an example config, `mcp.example.json`, in the agent's folder (the folder with `package.json`):
 
 <Snippet file="tutorial/ch-06/mcp.example.json" title="mcp.example.json" />
 
-Copy it into a project that is a git repository, and put the project's path in the last argument:
+Copy it into a project that is a git repository, as `.coding-agent/mcp.json`:
 
 <Snippet file="tutorial/ch-06/commands.sh" region="config" title="" />
 
+In the copy, replace `path/to/a/project`, the last item of `args`, with the path of that project. It is the folder that the git server reads.
+
+Start the agent from the agent's folder. The server command runs in the folder where you start the agent, and `mcp-servers/git.ts` in the config is a path from there:
+
 <Snippet file="tutorial/ch-06/commands.sh" region="start" title="" />
+
+At the start the program prints the names of the connected tools.
 
 This session comes from the chapter's test. The test starts the real git server as a child process. Only the model is scripted:
 

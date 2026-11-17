@@ -1,3 +1,4 @@
+// #region types
 import type { Observer } from '@noetaris/harness';
 import type { LLMUsageEvent } from '@noetaris/harness-types';
 
@@ -12,6 +13,7 @@ export interface Usage {
   /** Input tokens written to the provider's cache. `undefined`: the provider does not report it. */
   cacheWrite: number | undefined;
 }
+// #endregion types
 
 // #region meter
 /**

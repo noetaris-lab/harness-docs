@@ -6,6 +6,7 @@ sidebar:
 ---
 
 import Snippet from '../../../components/Snippet.astro';
+import Diff from '../../../components/Diff.astro';
 import Output from '../../../components/Output.astro';
 
 The agent from chapter 1 can only talk. In this chapter you give it three tools: list a folder, read a file, search for a text. After that it can answer questions about a real project.
@@ -35,15 +36,23 @@ The model cannot run anything. It can only answer "please call `read_file` with 
 
 ## Step 1: Write the tools
 
-Create `src/tools.ts`. First the definitions, the half the model sees:
+Create `src/tools.ts`. The next four blocks are the whole file, in order. Start with the imports:
 
-<Snippet file="tutorial/ch-02/src/tools.ts" region="definitions" title="src/tools.ts" />
+<Snippet file="tutorial/ch-02/src/tools.ts" region="imports" title="src/tools.ts" />
+
+Then the definitions, the half the model sees:
+
+<Snippet file="tutorial/ch-02/src/tools.ts" region="definitions" title="src/tools.ts (continued)" />
 
 Good descriptions matter. The model has nothing else to decide when a tool is useful.
 
-Then the implementations. `createTools` takes the project folder and returns the definitions together with one `run` function:
+Next come the limits, and `Toolbox`, the type of what the file gives to the agent:
 
-<Snippet file="tutorial/ch-02/src/tools.ts" region="toolbox" title="src/tools.ts" />
+<Snippet file="tutorial/ch-02/src/tools.ts" region="limits" title="src/tools.ts (continued)" />
+
+Last, the implementations. `createTools` takes the project folder and returns the definitions together with one `run` function:
+
+<Snippet file="tutorial/ch-02/src/tools.ts" region="toolbox" title="src/tools.ts (continued)" />
 
 Three details are worth a look:
 
@@ -53,27 +62,27 @@ Three details are worth a look:
 
 ## Step 2: Give the tools to the steps
 
-Open `src/agent.ts`. The steps now need the tools, so add them to `Ctx`:
+Open `src/agent.ts`. The steps now need the tools, and the model must know about them. Change the top of the file: the imports get four new names, the system prompt talks about the tools, and `Ctx` gets `tools`. Red lines go away, green lines are new:
 
-<Snippet file="tutorial/ch-02/src/agent.ts" region="ctx" title="src/agent.ts" />
+<Diff from="tutorial/ch-01/src/agent.ts" to="tutorial/ch-02/src/agent.ts" hunks={[1]} title="src/agent.ts" />
 
-The model changes from run to run, so it is `runtime()`. The tools belong to one project folder and do not change, so they are `required()`: the agent gets them once, when it is created. Change the last lines of the file to this:
+`runTool` is a function, not a type. So the second import line is no longer `import type`, and `LLM` and `Message` get the word `type` in front of them.
 
-<Snippet file="tutorial/ch-02/src/agent.ts" region="agent" title="src/agent.ts" />
+Then declare the tools as a provider. Add one line above `.loop`:
 
-Now the third argument of `createAgent` has a job: it fills the `required()` slots.
+<Diff from="tutorial/ch-01/src/agent.ts" to="tutorial/ch-02/src/agent.ts" hunks={[2]} title="src/agent.ts" />
 
-Also tell the model about its tools in the system prompt:
+The model changes from run to run, so it is `runtime()`. The tools belong to one project folder and do not change, so they are `required()`: the agent gets them once, when it is created.
 
-<Snippet file="tutorial/ch-02/src/agent.ts" region="prompt" title="src/agent.ts" />
+## Step 3: Build the think-action loop
 
-## Step 3: Let `think` ask for tools
+Now change the loop, down to the end of the file. `think` passes the tools to the model and gets a real route. A second step, `action`, comes after it. The last lines create the agent with its tools:
 
-Replace the step `think` with this version, and add the provider line `.provide('tools', required())` above `.loop`:
+<Diff from="tutorial/ch-01/src/agent.ts" to="tutorial/ch-02/src/agent.ts" hunks={[3]} title="src/agent.ts" />
 
-<Snippet file="tutorial/ch-02/src/agent.ts" region="think" title="src/agent.ts" />
+Look at the commas. `.end()` no longer ends the loop, so its comma is gone. The comma is now after `.next('think')`.
 
-Three things changed:
+### What changed in `think`
 
 1. `invoke` gets `tools`, so the model knows what it can ask for.
 2. The assistant message keeps `toolCalls`. The model must later see each call next to its result.
@@ -81,11 +90,7 @@ Three things changed:
 
 A route is a pure function of the state. It has no `ctx`, and it cannot call anything. It only names what happened.
 
-## Step 4: Run the tools in `action`
-
-Add the second step after the first:
-
-<Snippet file="tutorial/ch-02/src/agent.ts" region="action" title="src/agent.ts" />
+### What `action` does
 
 For each call, the step runs the tool and adds a `tool` message with the same id as the call. `.next('think')` then sends the run back to `think`, and the model reads the results.
 
@@ -95,17 +100,27 @@ The harness does not run tools for you. This is on purpose: your step decides th
 
 A tool that throws does not end the run. The step catches the error and gives its message to the model as the tool result. The model can then try another path.
 
-## Step 5: Show the tool calls
+### How the agent is created
 
-A person who waits wants to see what the agent is doing. Open `src/chat.ts`. Create the agent for the project folder, and pass `listeners` with the run:
+The file no longer exports one `agent`. It exports `createCodingAgent`, which makes an agent for one project folder. Now the third argument of `createAgent` has a job: it fills the `required()` slots.
 
-<Snippet file="tutorial/ch-02/src/chat.ts" region="chat" title="src/chat.ts" />
+## Step 4: Show the tool calls
+
+A person who waits wants to see what the agent is doing. Open `src/chat.ts` and make three changes:
+
+- Import `createCodingAgent` and the type `ToolCallEvent`.
+- Give `ChatIO` one more function, `note`, for short progress lines.
+- Create the agent for the project folder, and pass `listeners` with the run.
+
+<Diff from="tutorial/ch-01/src/chat.ts" to="tutorial/ch-02/src/chat.ts" title="src/chat.ts" />
 
 `listeners` is a reserved key of the run resources. It maps an event name to a function. Each time a step emits `tool.call`, the harness calls your function with the event's payload.
 
-`ChatIO` gets one more function, `note`, for these short progress lines. In `src/main.ts`, add `note`, and read the project folder from the command line:
+The payload arrives as `unknown`. `ToolCallEvent` is the type of the `tool.call` payload, so the listener casts to it and reads `toolName` and `input`.
 
-<Snippet file="tutorial/ch-02/src/main.ts" title="src/main.ts" />
+Then open `src/main.ts`. Read the project folder from the command line, and pass `note` and `root` to `chat`:
+
+<Diff from="tutorial/ch-01/src/main.ts" to="tutorial/ch-02/src/main.ts" title="src/main.ts" />
 
 ## Run it
 
@@ -148,7 +163,7 @@ The finished code of this chapter is the folder `tutorial/ch-02` of the docs rep
 
 - [Implement a tool loop](../../guides/tools/tool-loop/)
 - [LLM contract](../../concepts/llm-contract/)
-- [State](../../concepts/state/)
+- [Show progress with events & listeners](../../guides/tools/progress-events/)
 
 ## What's next
 

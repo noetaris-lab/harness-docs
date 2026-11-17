@@ -1,3 +1,4 @@
+// #region imports
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MockOllama } from '@noetaris/harness-ollama';
@@ -9,6 +10,7 @@ import { createSessionStore } from '../src/sessions.ts';
 import { noSpecialists } from '../src/specialists.ts';
 import { createTools } from '../src/tools.ts';
 import { copyOfProject, say, useTools } from './support.ts';
+// #endregion imports
 
 // #region slots
 /** What the steps get on `ctx`, for a temp copy of the fixture project. */
@@ -23,6 +25,7 @@ function slotsFor(root: string, model = new MockOllama(say('ok'))) {
 }
 // #endregion slots
 
+// #region messages
 const user: ChatMessage = { role: 'user', content: 'Fix the cart.' };
 const edit = {
   id: 'call-1',
@@ -30,6 +33,7 @@ const edit = {
   input: { path: 'src/cart.ts', old_text: 'sum += item.price;', new_text: 'sum += item.price * item.quantity;' },
 };
 const wantsEdit: ChatMessage = { role: 'assistant', content: '', toolCalls: [edit] };
+// #endregion messages
 
 // #region route
 test('the route of think names what the model did', () => {

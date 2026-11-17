@@ -7,6 +7,7 @@ sidebar:
 
 import Snippet from '../../../components/Snippet.astro';
 import Output from '../../../components/Output.astro';
+import Diff from '../../../components/Diff.astro';
 
 Sooner or later the agent does something wrong, and the chat does not tell you why. In this chapter you record what each step did, look at a finished session after the fact, and run a turn again one step at a time.
 
@@ -31,9 +32,9 @@ A trace from chapter 12 would show that `edit_file` ran. It would not show what 
 
 <Snippet file="tutorial/ch-14/commands.sh" region="install" title="" />
 
-The recorder is an observer, like the tracing bridge and your token meter. It writes one record for each step into a **trace store**. Add a trace store and a recorder to `src/sessions.ts`:
+The recorder is an observer, like the tracing bridge and your token meter. It writes one record for each step into a **trace store**. Add a trace store and a recorder to `src/sessions.ts`. Both `createRecorder` and `LocalFileTraceStore` come from `@noetaris/harness-recorder`:
 
-<Snippet file="tutorial/ch-14/src/sessions.ts" region="recorder" title="src/sessions.ts" />
+<Diff from="tutorial/ch-13/src/sessions.ts" to="tutorial/ch-14/src/sessions.ts" title="src/sessions.ts" />
 
 The level decides how much is stored:
 
@@ -45,33 +46,43 @@ The level decides how much is stored:
 
 `record` stores what each step returned, not the whole state, so the files stay small. The updates do contain your conversation. Choose `record` where that is fine, as here on your own machine.
 
-In `src/chat.ts`, add the recorder to the observers:
+In `src/chat.ts`, import `createRunRecorder` from `./sessions.ts` and add the recorder to the observers:
 
-<Snippet file="tutorial/ch-14/src/chat.ts" region="meter" title="src/chat.ts" />
+<Diff from="tutorial/ch-13/src/chat.ts" to="tutorial/ch-14/src/chat.ts" hunks={[1, 2]} title="src/chat.ts" />
 
-The recorder writes in the background and never slows a run. So the program must wait for it before it ends. Put the rest of `chat` in a `try` block, and flush in `finally`:
+The recorder writes in the background and never slows a run. So the program must wait for it before it ends. Wrap the last part of `chat` in a `try` block. Open it after the inner function `report`, just before the line `const status = await agent.status(sessionId);`:
+
+<Snippet file="tutorial/ch-14/src/chat.ts" region="flush-start" title="src/chat.ts" />
+
+The status check and the `for (;;)` loop stay as they are, inside the block. Close it after the loop, and flush in `finally`:
 
 <Snippet file="tutorial/ch-14/src/chat.ts" region="flush-end" title="src/chat.ts" />
 
 From now on every session has two files: its saved state under `.coding-agent/sessions`, and its steps under `.coding-agent/traces`.
 
+Now make a session to look at. Run the agent once (`pnpm start path/to/a/project`), ask for a change, and note the id in the line `[session] new session …`. Sessions from before this chapter have no recording.
+
 ## Step 2: Tell the CLI about your agent
 
 `@noetaris/harness-cli` gives you the command `harness`. It needs to know your agent and your stores. You tell it with a config file.
 
-Playback rebuilds the state by applying the recorded updates in order, with your reducers. So it needs the state fields. In `src/agent.ts`, move them into an exported constant and pass that to `createHarness`:
+Playback rebuilds the state by applying the recorded updates in order, with your reducers. So it needs the state fields. In `src/agent.ts`, move them into an exported constant and pass that to `createHarness`. The fields themselves do not change:
 
-<Snippet file="tutorial/ch-14/src/agent.ts" region="schema-export" title="src/agent.ts" />
+<Diff from="tutorial/ch-13/src/agent.ts" to="tutorial/ch-14/src/agent.ts" title="src/agent.ts" />
 
 Then put everything the tool needs in one function. Create `src/debug-config.ts`:
 
-<Snippet file="tutorial/ch-14/src/debug-config.ts" region="config" title="src/debug-config.ts" />
+<Snippet file="tutorial/ch-14/src/debug-config.ts" title="src/debug-config.ts" />
 
-And the config file, `harness.config.ts`, in the project of the agent:
+And the config file. Create `harness.config.ts` in the root of the `coding-agent` folder, next to `package.json`:
 
 <Snippet file="tutorial/ch-14/harness.config.ts" title="harness.config.ts" />
 
-The tool looks for `harness.config.ts` in the current folder. The config is a function, so it can read the environment. Set the folder of the project you worked in, and the model:
+Add the new file to `include` in `tsconfig.json`, so that `pnpm typecheck` checks it too:
+
+<Diff from="tutorial/ch-13/tsconfig.json" to="tutorial/ch-14/tsconfig.json" title="tsconfig.json" />
+
+The tool looks for `harness.config.ts` in the current folder, so run the `harness` commands in the `coding-agent` folder. The config is a function, so it can read the environment. Set `CODING_AGENT_PROJECT` to the folder the agent worked on (the one you pass to `pnpm start`), and set the model:
 
 <Snippet file="tutorial/ch-14/commands.sh" region="env" title="" />
 
@@ -87,13 +98,17 @@ The last two lines say that both commands have what they need. The outputs on th
 
 <Snippet file="tutorial/ch-14/commands.sh" region="playback" title="" />
 
-`harness playback` opens a prompt. It reads the two stores and runs nothing: no model call, no tool, no step. This is the bad run, with four commands: `steps`, `goto action`, `goto action`, `update`.
+Use the id of your session. `harness playback` opens a prompt. It reads the two stores and runs nothing: no model call, no tool, no step.
+
+The output below is the bad run from the chapter's test, where a scripted model makes the mistake. Your session shows your own steps. The test types four commands: `steps`, `goto action`, `goto action`, `update`.
 
 <Output file="tutorial/ch-14/test/playback.out.txt" title="harness playback" />
 
 Read it from the top:
 
 - **`steps`** lists what ran. The turn was two runs: run 0 ended on the permission question, run 1 continued after your yes. Step 2 is marked `retry of #1`: the step `action` ran again from its first line, as chapter 5 explained.
+- **Steps 3 to 7** are the fork from chapter 9. It runs after every `action`. Here no helper had a task, so each branch ended at once.
+- **`>`** marks the step you are on.
 - **`goto action`**, twice, moves to step 1 and then to step 2.
 - **`update`** prints what step 2 returned. There is the cause: the tool result is `Error: old_text was not found in the file`, and `changedFiles` is empty.
 

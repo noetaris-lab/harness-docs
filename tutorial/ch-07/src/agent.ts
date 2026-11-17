@@ -18,7 +18,7 @@ Be short and exact. When you show code, show only the lines that matter.`;
 // #endregion prompt
 
 // #region ctx
-/** What the steps need. Both are fixed when the agent is created. */
+/** What the steps need. All of it is fixed when the agent is created. */
 interface Ctx {
   model: LLM;
   /** The tools of one project folder. */

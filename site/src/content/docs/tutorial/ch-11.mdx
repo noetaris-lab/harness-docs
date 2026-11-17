@@ -7,7 +7,9 @@ sidebar:
 
 import Snippet from '../../../components/Snippet.astro';
 
-Every session you saw on these pages came from a test. This chapter shows how those tests work, and adds tests for single steps. No test needs a real model, a network or an API key, so they run in a second and give the same result every time.
+Every session you saw on these pages came from a test. Those tests are in the docs repository, not in your project: so far you have no `test` folder. In this chapter you make one.
+
+You write the helpers those tests use, tests for single steps, and one test of the whole program. No test needs a real model, a network or an API key, so they run in a second and give the same result every time.
 
 **You will learn** how to script a model, how to test a route and a step alone with `@noetaris/harness-testing`, how to check which steps a turn visited, and how to test the whole program.
 
@@ -28,13 +30,28 @@ Most of your tests should be small. A few large ones prove that the parts fit.
 
 <Snippet file="tutorial/ch-11/commands.sh" region="install" title="" />
 
-`vitest` is the test runner. `@noetaris/harness-testing` has helpers that run a route or a step of a harness without running the loop.
+`vitest` is the test runner. `@noetaris/harness-testing` has helpers that run a route or a step of a harness without running the loop. The second command adds the script `test` to `package.json`, so `pnpm test` runs every file in `test/` whose name ends in `.test.ts`.
 
 ## Step 2: Script the model
 
-Each model adapter ships with a mock, for example `MockOllama` in `@noetaris/harness-ollama`. A mock takes a list of responses and returns them in order, one for each `invoke` call. When the list runs out, it repeats the last one.
+Each model adapter ships with a mock, so you have one already:
 
-A response has a fixed shape, so two small helpers keep the tests short. They are in `test/support.ts`:
+| Package | Mock |
+|---|---|
+| `@noetaris/harness-ollama` | `MockOllama` |
+| `@noetaris/harness-anthropic` | `MockClaude` |
+| `@noetaris/harness-openai` | `MockOpenAI` |
+| `@noetaris/harness-google` | `MockGemini` |
+
+They behave the same. The tests here use `MockOllama`. If you installed another adapter, use its mock and change the import line in the test files.
+
+A mock takes a list of responses and returns them in order, one for each `invoke` call. When the list runs out, it repeats the last one.
+
+A response has a fixed shape, so two small helpers keep the tests short. Create `test/support.ts` for the helpers that all tests share. It starts with the imports for the whole file. The helpers of the later steps use most of them:
+
+<Snippet file="tutorial/ch-11/test/support.ts" region="imports" title="test/support.ts" />
+
+Then add the two helpers:
 
 <Snippet file="tutorial/ch-11/test/support.ts" region="responses" title="test/support.ts" />
 
@@ -42,19 +59,47 @@ A response has a fixed shape, so two small helpers keep the tests short. They ar
 
 The mock also remembers its last call. `model.lastMessages` and `model.lastOptions` show what a step sent.
 
-## Step 3: Test a route
+## Step 3: Make a project to test on
 
-A route is a pure function of the state: no model, no `ctx`, nothing to set up. `runRoute` finds the step in the harness and calls its route. Create `test/steps.test.ts`:
+The agent works on a project, so the tests need one. It must be small and the same for every test. Create the folder `test/fixtures/project` with a tiny shop in it. `src/cart.ts` has the bug that the scripted models "fix": the total ignores the quantity.
+
+<Snippet file="tutorial/ch-11/test/fixtures/project/src/cart.ts" title="test/fixtures/project/src/cart.ts" />
+
+<Snippet file="tutorial/ch-11/test/fixtures/project/src/discount.ts" title="test/fixtures/project/src/discount.ts" />
+
+Type the line `sum += item.price;` exactly as shown. The tests ask `edit_file` to replace this text.
+
+A test that changes files must not change the fixture itself. Add a helper to `test/support.ts` that gives each test its own copy in a temp folder:
+
+<Snippet file="tutorial/ch-11/test/support.ts" region="copy-project" title="test/support.ts" />
+
+## Step 4: Test a route
+
+A route is a pure function of the state: no model, no `ctx`, nothing to set up. `runRoute` finds the step in the harness and calls its route.
+
+Create `test/steps.test.ts`. Again, the imports are for the whole file:
+
+<Snippet file="tutorial/ch-11/test/steps.test.ts" region="imports" title="test/steps.test.ts" />
+
+`runRoute`, `runStep` and `MockObserver` come from `@noetaris/harness-testing`. Everything from `../src/` is your own code from the earlier chapters.
+
+Most tests start from the same conversation: a message from the user, and an answer of the model that asks for one `edit_file` call. Write it once:
+
+<Snippet file="tutorial/ch-11/test/steps.test.ts" region="messages" title="test/steps.test.ts" />
+
+Now the first test:
 
 <Snippet file="tutorial/ch-11/test/steps.test.ts" region="route" title="test/steps.test.ts" />
 
 Four lines cover the four ways `think` can end. Route tests are the cheapest tests you can write, and the route is where the loop's decisions live.
 
-## Step 4: Test a step alone
+## Step 5: Test a step alone
 
-`runStep` calls one `run` function. You give it the state and the things the step reads from `ctx`, here called slots:
+`runStep` calls one `run` function. You give it the state and the things the step reads from `ctx`, here called slots. A small function builds them for one copy of the project:
 
 <Snippet file="tutorial/ch-11/test/steps.test.ts" region="slots" title="test/steps.test.ts" />
+
+`noSpecialists` is the empty set of helper agents from chapter 8. The test of `think`:
 
 <Snippet file="tutorial/ch-11/test/steps.test.ts" region="think" title="test/steps.test.ts" />
 
@@ -83,7 +128,7 @@ The first test also checks the events. `runTool` emitted `tool.call` and `tool.r
 
 <Snippet file="tutorial/ch-11/test/steps.test.ts" region="error" title="test/steps.test.ts" />
 
-## Step 5: Test a whole turn
+## Step 6: Test a whole turn
 
 Now run the real agent, with a scripted model and a `MockObserver`. An observer is told about everything a run does. The mock records it:
 
@@ -91,19 +136,27 @@ Now run the real agent, with a scripted model and a `MockObserver`. An observer 
 
 `observer.settled()` lists the steps of the main loop in the order they finished. The fork `delegate` counts as one step there. `observer.settled(['helper1'])` lists the steps inside one branch.
 
-`observer.calls.onEvent` has every event of the run. Here you can see what chapter 10 promised: the model adapter emits `llm.request` and `llm.response` for each call.
+`observer.calls.onEvent` has every event of the run. Chapter 10 said that model adapters report each call to observers. Here you see how: two events, `llm.request` and `llm.response`, for each call.
 
-## Step 6: Test the program
+An observer can be given for one run, as here, or for every run of an agent, as chapter 12 does.
 
-The largest tests run `chat` itself. `chat` talks to a person through `ChatIO`, so a test passes a scripted person:
+## Step 7: Test the program
+
+The largest tests run `chat` itself. `chat` talks to a person through `ChatIO`, so a test passes a scripted person. Add it to `test/support.ts`:
 
 <Snippet file="tutorial/ch-11/test/support.ts" region="terminal" title="test/support.ts" />
 
 The lines are used in order, for the prompt and for yes/no questions alike. Everything the program prints goes into `transcript`.
 
-A test then reads like the session it describes:
+A test then reads like the session it describes. Create `test/chat.test.ts`, with its imports and the tool call that the scripted model asks for:
+
+<Snippet file="tutorial/ch-11/test/chat.test.ts" region="imports" title="test/chat.test.ts" />
+
+<Snippet file="tutorial/ch-11/test/chat.test.ts" region="fix" title="test/chat.test.ts" />
 
 <Snippet file="tutorial/ch-11/test/chat.test.ts" region="chat-test" title="test/chat.test.ts" />
+
+The import lines are those of the full file in the docs repository. This one test does not use `existsSync` and `MAX_ROUNDS`, so you can leave them out.
 
 It checks three things a person would check: the question appeared, the file changed, the program said so. The project is a fresh copy in a temp folder, so tests do not disturb each other.
 
@@ -113,7 +166,22 @@ This is why chapter 1 split `chat.ts` from `main.ts`. The chat loop does not kno
 
 <Snippet file="tutorial/ch-11/commands.sh" region="test" title="" />
 
-The chapter folder has about 75 tests. They need no model and no network.
+With the two test files from this page you get 8 tests in 2 files: 7 in `steps.test.ts` and 1 in `chat.test.ts`. They need no model and no network.
+
+The folder `tutorial/ch-11/test` of the docs repository has 76 tests in 7 files. They are the tests behind every session shown in chapters 1 to 10: the tools, images, MCP servers, helper agents and the wrappers of chapter 10. Read them when you want an example for a case this page does not cover.
+
+Those tests use three more helpers from `test/support.ts`. Your tests do not call them. They are here so that your file is the same as the one in the repository:
+
+<details>
+<summary>The rest of test/support.ts</summary>
+
+<Snippet file="tutorial/ch-11/test/support.ts" region="transcripts" title="test/support.ts" />
+
+<Snippet file="tutorial/ch-11/test/support.ts" region="git-helpers" title="test/support.ts" />
+
+</details>
+
+The fixture project in the repository also has a `README.md`, a `package.json` and a screenshot for the image tests of chapter 6. The tests on this page do not need them.
 
 ## What happened
 

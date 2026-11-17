@@ -7,6 +7,7 @@ sidebar:
 
 import Snippet from '../../../components/Snippet.astro';
 import Output from '../../../components/Output.astro';
+import Diff from '../../../components/Diff.astro';
 
 One worker is one point of failure, and it does one thing at a time. In this last chapter you run two workers on the same sessions, and you stop one of them while it works. The other one finishes the turn.
 
@@ -48,14 +49,45 @@ The sender delivers the same webhook until a worker accepts it. While the dead w
 
 ## Step 1: Name the worker and save after every step
 
-The agent options take all of it. In `src/worker.ts`:
+Both are agent options, like the observer. Until now `createCodingAgent` took only an observer as its last parameter. Change it to take any agent options. This touches four files, and each of them must change.
 
-<Snippet file="tutorial/ch-16/src/worker.ts" region="agent-options" title="src/worker.ts" />
+In `src/agent.ts`, import the type `AgentOptions` in place of `Observer`:
 
-- **`instanceId`** is the name of this process. The harness saves it with every run, so you can see which worker did what. You choose it: a host name, a pod name. Here it comes from the environment variable `INSTANCE_ID`.
+<Diff from="tutorial/ch-15/src/agent.ts" to="tutorial/ch-16/src/agent.ts" hunks={[1]} title="src/agent.ts" />
+
+Then `createCodingAgent` takes `options` and passes them on, to `createAgent` and to the helper agents:
+
+<Diff from="tutorial/ch-15/src/agent.ts" to="tutorial/ch-16/src/agent.ts" hunks={[5, 6, 7]} title="src/agent.ts" />
+
+In `src/specialists.ts`, the helpers take the same options. The line that built `options` from the observer goes away:
+
+<Diff from="tutorial/ch-15/src/specialists.ts" to="tutorial/ch-16/src/specialists.ts" title="src/specialists.ts" />
+
+The two callers that passed an observer now pass an object with an `observer` field. In `src/chat.ts`:
+
+<Diff from="tutorial/ch-15/src/chat.ts" to="tutorial/ch-16/src/chat.ts" title="src/chat.ts" />
+
+And in `src/debug-config.ts`:
+
+<Diff from="tutorial/ch-15/src/debug-config.ts" to="tutorial/ch-16/src/debug-config.ts" title="src/debug-config.ts" />
+
+:::caution
+Do not skip the last two. `tsx` does not check types, so an observer passed where options are expected gives no error. The token meter and the recorder would stop working without a word. `pnpm typecheck` finds such a mistake.
+:::
+
+Now the worker can pass its options. In `src/worker.ts`, add `instanceId` to the worker's own options, and give the agent a name and a checkpoint mode:
+
+<Diff from="tutorial/ch-15/src/worker.ts" to="tutorial/ch-16/src/worker.ts" hunks={[1, 2]} title="src/worker.ts" />
+
+- **`instanceId`** is the name of this process. The harness saves it with every run, so you can see which worker did what. You choose it: a host name, a pod name.
 - **`checkpoint: 'step'`** saves the session after each finished step of the main loop. By default a session is saved only when a run ends.
+- **The observer** fills the list `steps` with the steps this worker ran. Only the simulation needs it, to show who did what.
 
-`createCodingAgent` now passes these options to `createAgent`, in place of the single observer of chapter 12.
+The name comes from the environment variable `INSTANCE_ID`. In `src/worker-main.ts`, read it and pass it to `createWorker`:
+
+<Diff from="tutorial/ch-15/src/worker-main.ts" to="tutorial/ch-16/src/worker-main.ts" title="src/worker-main.ts" />
+
+The same change gives the scripted model a delay, from `SCRIPTED_EDIT_DELAY_MS`. It makes one model call slow, so that the simulation has time to stop a worker in the middle of a turn.
 
 ### What a claim is
 
@@ -67,9 +99,11 @@ A run that finds the session claimed by another worker does not start. It ends a
 
 ## Step 2: Answer "busy"
 
-A busy session is not a failure of the request. The right answer is "try again later". Add this to the worker and use it in both handlers:
+A busy session is not a failure of the request. The right answer is "try again later". In `src/worker.ts`, add the function `busyAnswer` inside `createWorker`, and use it in both handlers:
 
-<Snippet file="tutorial/ch-16/src/worker.ts" region="busy" title="src/worker.ts" />
+<Diff from="tutorial/ch-15/src/worker.ts" to="tutorial/ch-16/src/worker.ts" hunks={[3, 4, 5]} title="src/worker.ts" />
+
+In `onIssueOpened`, check for busy before you check `ran`. A run that was refused did not start either, so `ran` is `false`. In the other order the worker would answer "200 duplicate delivery", and the sender would stop delivering.
 
 The sender delivers again, and the request id from chapter 15 makes that safe. If the first worker finished in the meantime, the repeat returns its outcome and runs nothing.
 
@@ -77,37 +111,84 @@ The second case, `LeaseExpiredError`, is fencing at work. This worker lost its c
 
 ## Step 3: Keep the claim alive in long steps
 
-A claim is extended after every checkpoint. A single step that runs longer than the claim TTL must extend it by itself. The model call is that step. In `src/agent.ts`:
+A claim is extended after every checkpoint. A single step that runs longer than the claim TTL must extend it by itself. The model call is that step. In `src/agent.ts`, add a constant for the interval. Then, in the step `think`, start the keep-alive just before the `try` around `ctx.model.invoke`, and stop it in a new `finally`:
 
-<Snippet file="tutorial/ch-16/src/agent.ts" region="keep-alive" title="src/agent.ts" />
+<Diff from="tutorial/ch-15/src/agent.ts" to="tutorial/ch-16/src/agent.ts" hunks={[2, 3, 4]} title="src/agent.ts" />
 
-`ctx.keepAlive({ every })` extends the claim in the background and returns a function that stops it. Call that function in `finally`, as the step does at the end of the model call.
+`ctx.keepAlive({ every })` extends the claim in the background and returns a function that stops it. The `finally` calls that function when the model call ends, also when it fails.
 
 Choose the numbers together: the interval must be well below the claim TTL. Here it is 3 seconds for a TTL of 6. A short TTL means a dead worker is replaced sooner. A long one means fewer writes to the store.
 
 ## Step 4: Start two workers
 
-Two workers can start at the same moment, and both create the store's tables. In `src/postgres.ts`:
+Two workers can start at the same moment, and both create the store's tables. In `src/postgres.ts`, try the migration again when it fails for that reason:
 
-<Snippet file="tutorial/ch-16/src/postgres.ts" region="migrate" title="src/postgres.ts" />
+<Diff from="tutorial/ch-15/src/postgres.ts" to="tutorial/ch-16/src/postgres.ts" title="src/postgres.ts" />
 
 :::note[Current limit]
 `migrate()` of the PostgreSQL store fails when two processes run it at the same moment. Until that is fixed, try again as above, or run the migration once before you start the workers.
 :::
 
-`docker-compose.yml` describes one worker and starts it twice:
+`docker-compose.yml` now describes one worker and starts it twice. Much of the file changes, so replace it with this one:
 
-<Snippet file="tutorial/ch-16/docker-compose.yml" region="worker" title="docker-compose.yml" />
+<Snippet file="tutorial/ch-16/docker-compose.yml" title="docker-compose.yml" />
 
-<Snippet file="tutorial/ch-16/docker-compose.yml" region="workers" title="docker-compose.yml" />
+Look at four things:
 
-Both workers use the same database and the same folder for the repository. The stand-in for GitHub sends each webhook to the workers in turn, and delivers again until one accepts.
+- **`x-worker`** is at the top level, above `services`. It holds what both workers have in common, and `worker-a` and `worker-b` each add a name and a port.
+- **`HARNESS_CLAIM_TTL_MS: 6000`** makes a claim live 6 seconds, so you do not wait long in the simulation.
+- **`workspace`** is one volume for both workers, so they see the same repository. It is declared in the last two lines of the file.
+- **`fake-github`** gets both worker addresses in `WEBHOOK_URLS`, and a new port, `14110`.
+
+## Step 5: Update the stand-ins
+
+The stand-ins from chapter 15 change too, so that the simulation can stop a worker and show what each one did. These changes teach nothing about the harness, but the run needs them.
+
+| File | What changes |
+|---|---|
+| `src/worker.ts` | A route `GET /stats` that returns the steps this worker ran, and `steps` in the returned object. |
+| `src/worker.ts` | The answer 409 for `SessionInFlightError`. The harness throws it when the same process already runs the session. |
+| `src/scripted-model.ts` | The option `editDelayMs`: the second call waits that long. |
+| `fake-github/` | Several webhook addresses, used in turn. A delivery is sent again until a worker accepts it. |
+| `sim.ts` | A new script: it waits until `worker-a` is in the slow call, kills its container, and prints who did what. |
+
+The rest of the changes in `src/worker.ts`:
+
+<Diff from="tutorial/ch-15/src/worker.ts" to="tutorial/ch-16/src/worker.ts" hunks={[6, 7]} title="src/worker.ts" />
+
+<details>
+<summary>src/scripted-model.ts (changes)</summary>
+
+<Diff from="tutorial/ch-15/src/scripted-model.ts" to="tutorial/ch-16/src/scripted-model.ts" title="src/scripted-model.ts" />
+
+</details>
+
+<details>
+<summary>fake-github/server.ts (changes)</summary>
+
+<Diff from="tutorial/ch-15/fake-github/server.ts" to="tutorial/ch-16/fake-github/server.ts" title="fake-github/server.ts" />
+
+</details>
+
+<details>
+<summary>fake-github/main.ts (changes)</summary>
+
+<Diff from="tutorial/ch-15/fake-github/main.ts" to="tutorial/ch-16/fake-github/main.ts" title="fake-github/main.ts" />
+
+</details>
+
+<details>
+<summary>sim.ts (replace the whole file)</summary>
+
+<Snippet file="tutorial/ch-16/sim.ts" title="sim.ts" />
+
+</details>
 
 ## Run it
 
 <Snippet file="tutorial/ch-16/commands.sh" region="up" title="" />
 
-The simulation opens an issue, waits until `worker-a` is in the slow model call, and kills its container:
+The simulation opens an issue, waits until `worker-a` is in the slow model call, and kills its container. Run it in the project folder, because it calls `docker compose kill`. The new `sim.ts` knows the ports of this chapter, so it needs no `GITHUB_URL`:
 
 <Snippet file="tutorial/ch-16/commands.sh" region="sim" title="" />
 
@@ -122,11 +203,13 @@ Follow step 2:
 - **`worker-b: 200 asked for permission`.** The claim ran out. `worker-b` took the session and continued.
 - **`worker-b ran: think, action`.** It did not start the turn again. The file had been read by `worker-a`, and `worker-b` began with the step that was running when `worker-a` died.
 
-The store shows the same story. This is the session's table after the run, one row for each save:
+The store shows the same story. This query prints the session's table, one row for each save. `next_step` and `worker` are names the query gives to values inside the stored run:
+
+<Snippet file="tutorial/ch-16/commands.sh" region="runs" title="" />
 
 <Output file="tutorial/ch-16/test/runs.out.txt" title="session_runs" />
 
-Rows 0 to 3 are checkpoints of `worker-a`. `next_step` is where a run would continue. Row 3 says `think`: that is where `worker-b` started.
+Rows 0 to 3 are checkpoints of `worker-a`. `next_step` is where a run would continue, and `worker` is the `instanceId` of Step 1. Row 3 says `think`: that is where `worker-b` started.
 
 Rows 5 and 6 are the pause on your question and your answer. Row 10 is the end of the turn.
 
@@ -155,7 +238,9 @@ The finished code of this chapter is the folder `tutorial/ch-16` of the docs rep
 
 You built a coding agent from one model call to a set of workers: tools, state, sessions, permissions, MCP, images, helper agents, parallel work, error handling, tests, tracing, caching, debugging, and a headless service that survives a crash. The same loop from chapter 2 is still at its centre.
 
-From here, the concept pages explain why each part works the way it does, and the guides show single tasks without the story around them.
+From here, the concept pages explain why each part works the way it does. Start with [Architecture](../../concepts/architecture/). The guides show single tasks without the story around them, and [Next steps](../../getting-started/next-steps/) helps you choose.
+
+For a second complete example, much smaller than this one, read the recipe [Customer support agent](../../recipes/customer-support-agent/).
 
 ## Go deeper
 

@@ -28,6 +28,7 @@ The diagram shows one turn. A line goes from the terminal to the chat loop, the 
 
 | File | Job |
 |---|---|
+| `tsconfig.json` | Settings for your editor and for `tsc`. |
 | `src/pick-model.ts` | Chooses the model from the environment. |
 | `src/agent.ts` | The agent: state, one step, the system prompt. |
 | `src/chat.ts` | The chat loop: one agent run for each line you type. |
@@ -39,17 +40,27 @@ The diagram shows one turn. A line goes from the terminal to the chat loop, the 
 
 The commands install the Ollama adapter, because Ollama is free and runs on your machine. If you use another provider, install its adapter instead. [Installation](../../getting-started/installation/) lists the package and the API key variable for each provider.
 
+Then create `tsconfig.json` in the project folder:
+
+<Snippet file="tutorial/ch-01/tsconfig.json" title="tsconfig.json" />
+
+`tsx` runs the code without this file. Your editor and `tsc` need it: the files of this tutorial import each other with the `.ts` extension, and the editor reports that as an error without these settings. The folder `test` in `include` does not exist yet. Chapter 11 adds it.
+
 ## Step 2: Choose the model from the environment
 
 Create `src/pick-model.ts`. It is the helper from [Your first agent](../../getting-started/first-agent/):
 
-<Snippet file="tutorial/ch-01/src/pick-model.ts" />
+<Snippet file="tutorial/ch-01/src/pick-model.ts" title="src/pick-model.ts" />
 
 The agent will never name a provider. This file is the only place that does.
 
 ## Step 3: Write the agent
 
-Create `src/agent.ts`. Start with the system prompt, the text that tells the model what its job is:
+Create `src/agent.ts`. Start with the imports:
+
+<Snippet file="tutorial/ch-01/src/agent.ts" region="imports" title="src/agent.ts" />
+
+Add each of the next blocks below the one before it. First the system prompt, the text that tells the model what its job is:
 
 <Snippet file="tutorial/ch-01/src/agent.ts" region="prompt" title="src/agent.ts" />
 

@@ -7,10 +7,13 @@ sidebar:
 
 import Snippet from '../../../components/Snippet.astro';
 import Output from '../../../components/Output.astro';
+import Diff from '../../../components/Diff.astro';
 
 A turn can take thirty seconds. Where does the time go? Which step ran, how often was the model called, which tool was slow? In this chapter the agent reports all of that to a tracing tool, and you look at a turn as a picture.
 
 **You will learn** what an observer is, how the OpenTelemetry bridge turns a run into a trace, what the GenAI extension adds, and how the runs of helper agents end up in the same trace.
+
+You need Docker for this chapter, to run Jaeger.
 
 ## What you build
 
@@ -18,7 +21,7 @@ A turn can take thirty seconds. Where does the time go? Which step ran, how ofte
 
 This is one turn of the agent in Jaeger, a free tracing tool. Each bar is a **span**: a piece of work with a start and an end. The spans of one turn form one **trace**.
 
-The two long bars are the two model calls. Everything else took a few milliseconds.
+The top bar is the whole turn: 35 seconds, almost all of it in two model calls. The first one, `chat qwen3:4b`, took 5.2 seconds. The second and longer one is below the cut of the picture. Every other span took a few milliseconds or less.
 
 ```mermaid
 flowchart TD
@@ -43,25 +46,35 @@ The harness calls an **observer** at each point of a run: run start and end, ste
 
 ## Step 2: Set up tracing
 
-Create `src/tracing.ts`:
+Create `src/tracing.ts`. This is the whole file:
 
-<Snippet file="tutorial/ch-12/src/tracing.ts" region="tracing" title="src/tracing.ts" />
+<Snippet file="tutorial/ch-12/src/tracing.ts" title="src/tracing.ts" />
 
-The first half is plain OpenTelemetry: a provider with a service name and a processor that sends spans to an exporter. The second half is the bridge. `createOtelObserver` takes a tracer and returns an observer. With `genai()` it also makes a span for each model call and each tool call.
+The first half of the function is plain OpenTelemetry: a provider with a service name and a processor that sends spans to an exporter. The second half is the bridge. `createOtelObserver` takes a tracer and returns an observer. With `genai()` it also makes a span for each model call and each tool call.
 
 You did not change the steps to get those spans. The model adapter already emits `llm.request` and `llm.response`, and `runTool` already emits `tool.call` and `tool.result`. You saw these events in chapter 11. The extension listens to them.
 
 ## Step 3: Give the observer to the agents
 
-An agent can take options as the fourth argument of `createAgent`. An observer given there sees every run of the agent: `agent.run`, `handle.resume` and `agent.resume`. In `src/agent.ts`:
+An agent can take options as the fourth argument of `createAgent`. An observer given there sees every run of the agent: `agent.run`, `handle.resume` and `agent.resume`.
 
-<Snippet file="tutorial/ch-12/src/agent.ts" region="agent" title="src/agent.ts" />
+The observer is made in `src/main.ts` and used in `createAgent`, so it travels through four files. In each one it is an optional value of the type `Observer`, which comes from `@noetaris/harness`.
 
-Pass the same observer to the helper agents in `src/specialists.ts`, as the options of their `createAgent` calls. One observer serves all agents.
+Start where it is used. In `src/agent.ts`, `createCodingAgent` gets one more parameter. It gives the observer to its own `createAgent` call and passes it on to `createSpecialists`:
 
-In `src/main.ts`, start tracing when an endpoint is set, pass `tracing?.observer` through `chat`, and send the last spans before the program ends:
+<Diff from="tutorial/ch-11/src/agent.ts" to="tutorial/ch-12/src/agent.ts" title="src/agent.ts" />
 
-<Snippet file="tutorial/ch-12/src/main.ts" region="tracing" title="src/main.ts" />
+In `src/specialists.ts`, take the observer as a new option and give it to both helper agents, as the options of their `createAgent` calls. One observer serves all agents:
+
+<Diff from="tutorial/ch-11/src/specialists.ts" to="tutorial/ch-12/src/specialists.ts" title="src/specialists.ts" />
+
+`chat` creates the coding agent, so it must hand the observer through. In `src/chat.ts`, add a last parameter and pass it to `createCodingAgent`:
+
+<Diff from="tutorial/ch-11/src/chat.ts" to="tutorial/ch-12/src/chat.ts" title="src/chat.ts" />
+
+Last, `src/main.ts`. Start tracing when an endpoint is set, and pass `tracing?.observer` as the last argument of `chat`. At the end, call `shutdown`. The spans are sent in batches, and without this call the last ones never reach Jaeger:
+
+<Diff from="tutorial/ch-11/src/main.ts" to="tutorial/ch-12/src/main.ts" title="src/main.ts" />
 
 Without the environment variable, nothing is traced and nothing changes.
 

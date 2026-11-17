@@ -1,10 +1,10 @@
+// #region types
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import type { ImageBlock, Message } from '@noetaris/harness-types';
 
-// #region types
 /** A pointer to an image file. This is what the state keeps, not the image itself. */
 export interface ImageRef {
   /** File name inside the image folder. */
@@ -18,6 +18,7 @@ export type ChatMessage =
   | { role: 'user'; content: string; images?: ImageRef[] };
 // #endregion types
 
+// #region store
 const MEDIA_TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -33,7 +34,6 @@ export interface ImageStore {
   toModelMessages(messages: ChatMessage[]): Promise<Message[]>;
 }
 
-// #region store
 export function createImageStore(root: string): ImageStore {
   const dir = join(root, '.coding-agent', 'images');
   mkdirSync(dir, { recursive: true });

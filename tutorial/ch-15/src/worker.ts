@@ -1,3 +1,4 @@
+// #region frame-start
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
@@ -30,6 +31,7 @@ function codeOf(interruptId: string): string {
 export function createWorker({ root, store, model, github }: WorkerOptions) {
   const agent = createCodingAgent(root, store, model);
   type Outcome = Awaited<ReturnType<typeof agent.run>>;
+  // #endregion frame-start
 
   // #region publish
   /** Tells GitHub how a run ended: a question, an answer with a pull request, or a failure. */
@@ -155,5 +157,7 @@ export function createWorker({ root, store, model, github }: WorkerOptions) {
   }
   // #endregion server
 
+  // #region frame-end
   return { handle, server };
 }
+// #endregion frame-end

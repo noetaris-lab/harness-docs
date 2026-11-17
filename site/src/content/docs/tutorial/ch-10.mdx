@@ -7,6 +7,7 @@ sidebar:
 
 import Snippet from '../../../components/Snippet.astro';
 import Output from '../../../components/Output.astro';
+import Diff from '../../../components/Diff.astro';
 
 Models time out, networks drop, providers return errors, and code has bugs. In this chapter the agent learns to deal with each of these. Part III starts here: it makes the agent from Parts I and II reliable.
 
@@ -27,7 +28,13 @@ The rule behind the table: handle a failure at the closest place that can do som
 
 Your steps call `ctx.model.invoke`. They do not care what `ctx.model` is, as long as it has `invoke`. So reliability can live in a wrapper: an object with `invoke` that calls another model and adds something.
 
-Create `src/resilient.ts`. Start with a helper that builds such wrappers:
+Create `src/resilient.ts`. The blocks in this step, put together in any order below the first one, are the whole file. It starts with two type imports and a short name for the type of `invoke`:
+
+<Snippet file="tutorial/ch-10/src/resilient.ts" region="header" title="src/resilient.ts" />
+
+`LLM` is the interface every model adapter implements. `ObserverAware` is the type of a model that can report its calls to observers.
+
+Next, a helper that builds such wrappers:
 
 <Snippet file="tutorial/ch-10/src/resilient.ts" region="wrap" title="src/resilient.ts" />
 
@@ -47,9 +54,17 @@ Not every error is worth a second try. A wrong API key gives the same error ever
 
 <Snippet file="tutorial/ch-10/src/resilient.ts" region="retryable" title="src/resilient.ts" />
 
+The retry wrapper takes three options, all optional:
+
+<Snippet file="tutorial/ch-10/src/resilient.ts" region="retry-options" title="src/resilient.ts" />
+
 <Snippet file="tutorial/ch-10/src/resilient.ts" region="retry" title="src/resilient.ts" />
 
-The wait doubles after each try: 0.5 s, then 1 s. If the run is stopped during a wait, the wait ends at once.
+The wait doubles after each try: 0.5 s, then 1 s. The wrapper waits with a small timer function that also listens to the run's signal:
+
+<Snippet file="tutorial/ch-10/src/resilient.ts" region="wait" title="src/resilient.ts" />
+
+If the run is stopped during a wait, the wait ends at once.
 
 ### A second provider
 
@@ -59,35 +74,37 @@ This is where the `LLM` interface pays off. The backup can be a different provid
 
 ### Put them together
 
-In `src/main.ts`, build the model from the three wrappers:
+In `src/main.ts`, build the model from the three wrappers. Import them, replace the line `const model = await pickModel();` with the new block, and change `pickModel(` to `reliable(` in the helper model lines:
 
-<Snippet file="tutorial/ch-10/src/main.ts" region="resilient" title="src/main.ts" />
+<Diff from="tutorial/ch-09/src/main.ts" to="tutorial/ch-10/src/main.ts" title="src/main.ts" />
 
-Read it from the inside out: a time limit for each call, retries around that, and a fallback around everything. The helper agents get the same protection.
+Read it from the inside out: a time limit for each call, retries around that, and a fallback around everything.
+
+The helper agents get the same protection. By default they use `model`. A helper model set with `HARNESS_HELPER_MODEL` is now built with `reliable` too.
 
 ## Step 2: Tell a stop from a failure
 
-In chapter 5 a Ctrl+C during a model call ended the run with `$error` and an `AbortError`. The next steps add an error step to the loop, and that step must not treat a stop as a failure. So handle the stop where it happens. In `src/agent.ts`, catch it in `think`:
+In chapter 5 a Ctrl+C during a model call ended the run with `$error` and an `AbortError`. The next steps add an error step to the loop, and that step must not treat a stop as a failure. So handle the stop where it happens. In `src/agent.ts`, put the model call of `think` in a `try` and catch the stop:
 
-<Snippet file="tutorial/ch-10/src/agent.ts" region="think-stop" title="src/agent.ts" />
+<Diff from="tutorial/ch-09/src/agent.ts" to="tutorial/ch-10/src/agent.ts" hunks={[2]} title="src/agent.ts" />
 
 `ctx.signal.aborted` is true only when the run itself was stopped. A timeout does not set it, because the timeout lives in its own signal.
 
-The step returns no update, so the last message is still not from the assistant. Let the route name that:
+The step returns no update, so the last message is still not from the assistant. Let the route of `think` name that with a new signal, `stopped`, and end the turn on it. The second part of the change adds `.on('stopped').end()` to the transitions of `think`:
 
-<Snippet file="tutorial/ch-10/src/agent.ts" region="route" title="src/agent.ts" />
-
-Add `.on('stopped').end()` to the transitions of `think`.
+<Diff from="tutorial/ch-09/src/agent.ts" to="tutorial/ch-10/src/agent.ts" hunks={[3, 4]} title="src/agent.ts" />
 
 ## Step 3: Catch everything else in the loop
 
-When a step throws and nothing handles it, the run pauses with the signal `$error`. That is safe, but the session is then stuck in the middle of a turn. A loop can name one step that takes over when any step throws. Add a field for the reason:
+When a step throws and nothing handles it, the run pauses with the signal `$error`. That is safe, but the session is then stuck in the middle of a turn. A loop can name one step that takes over when any step throws.
 
-<Snippet file="tutorial/ch-10/src/agent.ts" region="failure" title="src/agent.ts" />
+First add a state field for the reason:
 
-Then add the error step at the end of the loop:
+<Diff from="tutorial/ch-09/src/agent.ts" to="tutorial/ch-10/src/agent.ts" hunks={[1]} title="src/agent.ts" />
 
-<Snippet file="tutorial/ch-10/src/agent.ts" region="give-up" title="src/agent.ts" />
+Then add the error step at the end of the loop, after the `.next('think')` of the join. Remove the comma there, because the chain now goes on:
+
+<Diff from="tutorial/ch-09/src/agent.ts" to="tutorial/ch-10/src/agent.ts" hunks={[5]} title="src/agent.ts" />
 
 `.onError('give_up')` says: when a step throws, go to `give_up`. Inside it, `state.$error` is what was thrown. The step writes the message into `failure`, and the turn ends in the normal way, with the signal `failed`.
 
@@ -109,19 +126,21 @@ Copy the message out of `state.$error` in the error step, as the code does. Do n
 
 ## Step 4: Report a failed turn
 
-In `src/chat.ts`, send `failure: null` with each turn, next to `rounds: 0`. Then handle the two new signals in `report`:
+`src/chat.ts` changes in three places. In `report`, a stop that cut a model call is now the signal `stopped`, not an `AbortError`, and the new signal `failed` prints the reason. In the turn, send `failure: null` next to `rounds: 0`, so each turn starts without an old reason:
 
-<Snippet file="tutorial/ch-10/src/chat.ts" region="report" title="src/chat.ts" />
+<Diff from="tutorial/ch-09/src/chat.ts" to="tutorial/ch-10/src/chat.ts" title="src/chat.ts" />
 
-A helper agent uses the same loop, so it can now fail cleanly too. In `src/specialists.ts`, the function that reads a helper's result turns `failed` into a tool result for the coding agent:
+After `stopped` the turn has ended, but the conversation is kept. So for the person the note is still right: the next message picks up where the turn was cut.
 
-<Snippet file="tutorial/ch-10/src/specialists.ts" region="report" title="src/specialists.ts" />
+A helper agent uses the same loop, so it can now fail cleanly too. In `src/specialists.ts`, add one line to the function that reads a helper's result. It turns `failed` into a tool result for the coding agent:
+
+<Diff from="tutorial/ch-09/src/specialists.ts" to="tutorial/ch-10/src/specialists.ts" title="src/specialists.ts" />
 
 ## Run it
 
 <Snippet file="tutorial/ch-10/commands.sh" region="start" title="" />
 
-To add a second provider:
+To add a second provider, set two more variables. Replace `<model name>` with a real model name. Each provider you name needs its adapter package installed and, for a cloud provider, its API key set (see [Installation](../../getting-started/installation/)):
 
 <Snippet file="tutorial/ch-10/commands.sh" region="fallback" title="" />
 

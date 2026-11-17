@@ -14,6 +14,15 @@ pnpm sim
 docker compose logs worker-b
 # #endregion logs
 
+# #region runs
+docker compose exec -T postgres psql -U agent -d agent -A -F ' | ' -c "
+  select version,
+         run::json->>'phase' as phase,
+         coalesce(run::json->'step'->>'step', run::json->>'step', '-') as next_step,
+         run::json->'metadata'->>'instanceId' as worker
+  from session_runs where agent_id = 'coding-agent' order by version"
+# #endregion runs
+
 # #region down
 docker compose down -v
 # #endregion down

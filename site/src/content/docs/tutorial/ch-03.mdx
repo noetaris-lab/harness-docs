@@ -6,6 +6,7 @@ sidebar:
 ---
 
 import Snippet from '../../../components/Snippet.astro';
+import Diff from '../../../components/Diff.astro';
 import Output from '../../../components/Output.astro';
 
 The agent can find a bug. In this chapter it learns to fix one. You add two tools that write files, and you give the agent more state than a list of messages.
@@ -31,27 +32,31 @@ The loop keeps its two steps. `think` gets a third signal, `too_many_rounds`, wh
 
 ## Step 1: Add the write tools
 
-Open `src/tools.ts` and add two definitions to the list:
+Open `src/tools.ts`. Change the top of the file in three places:
 
-<Snippet file="tutorial/ch-03/src/tools.ts" region="write-definitions" title="src/tools.ts" />
+- The imports get `mkdir`, `writeFile` and `dirname`.
+- The list gets two definitions.
+- Below the list, at the top level of the file, a new constant `WRITE_TOOLS` names the tools that change files.
 
-Then add the two functions inside `createTools`, and two more cases to the `switch` in `run`:
+<Diff from="tutorial/ch-02/src/tools.ts" to="tutorial/ch-03/src/tools.ts" hunks={[1, 2]} title="src/tools.ts" />
 
-<Snippet file="tutorial/ch-03/src/tools.ts" region="write-tools" title="src/tools.ts" />
+The agent needs `WRITE_TOOLS` in step 3, so the file exports it.
+
+Then add the two functions inside `createTools`, above its `return`, and two more cases to the `switch` in `run`:
+
+<Diff from="tutorial/ch-02/src/tools.ts" to="tutorial/ch-03/src/tools.ts" hunks={[3, 4]} title="src/tools.ts" />
+
+The second function is named `writeFileTool`, because `writeFile` is already the Node.js function it calls. Take care that the new `case` calls `writeFileTool`.
 
 `edit_file` is strict on purpose. The text to replace must appear exactly once. If it does not, the tool throws, and the error message tells the model how to do better. Chapter 2 already sends tool errors back to the model, so a wrong edit costs one more round, not a broken file.
 
 Both functions use `inside`, so the agent still cannot write outside the project.
 
-Also export the names of the tools that change files. The agent needs them in step 3:
-
-<Snippet file="tutorial/ch-03/src/tools.ts" region="write-names" title="src/tools.ts" />
-
 ## Step 2: Add state
 
-Open `src/agent.ts`. Until now the state had one field. Give it three:
+Open `src/agent.ts`. Until now the state had one field. Give it three, and add the constant `MAX_ROUNDS` above the harness. Step 3 uses the constant:
 
-<Snippet file="tutorial/ch-03/src/agent.ts" region="state" title="src/agent.ts" />
+<Diff from="tutorial/ch-02/src/agent.ts" to="tutorial/ch-03/src/agent.ts" hunks={[2]} title="src/agent.ts" />
 
 A field describes one piece of state. It can have two functions:
 
@@ -72,41 +77,39 @@ Put the merge rule in the reducer, not in the steps. Then every step can return 
 
 ## Step 3: Update the fields from the steps
 
-`think` counts the rounds. Its `route` uses the count:
+Both steps change a little. `think` counts the rounds, and its `route` uses the count. `action` records the files that were changed:
 
-<Snippet file="tutorial/ch-03/src/agent.ts" region="think" title="src/agent.ts" />
+<Diff from="tutorial/ch-02/src/agent.ts" to="tutorial/ch-03/src/agent.ts" hunks={[3]} title="src/agent.ts" />
 
-The step returns two fields in one update. The route can now give three answers.
+`think` returns two fields in one update. The route can now give three answers, so it first puts the test from chapter 2 in the variable `wantsTools`. The test itself means the same as before.
 
-When the model wants tools but the turn has used all its rounds, it returns `too_many_rounds`, and `.on('too_many_rounds').end()` ends the run. A small model can get stuck asking for the same tool again and again. This limit makes sure the run always ends.
+When the model wants tools but the turn has used all its rounds, the route returns `too_many_rounds`, and `.on('too_many_rounds').end()` ends the run. A small model can get stuck asking for the same tool again and again. This limit makes sure the run always ends.
 
-Add the limit above the harness:
+In `action`, a path goes on the list only when the tool did not throw. The step does not check for doubles: the reducer does.
 
-<Snippet file="tutorial/ch-03/src/agent.ts" region="limit" title="src/agent.ts" />
+`action` uses `WRITE_TOOLS`, so import it at the top of the file. In the same place, tell the model how to change code, with two more lines in the system prompt:
 
-`action` records the files that were changed:
-
-<Snippet file="tutorial/ch-03/src/agent.ts" region="action" title="src/agent.ts" />
-
-A path goes on the list only when the tool did not throw. The step does not check for doubles: the reducer does.
-
-Last, tell the model how to change code. Add two lines to the system prompt:
-
-<Snippet file="tutorial/ch-03/src/agent.ts" region="prompt" title="src/agent.ts" />
+<Diff from="tutorial/ch-02/src/agent.ts" to="tutorial/ch-03/src/agent.ts" hunks={[1]} title="src/agent.ts" />
 
 ## Step 4: Report what changed
 
-Open `src/chat.ts`. After a run, read the new fields from the outcome:
+Open `src/chat.ts` and make three changes:
 
-<Snippet file="tutorial/ch-03/src/chat.ts" region="report" title="src/chat.ts" />
+- Add the helper `describe` above `chat`.
+- In the listener, replace `JSON.stringify(call.input)` with `describe(call.input)`.
+- At the end of the loop, below the line `messages = ...`, read the new signal and the new field.
+
+<Diff from="tutorial/ch-02/src/chat.ts" to="tutorial/ch-03/src/chat.ts" title="src/chat.ts" />
+
+File content can be long. `describe` cuts long values, so a tool call still fits on one line.
 
 The outcome's `signal` tells the chat loop how the run ended, so it can print a different text for `too_many_rounds`. The outcome's `state` has every field, not only the messages.
 
+Keep the new check below `messages = ...`. A turn that stops with `too_many_rounds` then keeps its conversation, and you can ask again to let the agent continue.
+
 The chat loop still sends only `messages` when it starts a run. `changedFiles` and `rounds` get their `default` value each time, so both start fresh in every turn.
 
-File content can be long, so cut long values before printing a tool call. Add this helper and use it in the `tool.call` listener:
-
-<Snippet file="tutorial/ch-03/src/chat.ts" region="describe" title="src/chat.ts" />
+`src/main.ts` does not change in this chapter.
 
 ## Run it
 
@@ -132,8 +135,8 @@ The finished code of this chapter is the folder `tutorial/ch-03` of the docs rep
 
 ## Go deeper
 
+- [State](../../concepts/state/)
 - [Implement a tool loop](../../guides/tools/tool-loop/)
-- [Show progress with events & listeners](../../guides/tools/progress-events/)
 
 ## What's next
 

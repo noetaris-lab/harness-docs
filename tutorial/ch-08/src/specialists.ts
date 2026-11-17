@@ -1,3 +1,4 @@
+// #region types
 import { createAgent, type SessionStore } from '@noetaris/harness';
 import type { LLM, Tool, ToolCall, ToolCallEvent } from '@noetaris/harness-types';
 import type { harness as codingHarness, PermissionRequest } from './agent.ts';
@@ -30,6 +31,7 @@ export const noSpecialists: Specialists = {
     throw new Error(`unknown specialist: ${call.name}`);
   },
 };
+// #endregion types
 
 // #region prompts
 const EXPLORER_PROMPT = `You are the explorer, a helper of a coding agent. You only read code.
@@ -69,6 +71,7 @@ const definitions: Tool[] = [
 ];
 // #endregion definitions
 
+// #region create
 interface Options {
   harness: typeof codingHarness;
   root: string;
@@ -78,7 +81,6 @@ interface Options {
   extraTools: Toolbox[];
 }
 
-// #region create
 export function createSpecialists({ harness, root, store, model, images, extraTools }: Options): Specialists {
   const withStore = harness.store({ session: store });
   const readOnly = createTools(root, { readOnly: true });
@@ -155,6 +157,7 @@ export function createSpecialists({ harness, root, store, model, images, extraTo
   }
   // #endregion call
 
+  // #region finish
   return { definitions, has: (name) => name in agents, call };
 }
 
@@ -165,3 +168,4 @@ function report(who: string, state: Record<string, unknown>, signal: string | un
   const last = messages.at(-1);
   return last?.role === 'assistant' && last.content ? last.content : `Error: the ${who} gave no answer.`;
 }
+// #endregion finish

@@ -1,7 +1,9 @@
+// #region header
 import type { ObserverAware } from '@noetaris/harness';
 import type { LLM } from '@noetaris/harness-types';
 
 type Invoke = LLM['invoke'];
+// #endregion header
 
 // #region wrap
 /**
@@ -52,6 +54,7 @@ export function withTimeout(model: LLM, ms: number): LLM {
 }
 // #endregion timeout
 
+// #region retry-options
 export interface RetryOptions {
   /** How many times to try in total. Default 3. */
   attempts?: number;
@@ -60,6 +63,7 @@ export interface RetryOptions {
   /** Called before each new try. */
   onRetry?: (info: { attempt: number; error: unknown }) => void;
 }
+// #endregion retry-options
 
 // #region retry
 /** Tries a failed call again, with a growing wait in between. */
@@ -93,6 +97,7 @@ export function withFallback(primary: LLM, backup: LLM, onFallback?: (error: unk
 }
 // #endregion fallback
 
+// #region wait
 /** Waits `ms` milliseconds. Ends at once, with the signal's reason, when the signal aborts. */
 function wait(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -108,3 +113,4 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
     signal?.addEventListener('abort', onAbort, { once: true });
   });
 }
+// #endregion wait

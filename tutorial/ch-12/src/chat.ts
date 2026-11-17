@@ -153,9 +153,12 @@ export async function chat(
     // #region rewind
     if (line.trim() === '/rewind') {
       // One record per saved run, oldest first. A turn with questions has several records,
-      // so go back to the last run that completed before the newest record.
+      // so go back to the last finished point before the newest record: a run that completed,
+      // or the first record of a session that a rewind made (paused, and it has no step).
       const history = await store.loadHistory(AGENT_ID, sessionId);
-      const before = history.slice(0, -1).findLast((record) => record.phase === 'completed');
+      const before = history
+        .slice(0, -1)
+        .findLast((record) => record.phase === 'completed' || (record.phase === 'paused' && record.step === undefined));
       if (before === undefined) {
         io.note('[session] nothing to rewind to');
         continue;

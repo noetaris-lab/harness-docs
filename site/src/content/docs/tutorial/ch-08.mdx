@@ -7,6 +7,7 @@ sidebar:
 
 import Snippet from '../../../components/Snippet.astro';
 import Output from '../../../components/Output.astro';
+import Diff from '../../../components/Diff.astro';
 
 One agent with one long conversation has a limit. Every file it reads stays in its context, and soon the context is full of search results. In this chapter the agent gets two helpers that do such work in their own conversation and return only a short report.
 
@@ -27,6 +28,7 @@ flowchart TD
   action --> delegate
   delegate --> think
   think -->|answer| E([end])
+  think -->|too_many_rounds| E
 ```
 
 The loop gets a third step. `action` runs ordinary tools, as before. `delegate` runs the helper agents. Then the run goes back to `think`.
@@ -35,17 +37,33 @@ A helper agent, also called a **sub agent**, is not a special thing. It is a nor
 
 ## Step 1: One harness, several agents
 
-A harness describes a loop. An agent is that loop plus the things it needs. So far the system prompt was a constant inside the harness. Make it a provider, so each agent can have its own. In `src/agent.ts`:
+A harness describes a loop. An agent is that loop plus the things it needs. So far the system prompt was a constant inside the harness. Make it a provider, so each agent can have its own.
 
-<Snippet file="tutorial/ch-08/src/agent.ts" region="ctx" title="src/agent.ts" />
+The helpers that an agent can call become a provider too.
 
-Add `.provide('prompt', required())` and `.provide('specialists', required())` to the harness, export the harness, and use `ctx.prompt` in `think`. Offer the helpers to the model next to the tools:
+Open `src/agent.ts`. Add `prompt` and `specialists` to `Ctx`. The prompt of the coding agent gets two lines that tell the model when to use the helpers. Without them, a small model rarely calls a helper:
 
-<Snippet file="tutorial/ch-08/src/agent.ts" region="think-call" title="src/agent.ts" />
+<Diff from="tutorial/ch-07/src/agent.ts" to="tutorial/ch-08/src/agent.ts" title="src/agent.ts" context={2} hunks={[1, 2, 3, 4]} />
+
+The import at the top is for `src/specialists.ts`, the file you create in step 2. `PermissionRequest` gets an optional field for the name of the helper that asks. Step 3 fills it.
+
+Then export the harness, so the new file can build agents from it. Add the two providers, and use them in `think`. The model is offered the helpers next to the tools:
+
+<Diff from="tutorial/ch-07/src/agent.ts" to="tutorial/ch-08/src/agent.ts" title="src/agent.ts" context={2} hunks={[5, 6, 7]} />
 
 ## Step 2: Describe the helpers
 
-Create `src/specialists.ts`. Each helper needs a prompt:
+Create `src/specialists.ts`. Steps 2 and 3 show the whole file, in order. It starts with the imports and three types:
+
+<Snippet file="tutorial/ch-08/src/specialists.ts" region="types" title="src/specialists.ts" />
+
+- `Specialists` is what the steps see in `ctx.specialists`: the tool definitions, a check whether a name is a helper, and a function that calls a helper.
+- `CallerContext` lists the parts of a step's `ctx` that such a call uses. Every step has them. [Run resources & ctx](../../reference/run-resources-and-ctx/) lists all of `ctx`.
+- `noSpecialists` is the value for an agent that has no helpers.
+
+The third import takes the harness from `src/agent.ts` as a type only, under the name `codingHarness`. The file needs only its type, for a parameter.
+
+Each helper needs a prompt:
 
 <Snippet file="tutorial/ch-08/src/specialists.ts" region="prompts" title="src/specialists.ts" />
 
@@ -53,7 +71,7 @@ And a tool definition, which is what the coding agent's model reads:
 
 <Snippet file="tutorial/ch-08/src/specialists.ts" region="definitions" title="src/specialists.ts" />
 
-Now create the two agents from the same harness:
+Now create the two agents from the same harness. `Options` is everything the function needs for that:
 
 <Snippet file="tutorial/ch-08/src/specialists.ts" region="create" title="src/specialists.ts" />
 
@@ -61,13 +79,21 @@ Each `createAgent` call fills the `required()` slots with different values. The 
 
 Both use `model`, which can be a different model from the coding agent's. A helper's job is narrow, so a smaller and cheaper model is often enough.
 
-The read-only toolbox is a small change in `src/tools.ts`: `createTools(root, { readOnly: true })` leaves out the tools that write.
+The read-only toolbox is a small change in `src/tools.ts`. `createTools` gets a second parameter. With `readOnly: true` the toolbox does not offer the tools that write, and it refuses to run one that is called by name:
+
+<Diff from="tutorial/ch-07/src/tools.ts" to="tutorial/ch-08/src/tools.ts" title="src/tools.ts" />
 
 ## Step 3: Call a helper from a step
 
-This is the heart of the chapter. Add the function that runs a helper for one tool call:
+This is the heart of the chapter. Add the function that runs a helper for one tool call. It goes inside `createSpecialists`, right after the code of step 2:
 
 <Snippet file="tutorial/ch-08/src/specialists.ts" region="call" title="src/specialists.ts" />
+
+End the file with the return value of `createSpecialists` and the helper `report`. `report` turns the last message of a helper into the text of a tool result:
+
+<Snippet file="tutorial/ch-08/src/specialists.ts" region="finish" title="src/specialists.ts" />
+
+`ctx.sessionId`, `ctx.runId` and `ctx.emit` are part of every step's `ctx`. `parentRunId` is a reserved key of the run resources. It tells the harness which run started the helper, so that a trace can link the two runs (chapter 12).
 
 Calling a helper is calling `agent.run` inside a step. Three details make it correct.
 
@@ -77,14 +103,18 @@ Calling a helper is calling `agent.run` inside a step. Three details make it cor
 
 The function first asks for the status of the helper's session. If the helper has finished, it returns the saved report and runs nothing. Remember from chapter 5 that a resumed step runs again from its first line.
 
-**The pause is passed up by hand.** When a helper pauses, its `agent.run` does not throw. It returns with the signal `$interrupt`. The harness does not pause the caller for you. The step must do it:
+**The pause is passed up by hand.** When a helper pauses, its `agent.run` does not throw. It returns with the signal `$interrupt`.
+
+The harness does not pause the caller for you. The step must do it.
+
+The function has a `for (;;)` that repeats until the helper has a report. Each pass starts with the helper's status:
 
 | Attempt of `delegate` | Helper's status | What the function does |
 |---|---|---|
 | 1 | `fresh` | Runs the helper. The helper pauses on a question. |
-| 1, next round of the loop | `paused` | Calls `ctx.interrupt` with the helper's question. The caller pauses. |
+| 1, next pass of the `for` | `paused` | Calls `ctx.interrupt` with the helper's question. The caller pauses. |
 | 2, after your answer | `paused` | `ctx.interrupt` returns your answer. Resumes the helper with it. |
-| 2, next round of the loop | `completed` | Returns the report. |
+| 2, next pass of the `for` | `completed` | Returns the report. |
 
 The question gets the helper's name, so you can see who asks.
 
@@ -92,13 +122,11 @@ The question gets the helper's name, so you can see who asks.
 
 Why a new step, and not a few lines in `action`? Because of replay. `action` runs tools that change files. If a helper paused inside `action`, the whole step would run again after your answer, and an edit that already happened would happen again.
 
-So keep the two kinds of work apart. In `action`, skip the calls that belong to helpers:
+So keep the two kinds of work apart. In `src/agent.ts`, the step `action` skips the calls that belong to helpers. The new step `delegate` goes between `action` and the line `.next('think')`:
 
-<Snippet file="tutorial/ch-08/src/agent.ts" region="action-calls" title="src/agent.ts" />
+<Diff from="tutorial/ch-07/src/agent.ts" to="tutorial/ch-08/src/agent.ts" title="src/agent.ts" context={2} hunks={[8, 9]} />
 
-Then add the new step, and let `action` continue to it:
-
-<Snippet file="tutorial/ch-08/src/agent.ts" region="delegate" title="src/agent.ts" />
+`.next('think')` now belongs to `delegate`, and `action` has no `.next()`. A step without one continues to the step declared after it, and that is `delegate`.
 
 When `delegate` starts, the update of `action` is already saved. A pause in `delegate` replays only `delegate`, and `delegate` is safe to replay.
 
@@ -106,21 +134,23 @@ A rule you can reuse: **a step that can pause should have no side effect that is
 
 ## Step 5: Create the helpers with the agent
 
-<Snippet file="tutorial/ch-08/src/agent.ts" region="agent" title="src/agent.ts" />
+Change `createCodingAgent` at the end of `src/agent.ts`. It gets a fifth parameter, the model of the helpers. It gives the agent its prompt and creates the helpers:
 
-In `src/main.ts`, pick the helper model from the environment and pass it through `chat`:
+<Diff from="tutorial/ch-07/src/agent.ts" to="tutorial/ch-08/src/agent.ts" title="src/agent.ts" context={2} hunks={[10]} />
 
-<Snippet file="tutorial/ch-08/src/main.ts" region="helper-model" title="src/main.ts" />
+In `src/main.ts`, pick the helper model from the environment and pass it to `chat`:
+
+<Diff from="tutorial/ch-07/src/main.ts" to="tutorial/ch-08/src/main.ts" title="src/main.ts" />
+
+`chat` in `src/chat.ts` gets a sixth parameter and hands the model to `createCodingAgent`:
+
+<Diff from="tutorial/ch-07/src/chat.ts" to="tutorial/ch-08/src/chat.ts" title="src/chat.ts" hunks={[1]} />
 
 ## Step 6: Show what the helpers do
 
-A helper's tool calls are events of the helper's run, not of yours. The function in step 3 passes them on with `ctx.emit('specialist.tool', ...)`, an event name of your own. Listen for it in `src/chat.ts`:
+A helper's tool calls are events of the helper's run, not of yours. The function in step 3 passes them on with `ctx.emit('specialist.tool', ...)`, an event name of your own. In `src/chat.ts`, name the helper in the permission question, and listen for the new event:
 
-<Snippet file="tutorial/ch-08/src/chat.ts" region="turn" title="src/chat.ts" />
-
-And name the helper in the permission question:
-
-<Snippet file="tutorial/ch-08/src/chat.ts" region="ask-permission" title="src/chat.ts" />
+<Diff from="tutorial/ch-07/src/chat.ts" to="tutorial/ch-08/src/chat.ts" title="src/chat.ts" hunks={[2, 3]} />
 
 ## Run it
 
@@ -156,6 +186,7 @@ The finished code of this chapter is the folder `tutorial/ch-08` of the docs rep
 ## Go deeper
 
 - [Sub agents](../../concepts/sub-agents/)
+- [Interrupts & replay](../../concepts/interrupts-and-replay/)
 
 ## What's next
 

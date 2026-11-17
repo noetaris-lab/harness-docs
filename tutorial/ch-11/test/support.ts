@@ -1,3 +1,4 @@
+// #region imports
 // Test helpers: a scripted person at the terminal, and the transcript file
 // that the tutorial page shows.
 import { execFileSync } from 'node:child_process';
@@ -7,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { LLMResponse, ToolCall } from '@noetaris/harness-types';
 import type { ChatIO } from '../src/chat.ts';
+// #endregion imports
 
 // #region responses
 /** A final text answer from the mock model. */
@@ -70,20 +72,25 @@ export function scriptedTerminal(lines: string[]): ChatIO & { transcript: string
 
 // #endregion terminal
 
+// #region transcripts
 /** Saves a transcript next to the tests. Writes only when the content changed. */
 export function saveTranscript(name: string, text: string): void {
   const file = new URL(`./${name}.out.txt`, import.meta.url);
   const next = `${text.trimEnd()}\n`;
   if (!existsSync(file) || readFileSync(file, 'utf8') !== next) writeFileSync(file, next);
 }
+// #endregion transcripts
 
+// #region copy-project
 /** A fresh copy of the fixture project in a temp folder, safe to change. */
 export function copyOfProject(): string {
   const dir = mkdtempSync(join(tmpdir(), 'coding-agent-'));
   cpSync(fileURLToPath(new URL('./fixtures/project', import.meta.url)), dir, { recursive: true });
   return dir;
 }
+// #endregion copy-project
 
+// #region git-helpers
 /** A copy of the fixture project that is a git repository with one commit. */
 export function copyOfProjectWithGit(): string {
   const dir = copyOfProject();
@@ -99,3 +106,4 @@ export function gitServer(folder: string) {
   const script = fileURLToPath(new URL('../mcp-servers/git.ts', import.meta.url));
   return { name: 'git', command: process.execPath, args: ['--import', 'tsx', script, folder] };
 }
+// #endregion git-helpers

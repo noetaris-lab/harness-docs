@@ -222,6 +222,22 @@ test('/rewind goes back one turn in a new session', async () => {
   ]);
 });
 
+test('/rewind works again in a session that a rewind made', async () => {
+  const root = copyOfProject();
+  const model = new MockOllama([say('A1'), say('A2'), say('A3'), say('A4')]);
+  const terminal = scriptedTerminal(['one', 'two', '/rewind', 'three', '/rewind', 'four']);
+
+  await chat(terminal, model, root, 'session-1');
+
+  expect(terminal.transcript).not.toMatch(/nothing to rewind to/);
+  // Both rewinds took a turn back: "two" and "three" are gone.
+  expect(model.lastMessages).toEqual([
+    { role: 'user', content: 'one' },
+    { role: 'assistant', content: 'A1' },
+    { role: 'user', content: 'four' },
+  ]);
+});
+
 test('/rewind says so when there is no earlier turn', async () => {
   const terminal = scriptedTerminal(['/rewind', 'hello', '/rewind']);
 

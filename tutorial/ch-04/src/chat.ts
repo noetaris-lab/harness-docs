@@ -51,7 +51,7 @@ export async function chat(
 
     // #region rewind
     if (line.trim() === '/rewind') {
-      // One record per finished turn, oldest first.
+      // One record per saved turn, oldest first.
       const history = await store.loadHistory(AGENT_ID, sessionId);
       const before = history.at(-2);
       if (before === undefined) {

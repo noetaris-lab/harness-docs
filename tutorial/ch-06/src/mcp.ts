@@ -1,3 +1,4 @@
+// #region types
 import { MCPClient } from '@noetaris/harness-mcp';
 import type { Tool } from '@noetaris/harness-types';
 import type { Toolbox } from './tools.ts';
@@ -14,6 +15,7 @@ export interface McpServer {
 export interface McpToolbox extends Toolbox {
   close(): Promise<void>;
 }
+// #endregion types
 
 // #region connect
 export async function connectMcp(servers: McpServer[]): Promise<McpToolbox> {
@@ -59,8 +61,8 @@ export async function connectMcp(servers: McpServer[]): Promise<McpToolbox> {
       await Promise.all(clients.map((client) => client.disconnect()));
     },
   };
-  // #endregion call
 }
+// #endregion call
 
 // #region merge
 /** One toolbox out of several. A tool call goes to the toolbox that has the tool. */

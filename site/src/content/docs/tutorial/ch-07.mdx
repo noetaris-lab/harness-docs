@@ -7,6 +7,7 @@ sidebar:
 
 import Snippet from '../../../components/Snippet.astro';
 import Output from '../../../components/Output.astro';
+import Diff from '../../../components/Diff.astro';
 
 Some bugs are easier to show than to describe. In this chapter you attach a screenshot to a message, and the agent looks at it before it reads the code.
 
@@ -47,7 +48,7 @@ The harness never looks inside your state, so it cannot move the picture somewhe
 
 ## Step 1: Describe a message with pointers
 
-Create `src/images.ts`. Start with two types:
+Create `src/images.ts`. Steps 1, 2 and 4 show the whole file, in order. Start with the imports for the whole file and two types:
 
 <Snippet file="tutorial/ch-07/src/images.ts" region="types" title="src/images.ts" />
 
@@ -59,25 +60,29 @@ Add the image store to the same file:
 
 <Snippet file="tutorial/ch-07/src/images.ts" region="store" title="src/images.ts" />
 
+`MEDIA_TYPES` lists the file types the store accepts. `ImageStore` is the type of the store, with its two functions.
+
 `save` copies a picture into `.coding-agent/images` and returns the pointer. The file name is a hash of the content, so the same picture is stored once, and the pointer stays valid when you move or delete the original.
 
 `toModelMessages` does the opposite. It takes the stored messages and returns messages a model accepts. For each pointer it reads the file and builds an image block.
 
 ## Step 3: Build the model's input at call time
 
-Open `src/agent.ts`. Add the image store to `Ctx` and to the providers, as `required()`:
+Open `src/agent.ts`. Change the imports, add one line to the system prompt, and add the image store to `Ctx`. The prompt line makes the agent look at a screenshot before it reads code:
 
-<Snippet file="tutorial/ch-07/src/agent.ts" region="ctx" title="src/agent.ts" />
+<Diff from="tutorial/ch-06/src/agent.ts" to="tutorial/ch-07/src/agent.ts" title="src/agent.ts" hunks={[1, 2]} />
 
-Change the type of the `messages` field to `ChatMessage[]`. Then change the first lines of `think`:
+The type `Message` leaves the import. Every place that used it in this file now uses `ChatMessage`.
 
-<Snippet file="tutorial/ch-07/src/agent.ts" region="think-call" title="src/agent.ts" />
+Change the type of the `messages` field to `ChatMessage[]`. Add the image store to the providers, as `required()`. Then change the first lines of `think`:
+
+<Diff from="tutorial/ch-06/src/agent.ts" to="tutorial/ch-07/src/agent.ts" title="src/agent.ts" hunks={[3, 4]} />
 
 This is the whole idea in two lines. `state.messages` is what the store saves. `messages` is what the model gets. They are no longer the same value.
 
-Give the image store to the agent when you create it:
+Two changes are left. The tool results in `action` get the new type, and the agent gets its image store when you create it:
 
-<Snippet file="tutorial/ch-07/src/agent.ts" region="agent" title="src/agent.ts" />
+<Diff from="tutorial/ch-06/src/agent.ts" to="tutorial/ch-07/src/agent.ts" title="src/agent.ts" hunks={[5, 6]} />
 
 ## Step 4: Attach images in the chat loop
 
@@ -85,11 +90,16 @@ Add a small parser to `src/images.ts`. It finds words like `@shots/bug.png`:
 
 <Snippet file="tutorial/ch-07/src/images.ts" region="attachments" title="src/images.ts" />
 
-In `src/chat.ts`, create an image store next to the agent with `createImageStore(root)`. Then build the message before the turn starts:
+`src/chat.ts` changes in four places:
 
-<Snippet file="tutorial/ch-07/src/chat.ts" region="attach" title="src/chat.ts" />
+- The imports. `Message` goes, `ChatMessage` and two functions come.
+- An image store, `images`, is created next to the agent.
+- `report` reads the messages as `ChatMessage[]`.
+- In the loop, the message is built before the turn starts, and `agent.run` sends it in place of the plain text message.
 
-Send `message` as the new message of the turn, in place of the plain text message.
+<Diff from="tutorial/ch-06/src/chat.ts" to="tutorial/ch-07/src/chat.ts" title="src/chat.ts" />
+
+When a picture cannot be saved, for example because the path is wrong, the loop prints the reason and waits for the next line. No turn starts.
 
 ## Run it
 
