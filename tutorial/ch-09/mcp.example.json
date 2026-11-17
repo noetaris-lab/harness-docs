@@ -1,0 +1,9 @@
+{
+  "servers": [
+    {
+      "name": "git",
+      "command": "node",
+      "args": ["--import", "tsx", "mcp-servers/git.ts", "path/to/a/project"]
+    }
+  ]
+}

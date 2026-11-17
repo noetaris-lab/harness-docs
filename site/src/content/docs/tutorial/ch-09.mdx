@@ -1,0 +1,142 @@
+---
+title: 9. Working in parallel
+description: Run several helper agents at the same time with a fork, and merge their reports in a join.
+sidebar:
+  label: 9. Working in parallel
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+In chapter 8 the helpers ran one after the other. Three questions for the explorer took three times as long as one. In this chapter they run at the same time.
+
+**You will learn** how a fork runs branches in parallel, how a join brings their results together, why each branch writes its own state field, and what happens when one branch pauses.
+
+## What you build
+
+```mermaid
+flowchart TD
+  action --> F{{fork delegate}}
+  F --> A[helper1: ask1]
+  F --> B[helper2: ask2]
+  F --> C[helper3: ask3]
+  A --> J[join collect]
+  B --> J
+  C --> J
+  J --> think
+```
+
+The step `delegate` becomes a **fork** with three **branches**. Each branch runs its share of the helper calls. When all three have ended, the **join** step `collect` puts the reports into the conversation.
+
+## Why not `Promise.all` in one step
+
+You could start three helpers with `Promise.all` inside the step `delegate`. It works until one of them pauses. Then the whole step pauses, and after your answer the whole step runs again.
+
+Chapter 8 made that safe: a helper that finished is not run twice. But the harness can do better. In a fork, each branch is saved on its own. When the run resumes, **only the paused branches run again**. A branch that finished keeps its result.
+
+A fork also shows in the state what belongs to which branch, which matters as soon as branches do more than one thing.
+
+## Step 1: Give each branch its own field
+
+Branches run at the same time, each with its own copy of the state. At the join, the harness merges what they wrote. Two branches that write the same field would be a conflict, so give each branch a field of its own. In `src/agent.ts`:
+
+<Snippet file="tutorial/ch-09/src/agent.ts" region="slots" title="src/agent.ts" />
+
+The fields have no reducer. A branch writes its list, and the join reads all three.
+
+:::note[Current limit]
+Do not let branches write a field that has a reducer, such as `messages`. Today the join then merges the value from before the fork once for each branch, and old entries show up several times. Until that is fixed, branches write their own fields and the join step moves the results where they belong.
+:::
+
+## Step 2: Share the work between branches
+
+The model decides how many helpers it asks, but a fork has a fixed number of branches. So each branch takes every third call. Add this function to `src/agent.ts`:
+
+<Snippet file="tutorial/ch-09/src/agent.ts" region="ask-helpers" title="src/agent.ts" />
+
+With one call, branch 0 does the work and the others return an empty list. With five calls, branch 0 takes the first and the fourth, one after the other.
+
+The function calls `ctx.specialists.call` from chapter 8 and changes nothing about it. The call is still idempotent, and it still passes a helper's pause up.
+
+## Step 3: Replace the step with a fork
+
+Replace the step `delegate` with a fork of the same name. `action` still continues to `delegate`:
+
+<Snippet file="tutorial/ch-09/src/agent.ts" region="delegate" title="src/agent.ts" />
+
+A branch is a small loop of its own. It has a start, steps, signals, and `.end()`, which here ends the branch and not the run. These branches have one step each.
+
+## Step 4: Join the results
+
+After the branches, add the join:
+
+<Snippet file="tutorial/ch-09/src/agent.ts" region="collect" title="src/agent.ts" />
+
+`join` is a normal step that runs when every branch has ended. It sees the fields the branches wrote. It appends all reports to `messages` in one update, and it empties the three fields for the next round.
+
+Also tell the model that it may ask several helpers at once. Add one line to the system prompt:
+
+<Snippet file="tutorial/ch-09/src/agent.ts" region="prompt" title="src/agent.ts" />
+
+## Step 5: Read open questions from the status
+
+Two branches can pause at the same time, each with its own question. The outcome of a run cannot show more than one, so inside a fork `state.$interrupt` is empty. Ask the status. In `src/chat.ts`, change how `finishTurn` finds the question:
+
+<Snippet file="tutorial/ch-09/src/chat.ts" region="pending" title="src/chat.ts" />
+
+`pendingInterrupts` has one entry for each paused branch. The chat loop answers the first one and resumes. The run pauses again while another question is open, and the loop comes back here.
+
+## Step 6: Show who is working
+
+With parallel work, a person wants to see what started and what is done. `src/specialists.ts` emits two more events, `specialist.start` and `specialist.done`. Print them in `src/chat.ts`:
+
+<Snippet file="tutorial/ch-09/src/chat.ts" region="progress" title="src/chat.ts" />
+
+## Run it
+
+Use a model that can ask for several tools in one message. Small models often cannot:
+
+<Snippet file="tutorial/ch-09/commands.sh" region="start" title="" />
+
+Ask for something that splits into separate questions, for example "ask two explorers at the same time: one about the cart total, one about the coupons".
+
+This session comes from the chapter's test. The helper model takes a different time for each question. All three start before any is done, and they finish in their own order:
+
+<Output file="tutorial/ch-09/test/parallel.out.txt" title="Three explorers" />
+
+And two reviewers that both need your permission. Each question is asked once:
+
+<Output file="tutorial/ch-09/test/two-questions.out.txt" title="Two open questions" />
+
+## What happened
+
+```mermaid
+sequenceDiagram
+  participant C as chat.ts
+  participant F as Fork delegate
+  participant R1 as Branch helper1
+  participant R2 as Branch helper2
+  C->>F: run
+  F->>R1: start
+  F->>R2: start
+  R2-->>F: ended, saved
+  R1-->>F: paused on a question
+  F-->>C: signal $interrupt
+  C->>F: resume with the answer
+  F->>R1: run again
+  R1-->>F: ended
+  F-->>C: join, then the turn goes on
+```
+
+The diagram shows a fork where one branch pauses. Branch `helper2` ends and is saved. After your answer only `helper1` runs again.
+
+- **A fork is parallel steps with a saved result each.** The harness starts the branches together and waits for all of them.
+- **The join is where results meet.** Branches write their own fields. One step merges them.
+- **A pause costs only the paused branch.** Finished branches are not run again. The test for this chapter counts the model calls to prove it.
+- **If one branch fails, the fork fails.** The other branches are stopped. Chapter 10 is about failures.
+
+The finished code of this chapter is the folder `tutorial/ch-09` of the docs repository.
+
+## What's next
+
+Part II ends here. The agent can use tools, remember, ask, and delegate. Part III makes it reliable. Chapter 10 starts with what to do when things break.
