@@ -1,0 +1,3 @@
+get_weather
+notes__add
+notes__list

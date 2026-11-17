@@ -40,6 +40,9 @@ importers:
 
   examples:
     dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(zod@4.6.7)
       '@noetaris/harness':
         specifier: ^0.13.0
         version: 0.13.0
@@ -49,6 +52,9 @@ importers:
       '@noetaris/harness-google':
         specifier: ^0.11.0
         version: 0.11.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.10.0)(@noetaris/harness@0.13.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.3.0
+        version: 0.3.0(patch_hash=f422fb85b2e80fa4be9c67d843da0d6537cb529004a0fe4355c52425c13aee71)(zod@4.6.7)
       '@noetaris/harness-ollama':
         specifier: ^0.10.0
         version: 0.10.0(@noetaris/harness-types@0.10.0)(@noetaris/harness@0.13.0)

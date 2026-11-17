@@ -1,0 +1,79 @@
+---
+title: Connect MCP servers
+description: Use the tools of MCP servers in a harness agent - connect over stdio or HTTP, turn the tools into the tool loop's shape, call them, and clean up.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to give an agent the tools of an MCP server. MCP, the Model Context Protocol, is an open standard for offering tools to models. Many products ship an MCP server, so one integration gives you many tools.
+
+It builds on the loop from [Implement a tool loop](../tool-loop/).
+
+## Install
+
+<Snippet file="tutorial/ch-06/commands.sh" region="install" title="" />
+
+`@noetaris/harness-mcp` is the client. `@modelcontextprotocol/sdk` is needed only if you also write a server.
+
+## Connect to a server
+
+A server runs either as a child process of your program, or somewhere else behind a URL.
+
+<Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="stdio" title="connect.ts" />
+
+<Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="http" title="connect.ts" />
+
+| | `MCPClient.fromStdio` | `MCPClient.fromHttp` |
+|---|---|---|
+| The server | Is started by your program: `command`, `args`, `env` | Already runs. You give its URL. |
+| Use for | Local tools: files, git, a command line program | Shared services |
+| Extra | — | `headers`, for example for a token |
+
+Both connect, ask the server for its tools, and return a client. `client.tools()` gives the tools as `Tool[]`, the type every model adapter accepts.
+
+## Call a tool
+
+<Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="call" title="connect.ts" />
+
+An MCP result is a list of content parts and a flag `isError`. The function keeps the text, and turns an error result into a thrown error. In the tool loop, a thrown error becomes a message for the model.
+
+## Use the tools in the loop
+
+Turn a server's tools into the shape your loop uses:
+
+<Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="tools" title="connect.ts" />
+
+Then merge them with your own tools: `{ ...localTools, ...mcpTools('notes', client) }`. The loop does not change. This is the tool list of an agent with one local tool and the two tools of a sample server:
+
+<Output file="examples/guides/tools/mcp-servers/tools.out.txt" />
+
+### Name the tools yourself
+
+Two servers can both have a tool called `search`. Put the server's name in front, as the function above does with `notes__add`.
+
+Keep two names apart: the name the model sees, with the server part, and the name the server knows, without it. `client.callTool` takes the server's own name.
+
+:::note[Current limits]
+`MCPClient` has an option `prefix` that names tools `<prefix>/<tool>`. Some providers do not accept `/` in a tool name, so build the names yourself, with letters, digits and underscores.
+
+The package also has `MCPManager`, which keeps a list of servers and can load it from a config file and watch that file. It merges the tool lists, but it has no way to call a tool. Until it has one, keep your own list of clients, as on this page.
+:::
+
+## Decide what the agent may call
+
+A tool from a server is code you did not write. Before you put it in front of a model, decide:
+
+| Question | Options |
+|---|---|
+| Which tools does the agent get? | All of a server's tools, or only the names on a list of your own. |
+| Which calls need a person's yes? | None, the ones that change something, or all. Ask with `ctx.interrupt` before the call. |
+| What does the server see? | The input the model wrote. Do not connect a server you do not trust to an agent that handles private data. |
+
+The tutorial asks before every MCP call in [chapter 6](../../../tutorial/ch-06/).
+
+## Refresh and clean up
+
+- **The tool list is read once,** when the client connects. If a server's tools can change while your program runs, call `await client.discover()` to read them again, for example before each turn.
+- **Disconnect at the end.** `await client.disconnect()` closes the connection, and stops a server that was started as a child process. After that, `tools()` and `callTool()` throw.
+- **One client can serve many runs.** Create clients when your program starts, give the tools to the agent, and disconnect when it stops.
