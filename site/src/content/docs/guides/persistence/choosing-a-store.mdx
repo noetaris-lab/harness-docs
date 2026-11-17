@@ -1,0 +1,69 @@
+---
+title: Choosing a store
+description: Pick a session store for a harness agent - what each store can do, and which one fits a test, a command line tool, a single server or a cluster.
+---
+
+import Output from '../../../../components/Output.astro';
+
+This guide helps you choose where an agent's sessions are saved. The choice decides what survives a restart, whether several processes can share sessions, and which features you can use.
+
+## Do you need a store at all
+
+Without a store, every `agent.run` starts from the defaults and leaves nothing behind. That is fine for a one-shot job.
+
+You need a store as soon as you want one of these:
+
+- a conversation that continues over several calls;
+- a run that pauses for a person and continues later;
+- a turn that is safe to deliver twice (`requestId`);
+- a run that another process can continue after a crash.
+
+## The four stores
+
+| Store | Package | Sessions live | Several processes |
+|---|---|---|---|
+| `InMemorySessionStore` | `@noetaris/harness-store` | As long as the store object | no |
+| `LocalFileSessionStore` | `@noetaris/harness-store` | In files on one machine | no: one process at a time |
+| `PostgresSessionStore` | `@noetaris/harness-store-postgres` | In a PostgreSQL database | yes |
+| `RedisSessionStore` | `@noetaris/harness-store-redis` | In Redis | yes |
+
+## What each store can do
+
+A store must load and save the newest state of a session. Everything else is optional. This table is printed from the store classes themselves:
+
+<Output file="examples/guides/persistence/choosing-a-store/capabilities.out.txt" title="Optional features" />
+
+| Feature | You need it for |
+|---|---|
+| History | Reading earlier runs of a session, branching, playback of recordings |
+| Branch | A new session that starts from an earlier state, for example "undo" |
+| `findRequest` | Recognising a repeated request that is not the newest one of its session |
+| Claims | Keeping two processes off the same session, and fencing a process that lost its claim |
+
+## Which one to use
+
+| Your situation | Use | Why |
+|---|---|---|
+| Tests | In memory | Fast, nothing to clean up. A new store object for each test. |
+| A command line tool, a desktop app | Local files | Sessions survive a restart, and no service is needed. |
+| One server process | Local files, or PostgreSQL | Local files work while there is exactly one process. PostgreSQL is ready for a second one. |
+| Several processes or machines | PostgreSQL | Claims, history, branching and repeated requests all work. |
+| Several processes, sessions are short-lived, no history needed | Redis | Fast, with claims. It keeps only the newest run of each session. |
+
+### What you give up with Redis
+
+The Redis store keeps one record for each session, the newest. That has consequences:
+
+- no history and no branching;
+- no playback of recorded sessions, which needs the start state of every run;
+- a repeated `requestId` is recognised only when it belongs to the newest run.
+
+If you need any of these, use PostgreSQL.
+
+### What you give up without claims
+
+The stores in memory and in files have no claims. Two processes that run the same session at the same time both do the work, and only the first save is accepted. For one process this never happens. For several, choose a store with claims.
+
+## Your own storage
+
+If your sessions must live somewhere else, such as another database, you can write a store. The interface is two required methods and a few optional ones.

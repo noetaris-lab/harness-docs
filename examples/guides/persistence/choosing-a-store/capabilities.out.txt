@@ -1,0 +1,5 @@
+store                    history  branch  findRequest  claims
+InMemorySessionStore     yes      yes     yes          no    
+LocalFileSessionStore    yes      yes     yes          no    
+PostgresSessionStore     yes      yes     yes          yes   
+RedisSessionStore        no       no      no           yes   
