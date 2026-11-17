@@ -1,0 +1,131 @@
+---
+title: 11. Writing tests
+description: Test the coding agent without a real model - routes, single steps, whole turns and the chat loop.
+sidebar:
+  label: 11. Writing tests
+---
+
+import Snippet from '../../../components/Snippet.astro';
+
+Every session you saw on these pages came from a test. This chapter shows how those tests work, and adds tests for single steps. No test needs a real model, a network or an API key, so they run in a second and give the same result every time.
+
+**You will learn** how to script a model, how to test a route and a step alone with `@noetaris/harness-testing`, how to check which steps a turn visited, and how to test the whole program.
+
+## What you build
+
+Four kinds of tests, from small to large:
+
+| Test | What runs | What it proves |
+|---|---|---|
+| Route | One `route` function | The loop takes the right exit for a given state. |
+| Step | One `run` function with a made-up `ctx` | A step returns the right update, pauses when it should, emits the right events. |
+| Turn | The real agent with a scripted model | The steps work together and run in the right order. |
+| Chat | The real program with a scripted person | A person sees the right text and the right files change. |
+
+Most of your tests should be small. A few large ones prove that the parts fit.
+
+## Step 1: Install the test tools
+
+<Snippet file="tutorial/ch-11/commands.sh" region="install" title="" />
+
+`vitest` is the test runner. `@noetaris/harness-testing` has helpers that run a route or a step of a harness without running the loop.
+
+## Step 2: Script the model
+
+Each model adapter ships with a mock, for example `MockOllama` in `@noetaris/harness-ollama`. A mock takes a list of responses and returns them in order, one for each `invoke` call. When the list runs out, it repeats the last one.
+
+A response has a fixed shape, so two small helpers keep the tests short. They are in `test/support.ts`:
+
+<Snippet file="tutorial/ch-11/test/support.ts" region="responses" title="test/support.ts" />
+
+`say` is a final text answer. `useTools` is a response that asks for tools. A scripted model for "read a file, then answer" is `new MockOllama([useTools(...), say(...)])`.
+
+The mock also remembers its last call. `model.lastMessages` and `model.lastOptions` show what a step sent.
+
+## Step 3: Test a route
+
+A route is a pure function of the state: no model, no `ctx`, nothing to set up. `runRoute` finds the step in the harness and calls its route. Create `test/steps.test.ts`:
+
+<Snippet file="tutorial/ch-11/test/steps.test.ts" region="route" title="test/steps.test.ts" />
+
+Four lines cover the four ways `think` can end. Route tests are the cheapest tests you can write, and the route is where the loop's decisions live.
+
+## Step 4: Test a step alone
+
+`runStep` calls one `run` function. You give it the state and the things the step reads from `ctx`, here called slots:
+
+<Snippet file="tutorial/ch-11/test/steps.test.ts" region="slots" title="test/steps.test.ts" />
+
+<Snippet file="tutorial/ch-11/test/steps.test.ts" region="think" title="test/steps.test.ts" />
+
+`runStep` always returns a result. It never throws. The result has four fields:
+
+| Field | Set when |
+|---|---|
+| `state` | The step returned. It is the update, not the merged state. |
+| `interrupted` | The step paused on `ctx.interrupt`. It holds the id and the prompt. |
+| `error` | The step threw. |
+| `events` | Always. Every `ctx.emit` call of the step, in order. |
+
+### A step that pauses
+
+The step `action` asks before it changes a file. Alone, you can see the pause itself:
+
+<Snippet file="tutorial/ch-11/test/steps.test.ts" region="pause" title="test/steps.test.ts" />
+
+To test what happens after the answer, run the step again with the answer given. This is the replay from chapter 5, in one call:
+
+<Snippet file="tutorial/ch-11/test/steps.test.ts" region="replay" title="test/steps.test.ts" />
+
+The first test also checks the events. `runTool` emitted `tool.call` and `tool.result`, and they are in `result.events`.
+
+### A step that throws
+
+<Snippet file="tutorial/ch-11/test/steps.test.ts" region="error" title="test/steps.test.ts" />
+
+## Step 5: Test a whole turn
+
+Now run the real agent, with a scripted model and a `MockObserver`. An observer is told about everything a run does. The mock records it:
+
+<Snippet file="tutorial/ch-11/test/steps.test.ts" region="observer" title="test/steps.test.ts" />
+
+`observer.settled()` lists the steps of the main loop in the order they finished. The fork `delegate` counts as one step there. `observer.settled(['helper1'])` lists the steps inside one branch.
+
+`observer.calls.onEvent` has every event of the run. Here you can see what chapter 10 promised: the model adapter emits `llm.request` and `llm.response` for each call.
+
+## Step 6: Test the program
+
+The largest tests run `chat` itself. `chat` talks to a person through `ChatIO`, so a test passes a scripted person:
+
+<Snippet file="tutorial/ch-11/test/support.ts" region="terminal" title="test/support.ts" />
+
+The lines are used in order, for the prompt and for yes/no questions alike. Everything the program prints goes into `transcript`.
+
+A test then reads like the session it describes:
+
+<Snippet file="tutorial/ch-11/test/chat.test.ts" region="chat-test" title="test/chat.test.ts" />
+
+It checks three things a person would check: the question appeared, the file changed, the program said so. The project is a fresh copy in a temp folder, so tests do not disturb each other.
+
+This is why chapter 1 split `chat.ts` from `main.ts`. The chat loop does not know about the terminal, so a test can drive it.
+
+## Run it
+
+<Snippet file="tutorial/ch-11/commands.sh" region="test" title="" />
+
+The chapter folder has about 75 tests. They need no model and no network.
+
+## What happened
+
+- **The model is a value, so it can be replaced.** The agent gets its model from outside. A test gives it a mock.
+- **Routes and steps are plain functions.** `runRoute` and `runStep` call them without the loop, the store or the agent.
+- **Pauses are easy to test.** A paused step is a result, and a replay is the same call with an answer.
+- **Observers show the order of work.** You did not add log lines to the agent to test its path.
+
+Mocks cannot tell you whether a real model follows your prompt. Keep a few manual runs against a real model, like the ones this tutorial asks you to do in each chapter.
+
+The finished code of this chapter is the folder `tutorial/ch-11` of the docs repository.
+
+## What's next
+
+The mock observer saw every step and every model call. In chapter 12 a real observer sends the same information to a tracing tool, and you look inside a run.
