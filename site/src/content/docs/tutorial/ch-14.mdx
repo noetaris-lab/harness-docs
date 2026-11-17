@@ -1,0 +1,157 @@
+---
+title: 14. Debugging a bad run
+description: Record every step of the coding agent's runs, play a session back with the harness CLI, and run a turn step by step with breakpoints.
+sidebar:
+  label: 14. Debugging a bad run
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+Sooner or later the agent does something wrong, and the chat does not tell you why. In this chapter you record what each step did, look at a finished session after the fact, and run a turn again one step at a time.
+
+**You will learn** how the recorder stores the steps of a run, how the `harness` command line tool plays a session back without running anything, and how it debugs a live run with breakpoints.
+
+## The bad run
+
+Here is a session that looks fine:
+
+<Output file="tutorial/ch-14/test/bad-run.out.txt" title="Session" />
+
+The agent says it fixed the bug. But there is no `[changed]` line, and the file is the same as before. What happened between your yes and the answer?
+
+A trace from chapter 12 would show that `edit_file` ran. It would not show what the tool returned: traces keep names and timing, not content. For this question you need the state after each step.
+
+| Tool | Answers | Keeps |
+|---|---|---|
+| Tracing (chapter 12) | Where did the time go? Which path did the run take? | Names, durations, counts. |
+| Recording (this chapter) | What did each step change? What did the state look like then? | Each step's update, so the state can be rebuilt. |
+
+## Step 1: Record every run
+
+<Snippet file="tutorial/ch-14/commands.sh" region="install" title="" />
+
+The recorder is an observer, like the tracing bridge and your token meter. It writes one record for each step into a **trace store**. Add a trace store and a recorder to `src/sessions.ts`:
+
+<Snippet file="tutorial/ch-14/src/sessions.ts" region="recorder" title="src/sessions.ts" />
+
+The level decides how much is stored:
+
+| Level | Stored for each step | You can play back |
+|---|---|---|
+| `off` | Nothing. | Nothing. |
+| `trace` (the default) | Name, branch, outcome, duration, signal, error. | The path of the run. |
+| `record` | The same, plus the update the step returned. | The path, and the state before and after each step. |
+
+`record` stores what each step returned, not the whole state, so the files stay small. The updates do contain your conversation. Choose `record` where that is fine, as here on your own machine.
+
+In `src/chat.ts`, add the recorder to the observers:
+
+<Snippet file="tutorial/ch-14/src/chat.ts" region="meter" title="src/chat.ts" />
+
+The recorder writes in the background and never slows a run. So the program must wait for it before it ends. Put the rest of `chat` in a `try` block, and flush in `finally`:
+
+<Snippet file="tutorial/ch-14/src/chat.ts" region="flush-end" title="src/chat.ts" />
+
+From now on every session has two files: its saved state under `.coding-agent/sessions`, and its steps under `.coding-agent/traces`.
+
+## Step 2: Tell the CLI about your agent
+
+`@noetaris/harness-cli` gives you the command `harness`. It needs to know your agent and your stores. You tell it with a config file.
+
+Playback rebuilds the state by applying the recorded updates in order, with your reducers. So it needs the state fields. In `src/agent.ts`, move them into an exported constant and pass that to `createHarness`:
+
+<Snippet file="tutorial/ch-14/src/agent.ts" region="schema-export" title="src/agent.ts" />
+
+Then put everything the tool needs in one function. Create `src/debug-config.ts`:
+
+<Snippet file="tutorial/ch-14/src/debug-config.ts" region="config" title="src/debug-config.ts" />
+
+And the config file, `harness.config.ts`, in the project of the agent:
+
+<Snippet file="tutorial/ch-14/harness.config.ts" title="harness.config.ts" />
+
+The tool looks for `harness.config.ts` in the current folder. The config is a function, so it can read the environment. Set the folder of the project you worked in, and the model:
+
+<Snippet file="tutorial/ch-14/commands.sh" region="env" title="" />
+
+Check the config first:
+
+<Snippet file="tutorial/ch-14/commands.sh" region="inspect" title="" />
+
+<Output file="tutorial/ch-14/test/inspect.out.txt" title="harness inspect" />
+
+The last two lines say that both commands have what they need. The outputs on this page come from the chapter's tests, which use their own config file with a scripted model. That is why the first line names a file under `test`.
+
+## Step 3: Play the session back
+
+<Snippet file="tutorial/ch-14/commands.sh" region="playback" title="" />
+
+`harness playback` opens a prompt. It reads the two stores and runs nothing: no model call, no tool, no step. This is the bad run, with four commands: `steps`, `goto action`, `goto action`, `update`.
+
+<Output file="tutorial/ch-14/test/playback.out.txt" title="harness playback" />
+
+Read it from the top:
+
+- **`steps`** lists what ran. The turn was two runs: run 0 ended on the permission question, run 1 continued after your yes. Step 2 is marked `retry of #1`: the step `action` ran again from its first line, as chapter 5 explained.
+- **`goto action`**, twice, moves to step 1 and then to step 2.
+- **`update`** prints what step 2 returned. There is the cause: the tool result is `Error: old_text was not found in the file`, and `changedFiles` is empty.
+
+So the edit failed, the model was told, and it answered "Fixed" anyway. The agent's code is right. The model ignored an error. Now you know what to change: the prompt, the model, or a check before the final answer.
+
+Other useful commands at this prompt:
+
+| Command | Shows |
+|---|---|
+| `state [before\|after\|diff] [i] [key]` | The state before or after step `i`, or what the step changed. With a key, one value in full. |
+| `show [i]` | One step: outcome, duration, where the run went next, its update. |
+| `runs` | The runs of the session. |
+| `next`, `prev` | Move one step. |
+| `help` | Every command. |
+
+## Step 4: Run a turn step by step
+
+Playback looks at the past. `harness debug` runs the agent now, inside the tool, and holds it before each step you choose:
+
+<Snippet file="tutorial/ch-14/commands.sh" region="debug" title="" />
+
+`--input` is the first state, as you would pass it to `agent.run`. This run uses six commands: `break action`, `c`, `update`, `c`, `answer true`, `c`.
+
+<Output file="tutorial/ch-14/test/debug.out.txt" title="harness debug" />
+
+- **`break action`** sets a breakpoint, and **`c`** (continue) runs until it. The run stops before `action`. The banner shows the last step, `think`, and what it changed.
+- **`update`** prints what `think` returned: the tool call the model asked for. You can read the wrong `old_text` before the tool runs.
+- **`c`** continues. `action` asks its permission question, so the run stops on the interrupt.
+- **`answer true`** answers it, as your yes did. The run resumes and stops before `action` again.
+- **`c`** runs to the end.
+
+At a stop you can also change the state with `set <key> <json>`, for example to try a different value without running the earlier steps again.
+
+| Command | Does |
+|---|---|
+| `next` (`n`) | Runs one step. A fork counts as one step. |
+| `into` (`i`) | Enters a fork and holds every branch at its first step. |
+| `continue` (`c`) | Runs to the next breakpoint or to the end. |
+| `break <step> [when <expr>]` | Stops before a step, also only when an expression over `state` is true. |
+| `state`, `update`, `show` | Look at the state and at the last step. |
+| `set <key> <json>` | Changes one state field while the run is held. |
+| `answer [<id>] <json>` | Answers an interrupt. |
+
+:::caution
+A debug run is a real run. Tools run, files change, and the model is called. Debug in a copy of your project when the turn edits files.
+:::
+
+Because the config gives the recorder to the agent, debug runs are recorded too. You can play one back like any other session.
+
+## What happened
+
+- **A recorder turns runs into data.** One record for each step, written in the background. It is one more observer in the list.
+- **Playback rebuilds, it does not rerun.** The state at any step comes from the recorded updates and your reducers. It costs nothing and changes nothing.
+- **Debug holds a real run.** The harness can stop a run at a step boundary and let you look, change the state, and go on.
+- **The cause was in the state.** The agent's answer hid a tool error. The step's update showed it at once.
+
+The finished code of this chapter is the folder `tutorial/ch-14` of the docs repository.
+
+## What's next
+
+Part III ends here: the agent handles failures, has tests, can be traced, uses the cache, and can be debugged. In Part IV it leaves the terminal. Chapter 15 runs it as a worker that answers issues.

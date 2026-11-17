@@ -1,0 +1,38 @@
+session debug-1  agent coding-agent
+stopped: start  ·  top level  ·  run <run 1>
+next  think
+  action
+stopped: breakpoint  ·  top level  ·  run <run 1>
+last  think        ok         1ms  next: {"kind":"step","name":"action"}  signal: use_tools
+  ~ messages [{"role":"user","content":"Fix the cart total."}] → [{"role":"user","content":"Fix the cart total."},{"role":"assistant","content":"","toolCalls":[{"id":"call-1","name":"ed… (+126 chars)
+  ~ rounds  0 → 1
+next  action
+{
+  "messages": [
+    {
+      "role": "assistant",
+      "content": "",
+      "toolCalls": [
+        {
+          "id": "call-1",
+          "name": "edit_file",
+          "input": {
+            "path": "src/cart.ts",
+            "old_text": "sum = sum + item.price",
+            "new_text": "sum += item.price * item.quantity"
+          }
+        }
+      ]
+    }
+  ],
+  "rounds": 1
+}
+stopped: interrupt  ·  top level  ·  run <run 1>
+last  action       interrupt  1ms  next: {"kind":"pause"}
+interrupt  call-1  prompt: {"tool":"edit_file","input":{"path":"src/cart.ts","old_text":"sum = sum + item.price","new_text":"sum += item.price * it… (+14 chars)
+stopped: resume  ·  top level  ·  run <run 2>
+next  action
+ended: answer  ·  run <run 2>
+last  think        ok         1ms  next: {"kind":"end"}  signal: answer
+  ~ messages [{"role":"user","content":"Fix the cart total."},{"role":"assistant","content":"","toolCalls":[{"id":"call-1","name":"ed… (+258 chars) → [{"role":"user","content":"Fix the cart total."},{"role":"assistant","content":"","toolCalls":[{"id":"call-1","name":"ed… (+349 chars)
+  ~ rounds  1 → 2

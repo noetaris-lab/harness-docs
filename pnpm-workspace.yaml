@@ -10,3 +10,4 @@ onlyBuiltDependencies:
 patchedDependencies:
   '@noetaris/harness-store@0.6.0': patches/@noetaris__harness-store@0.6.0.patch
   '@noetaris/harness-mcp@0.3.0': patches/@noetaris__harness-mcp@0.3.0.patch
+  '@noetaris/harness-recorder@0.1.1': patches/@noetaris__harness-recorder@0.1.1.patch

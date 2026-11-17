@@ -1,0 +1,10 @@
+config: test/fixtures/cli/harness.config.ts (ts, factory)
+agent: coding-agent
+agentId: -
+schema: 7 keys: messages*, changedFiles, rounds, failure, reports1, reports2, reports3 (* has reduce)
+session: LocalFileSessionStore (loadHistory: yes)
+trace: LocalFileTraceStore
+resources: -
+version: -
+debug: ready
+playback: ready

@@ -8,6 +8,9 @@ patchedDependencies:
   '@noetaris/harness-mcp@0.3.0':
     hash: f422fb85b2e80fa4be9c67d843da0d6537cb529004a0fe4355c52425c13aee71
     path: patches/@noetaris__harness-mcp@0.3.0.patch
+  '@noetaris/harness-recorder@0.1.1':
+    hash: 9457deb7d5c498c78fffd8e958a2eed7bc08985e25c9bdc51dad8de359cd4018
+    path: patches/@noetaris__harness-recorder@0.1.1.patch
   '@noetaris/harness-store@0.6.0':
     hash: d2b8d71d6eb1ba456ef58b007c64953c3b6d63f2198e06bbb1f7e274aa5d5293
     path: patches/@noetaris__harness-store@0.6.0.patch
@@ -668,6 +671,79 @@ importers:
         specifier: ^2.12.0
         version: 2.12.0(@opentelemetry/api@1.10.0)
     devDependencies:
+      '@noetaris/harness-testing':
+        specifier: ^0.5.0
+        version: 0.5.0(@noetaris/harness@0.13.0)
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  tutorial/ch-14:
+    dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(zod@4.6.7)
+      '@noetaris/harness':
+        specifier: ^0.13.0
+        version: 0.13.0
+      '@noetaris/harness-anthropic':
+        specifier: ^0.9.0
+        version: 0.9.0(@noetaris/harness-types@0.10.0)(@noetaris/harness@0.13.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.11.0
+        version: 0.11.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.10.0)(@noetaris/harness@0.13.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.3.0
+        version: 0.3.0(patch_hash=f422fb85b2e80fa4be9c67d843da0d6537cb529004a0fe4355c52425c13aee71)(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.10.0
+        version: 0.10.0(@noetaris/harness-types@0.10.0)(@noetaris/harness@0.13.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.11.0
+        version: 0.11.0(@noetaris/harness-openai-models@0.2.0)(@noetaris/harness-types@0.10.0)(@noetaris/harness@0.13.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+      '@noetaris/harness-openai-models':
+        specifier: ^0.2.0
+        version: 0.2.0
+      '@noetaris/harness-otel':
+        specifier: ^0.10.0
+        version: 0.10.0(@noetaris/harness@0.13.0)(@opentelemetry/api@1.10.0)
+      '@noetaris/harness-otel-genai':
+        specifier: ^0.3.0
+        version: 0.3.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.13.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.13.0)(@opentelemetry/api@1.10.0)
+      '@noetaris/harness-recorder':
+        specifier: ^0.1.1
+        version: 0.1.1(patch_hash=9457deb7d5c498c78fffd8e958a2eed7bc08985e25c9bdc51dad8de359cd4018)(@noetaris/harness@0.13.0)
+      '@noetaris/harness-store':
+        specifier: ^0.6.0
+        version: 0.6.0(patch_hash=d2b8d71d6eb1ba456ef58b007c64953c3b6d63f2198e06bbb1f7e274aa5d5293)
+      '@noetaris/harness-types':
+        specifier: ^0.10.0
+        version: 0.10.0
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
+      '@opentelemetry/exporter-trace-otlp-http':
+        specifier: ^0.301.2
+        version: 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace-node':
+        specifier: ^2.12.0
+        version: 2.12.0(@opentelemetry/api@1.10.0)
+    devDependencies:
+      '@noetaris/harness-cli':
+        specifier: ^0.1.0
+        version: 0.1.0(@noetaris/harness-recorder@0.1.1(patch_hash=9457deb7d5c498c78fffd8e958a2eed7bc08985e25c9bdc51dad8de359cd4018)(@noetaris/harness@0.13.0))(@noetaris/harness@0.13.0)
       '@noetaris/harness-testing':
         specifier: ^0.5.0
         version: 0.5.0(@noetaris/harness@0.13.0)
@@ -1406,6 +1482,14 @@ packages:
       '@noetaris/harness': '>=0.7.0'
       '@noetaris/harness-types': '>=0.10.0'
 
+  '@noetaris/harness-cli@0.1.0':
+    resolution: {integrity: sha512-DIK8VAAvU2/9qtBDfiqoUczDzd6tCZbX/jA1cNfm1sDfgNJZE5k1azitb0Kv8FrdM8D0ZOGF2nOewq98hLthOg==}
+    engines: {node: '>=22'}
+    hasBin: true
+    peerDependencies:
+      '@noetaris/harness': '>=0.13.0'
+      '@noetaris/harness-recorder': '>=0.1.1'
+
   '@noetaris/harness-google@0.11.0':
     resolution: {integrity: sha512-baJMZg6JMvhXJhEnDTcB76dE38vUS8lT1CtZPUCzngrh6zgyW/qmj1ixUy0W59JyEMX4IBFTDExJJbogqK+Zew==}
     engines: {node: '>=22'}
@@ -1450,6 +1534,12 @@ packages:
     peerDependencies:
       '@noetaris/harness': '>=0.9.0'
       '@opentelemetry/api': '>=1.1.0'
+
+  '@noetaris/harness-recorder@0.1.1':
+    resolution: {integrity: sha512-FkphC4KV/1J4uxt7Z3oJHENiDfqVgngGPuGblXHtBIfs6dTSlYCmc0IC/jwktmDZxUoHznjJzyEEgRFCJQO6Cg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@noetaris/harness': '>=0.12.0'
 
   '@noetaris/harness-store@0.6.0':
     resolution: {integrity: sha512-E/mVWrWaz4vw0Jmmbwlb7tOcGIcHz6aSozvtfzg/1J6cLFVJDoCybtNZWC8DD3kdpTQ33rWR3gUH49nXyNeMeg==}
@@ -4448,6 +4538,12 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
+  '@noetaris/harness-cli@0.1.0(@noetaris/harness-recorder@0.1.1(patch_hash=9457deb7d5c498c78fffd8e958a2eed7bc08985e25c9bdc51dad8de359cd4018)(@noetaris/harness@0.13.0))(@noetaris/harness@0.13.0)':
+    dependencies:
+      '@noetaris/harness': 0.13.0
+      '@noetaris/harness-recorder': 0.1.1(patch_hash=9457deb7d5c498c78fffd8e958a2eed7bc08985e25c9bdc51dad8de359cd4018)(@noetaris/harness@0.13.0)
+      tsx: 4.23.15
+
   '@noetaris/harness-google@0.11.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.10.0)(@noetaris/harness@0.13.0)':
     dependencies:
       '@google/genai': 2.32.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))
@@ -4499,6 +4595,10 @@ snapshots:
     dependencies:
       '@noetaris/harness': 0.13.0
       '@opentelemetry/api': 1.10.0
+
+  '@noetaris/harness-recorder@0.1.1(patch_hash=9457deb7d5c498c78fffd8e958a2eed7bc08985e25c9bdc51dad8de359cd4018)(@noetaris/harness@0.13.0)':
+    dependencies:
+      '@noetaris/harness': 0.13.0
 
   '@noetaris/harness-store@0.6.0(patch_hash=d2b8d71d6eb1ba456ef58b007c64953c3b6d63f2198e06bbb1f7e274aa5d5293)': {}
 
