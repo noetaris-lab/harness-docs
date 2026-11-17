@@ -28,14 +28,20 @@ pre.mermaid {
   border-left: 3px solid var(--sl-color-accent, #2563eb);
 }
 
-/* Dark mode: deep surface so blue nodes read clearly against the page */
+/* Dark mode: Nord Polar Night surface */
 [data-theme="dark"] pre.mermaid {
-  background: #0d1117;
-  border-color: #21262d;
-  border-left-color: var(--sl-color-accent, #60a5fa);
+  background: var(--polar-night-2, #3b4252);
+  border-color: var(--polar-night-4, #4c566a);
+  border-left-color: var(--sl-color-accent, #88c0d0);
 }
 
-/* Loading state — before mermaid renders, the raw text is visible */
+/* Loading state — claimed by MermaidTheme but not yet rendered */
+pre.mermaid[data-processed="pending"] {
+  visibility: hidden;
+  min-height: 3rem;
+}
+
+/* Before any script runs — show a subtle placeholder */
 pre.mermaid:not([data-processed]) {
   font-size: 0.75rem;
   color: var(--sl-color-gray-3, #6b7280);

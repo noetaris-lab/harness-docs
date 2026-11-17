@@ -2,6 +2,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import mermaid from 'astro-mermaid';
+import starlightThemeNord from 'starlight-theme-nord';
 import { sidebar } from './sidebar.mjs';
 import { defaultLocale, locales } from './locales.mjs';
 
@@ -10,14 +11,15 @@ export default defineConfig({
     // must come before starlight() — astro-mermaid hooks the markdown pipeline
     // that Starlight otherwise owns, so it needs first refusal on ```mermaid fences.
     mermaid({
-      // Disable autoTheme — MermaidTheme.astro handles per-theme rendering
-      // with separate palettes for light and dark.
+      // Disable client-side theme switching — MermaidTheme.astro owns all
+      // client-side rendering and handles light/dark switching itself.
       autoTheme: false,
       enableLog: false,
     }),
     starlight({
       title: 'Noetaris Harness',
       description: 'The TypeScript agent framework. agent = llm + harness.',
+      plugins: [starlightThemeNord()],
       defaultLocale,
       locales,
       // Wider layout + Mermaid zoom lightbox styles.

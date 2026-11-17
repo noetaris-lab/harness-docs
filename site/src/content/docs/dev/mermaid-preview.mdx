@@ -1,0 +1,291 @@
+---
+title: Mermaid Preview
+description: Visual regression page — shows every major Mermaid diagram type rendered with the current Nord theme.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note">
+  This page exists to visually check Mermaid rendering across diagram types and light/dark modes. It is not part of the product documentation.
+</Aside>
+
+## Flowchart
+
+```mermaid
+flowchart LR
+  A([Start]) --> B{Is agent running?}
+  B -- yes --> C[Execute tool call]
+  B -- no  --> D([End])
+  C --> E[Append result to context]
+  E --> F{Max turns reached?}
+  F -- no  --> B
+  F -- yes --> G[Return final message]
+  G --> D
+```
+
+## Flowchart — subgraphs
+
+```mermaid
+flowchart TD
+  subgraph "Agent code (yours)"
+    Y["agent.ts"]
+  end
+  subgraph "@noetaris/harness"
+    H["HarnessRunner"]
+    L["Execution loop"]
+    R["Router"]
+  end
+  subgraph "LLM adapter"
+    A["AnthropicLLM"]
+    O["OpenAILLM"]
+  end
+  Y -->|"run()"| H
+  H --> L
+  L --> R
+  R --> A
+  R --> O
+```
+
+## Sequence diagram
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant Agent
+  participant Harness
+  participant LLM
+  participant Tool
+
+  User->>Agent: run(prompt)
+  Agent->>Harness: execute(session)
+  loop Turn loop
+    Harness->>LLM: complete(messages)
+    LLM-->>Harness: ToolCall | FinalMessage
+    alt tool call
+      Harness->>Tool: invoke(name, args)
+      Tool-->>Harness: result
+      Harness->>Harness: append to context
+    end
+  end
+  Harness-->>Agent: final message
+  Agent-->>User: response
+```
+
+## Class diagram
+
+```mermaid
+classDiagram
+  class HarnessRunner {
+    +SessionStore store
+    +LLM llm
+    +run(prompt) Promise~string~
+    -executeTurn(session) TurnResult
+  }
+  class SessionStore {
+    <<interface>>
+    +get(id) Session
+    +put(session) void
+    +delete(id) void
+  }
+  class LLM {
+    <<interface>>
+    +complete(messages, tools) LLMResponse
+  }
+  class InMemoryStore {
+    -Map sessions
+    +get(id) Session
+    +put(session) void
+    +delete(id) void
+  }
+  HarnessRunner --> SessionStore
+  HarnessRunner --> LLM
+  InMemoryStore ..|> SessionStore
+```
+
+## State diagram
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Running : run()
+  Running --> AwaitingTool : tool_call
+  AwaitingTool --> Running : tool_result appended
+  Running --> Done : final_message
+  Running --> Error : exception
+  Done --> [*]
+  Error --> [*]
+```
+
+## Entity relationship
+
+```mermaid
+erDiagram
+  SESSION {
+    string id PK
+    string agentId
+    timestamp createdAt
+  }
+  MESSAGE {
+    string id PK
+    string sessionId FK
+    string role
+    string content
+    int    turnIndex
+  }
+  TOOL_CALL {
+    string id PK
+    string messageId FK
+    string name
+    string argumentsJson
+    string resultJson
+  }
+  SESSION ||--o{ MESSAGE : contains
+  MESSAGE ||--o{ TOOL_CALL : triggers
+```
+
+## Git graph
+
+```mermaid
+gitGraph
+  commit id: "init: project scaffold"
+  branch feature/session-store
+  checkout feature/session-store
+  commit id: "feat: InMemoryStore"
+  commit id: "feat: SessionStore interface"
+  checkout main
+  branch feature/harness-runner
+  checkout feature/harness-runner
+  commit id: "feat: HarnessRunner skeleton"
+  commit id: "feat: execution loop"
+  checkout main
+  merge feature/session-store id: "merge: session-store"
+  merge feature/harness-runner id: "merge: harness-runner"
+  commit id: "chore: release v1.0.0" tag: "v1.0.0"
+  branch feature/anthropic-adapter
+  checkout feature/anthropic-adapter
+  commit id: "feat: AnthropicLLM"
+  checkout main
+  merge feature/anthropic-adapter id: "merge: anthropic"
+  commit id: "chore: release v1.1.0" tag: "v1.1.0"
+```
+
+## Mind map
+
+```mermaid
+mindmap
+  root((Noetaris Harness))
+    Core
+      HarnessRunner
+      Execution loop
+      Router
+      Session store API
+    Adapters
+      Anthropic Claude
+      OpenAI GPT
+      Google Gemini
+      Ollama (local)
+    Stores
+      In-memory
+      PostgreSQL
+      Redis
+    Observability
+      OpenTelemetry bridge
+      GenAI semantic conventions
+    Integrations
+      MCP server
+      Skills
+```
+
+## User journey
+
+```mermaid
+journey
+  title Building an agent with Noetaris Harness
+  section Setup
+    Install @noetaris/harness: 5: Developer
+    Choose an LLM adapter: 4: Developer
+    Configure session store: 4: Developer
+  section Development
+    Define tools: 5: Developer
+    Write agent logic: 5: Developer
+    Run locally with Ollama: 5: Developer, Ollama
+  section Production
+    Swap to Anthropic adapter: 4: Developer
+    Add OTel tracing: 3: Developer
+    Deploy: 4: Developer, Ops
+```
+
+## Gantt
+
+```mermaid
+gantt
+  title Harness v1 Milestones
+  dateFormat YYYY-MM-DD
+  section Core
+    Execution loop     :done, core1, 2024-01-01, 2024-01-15
+    Session store API  :done, core2, 2024-01-10, 2024-01-20
+    Router             :done, core3, 2024-01-18, 2024-02-01
+  section Adapters
+    Anthropic adapter  :done, adp1, 2024-02-01, 2024-02-10
+    OpenAI adapter     :done, adp2, 2024-02-08, 2024-02-18
+    Ollama adapter     :done, adp3, 2024-02-15, 2024-02-28
+  section Observability
+    OTel bridge        :active, obs1, 2024-03-01, 2024-03-20
+    GenAI conventions  :obs2, 2024-03-15, 2024-04-01
+```
+
+## Pie chart
+
+```mermaid
+pie title Adapter usage (illustrative)
+  "Anthropic" : 42
+  "OpenAI"    : 35
+  "Ollama"    : 15
+  "Google"    : 8
+```
+
+## XY chart
+
+```mermaid
+xychart-beta
+  title "Token usage over turns"
+  x-axis ["Turn 1", "Turn 2", "Turn 3", "Turn 4", "Turn 5", "Turn 6"]
+  y-axis "Tokens" 0 --> 4000
+  bar  [320, 980, 1450, 2100, 2800, 3200]
+  line [320, 980, 1450, 2100, 2800, 3200]
+```
+
+## Quadrant chart
+
+```mermaid
+quadrantChart
+  title Adapter trade-offs
+  x-axis Low latency --> High latency
+  y-axis Low cost --> High cost
+  quadrant-1 Premium
+  quadrant-2 Expensive + slow
+  quadrant-3 Fast + cheap
+  quadrant-4 Slow + cheap
+  Anthropic Claude 3.5 Sonnet: [0.55, 0.75]
+  OpenAI GPT-4o: [0.45, 0.70]
+  OpenAI GPT-4o mini: [0.25, 0.25]
+  Ollama Llama 3: [0.15, 0.05]
+  Google Gemini Flash: [0.30, 0.30]
+```
+
+## Timeline
+
+```mermaid
+timeline
+  title Harness release history
+  2024 Q1 : Core execution loop
+           : In-memory session store
+  2024 Q2 : Anthropic adapter
+           : OpenAI adapter
+           : Postgres store
+  2024 Q3 : Ollama adapter
+           : Redis store
+           : MCP integration
+  2024 Q4 : OTel bridge
+           : GenAI semantic conventions
+```

@@ -1,5 +1,6 @@
 ---
-// Thin wrapper around Starlight's default Head to inject MermaidTheme.
+// Thin wrapper around Starlight's default Head.
+// MermaidTheme overrides per-diagram themes after autoTheme's global initialize().
 import Default from '@astrojs/starlight/components/Head.astro';
 import MermaidTheme from './MermaidTheme.astro';
 ---
