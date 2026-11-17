@@ -1,0 +1,89 @@
+---
+title: GenAI semantic conventions
+description: What the genai extension records for model calls and tool calls, how to record prompts and answers, and what it leaves out.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+The OpenTelemetry **GenAI semantic conventions** are a shared set of names for telemetry about model calls: `chat` spans, `gen_ai.usage.input_tokens`, and so on. Backends that know these names can show token counts, models and tool calls without setup of your own.
+
+The `genai()` extension of `@noetaris/harness-otel-genai` records your agent in these names. This guide shows what it records and how to turn on content capture. It assumes the setup from [OpenTelemetry setup](../opentelemetry-setup/).
+
+:::note
+The conventions are still in development, and names can change. Each version of the extension follows one fixed state of them. Read the package's README for which one.
+:::
+
+## What is on the spans
+
+The extension renames the root span and adds two kinds of spans. This is one run of an agent that calls a model once and a tool once:
+
+<Output file="examples/guides/observability/genai-conventions/default.out.txt" title="gen_ai attributes of one run" />
+
+| Attribute | Value |
+|---|---|
+| `gen_ai.agent.name` | The agent id you gave to `createAgent`. |
+| `gen_ai.conversation.id` | The session id. Use it to find every run of one session. |
+| `gen_ai.provider.name` | `anthropic`, `openai`, `gcp.gemini` or `ollama`. The mock models report `mock`. |
+| `gen_ai.request.model` | The model id of the adapter. |
+| `gen_ai.usage.input_tokens`, `.output_tokens` | The counts the provider reported for this call. |
+| `gen_ai.response.finish_reasons` | Why the model stopped: `stop`, `tool_call` or `length`. |
+| `gen_ai.tool.call.id` | The id of the tool call, as the model gave it. |
+
+The root span and the step spans also keep the bridge's own `harness.*` attributes.
+
+When the provider reports cached tokens, the `chat` span also has `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.cache_write.input_tokens`. They are parts of the input count, not additions to it.
+
+## Errors
+
+A model call that fails, or a tool that throws, ends its span with the status ERROR and the attribute `error.type`. The value is the name of the error's class. A call that was cancelled through its signal has `AbortError`, and one that ran into `AbortSignal.timeout()` has `TimeoutError`.
+
+The same value is on the duration metrics, so you can count failures by type.
+
+## Record prompts and answers
+
+By default no content is recorded: no prompt, no answer, no tool argument, no tool result. The output above shows that.
+
+Content reaches a span only when **two** switches are on: one where the content is produced, and one in the extension.
+
+| Content | Switch at the producer | Switch in `genai()` |
+|---|---|---|
+| Request messages, tool definitions, system prompt | The adapter's `captureIO` option | `captureInputs` |
+| The model's response | The adapter's `captureIO` option | `captureOutputs` |
+| Tool arguments and result | `runTool`'s `captureIO` option | `captureToolIO` |
+
+The adapter's switch is an option of its constructor, for example `new Claude(model, { captureIO: true })`. The tool's switch is the last argument of `runTool`:
+
+<Snippet file="examples/guides/observability/genai-conventions/capture.ts" region="tool-capture" title="capture.ts" />
+
+The extension's switches are options of `genai()`:
+
+<Snippet file="examples/guides/observability/genai-conventions/capture.ts" region="observer" title="capture.ts" />
+
+With both sides on, the same run has these attributes as well:
+
+<Output file="examples/guides/observability/genai-conventions/captured.out.txt" title="Content attributes" />
+
+Some details:
+
+- The values are JSON strings in the shapes the conventions define. Tool definitions come without their description.
+- `maxContentLength` limits each string inside a value, not the value as a whole. The default is 8192 characters. The JSON stays valid.
+- A tool's result is recorded only when the tool succeeded.
+- A value that cannot be turned into JSON is left out.
+
+Why two switches? The producer's switch decides whether the content leaves the adapter at all, for every observer. The extension's switch decides whether this observer writes it to spans. So two observers on the same run can differ: one writes content, the other does not.
+
+:::caution[Privacy]
+Prompts, answers, tool arguments and images often hold personal or confidential data. Spans carry them to wherever your traces are stored. Keep capture off in production, unless that storage may hold such data and access to it is limited. Cutting the length limits the size, not the sensitivity.
+:::
+
+## What is not recorded
+
+- The root span is always `invoke_agent`. There is no `invoke_workflow` span.
+- No reasoning token counts, and no streaming metrics such as time to first chunk.
+- No token counts per modality. Text and image tokens are one number.
+- No `gen_ai.response.model`, `gen_ai.response.id`, `gen_ai.tool.description` or `server.*` attributes.
+
+## Your own model adapter or tool runner
+
+The extension reads events, not adapters. An adapter of your own appears in the same spans when it emits `llm.request`, then `llm.response` or `llm.error`. [Write a custom adapter](../../providers/custom-adapter/) shows how. A tool appears when it runs inside `runTool`.

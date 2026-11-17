@@ -1,0 +1,9 @@
+chat mock
+  gen_ai.input.messages = [{"role":"user","parts":[{"type":"text","content":"Where is order A-17?"}]}]
+  gen_ai.tool.definitions = [{"type":"function","name":"look_up_order","parameters":{"type":"object","properties":{"orderId":{"type":"string"}},"required":["orderId"]}}]
+  gen_ai.system_instructions = [{"type":"text","content":"You are a shop assistant."}]
+  gen_ai.output.messages = [{"role":"assistant","parts":[{"type":"text","content":"Let me check."},{"type":"tool_call","id":"call-1","name":"look_up_order","arguments":{"orderId":"A-17"}}]}]
+
+execute_tool look_up_order
+  gen_ai.tool.call.arguments = {"orderId":"A-17"}
+  gen_ai.tool.call.result = {"orderId":"A-17","state":"shipped"}

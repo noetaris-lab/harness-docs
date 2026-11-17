@@ -1,0 +1,20 @@
+invoke_agent orders
+  gen_ai.operation.name = invoke_agent
+  gen_ai.agent.name = orders
+  gen_ai.conversation.id = chat-1
+
+chat mock
+  gen_ai.operation.name = chat
+  gen_ai.provider.name = mock
+  gen_ai.request.model = mock
+  gen_ai.conversation.id = chat-1
+  gen_ai.usage.input_tokens = 42
+  gen_ai.usage.output_tokens = 7
+  gen_ai.response.finish_reasons = ["tool_call"]
+
+execute_tool look_up_order
+  gen_ai.operation.name = execute_tool
+  gen_ai.tool.name = look_up_order
+  gen_ai.agent.name = orders
+  gen_ai.tool.call.id = call-1
+  gen_ai.conversation.id = chat-1
