@@ -1,0 +1,156 @@
+---
+title: 8. Specialist agents
+description: Give the coding agent two helper agents, an explorer and a reviewer, and pass a helper's permission question up to the person.
+sidebar:
+  label: 8. Specialist agents
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+One agent with one long conversation has a limit. Every file it reads stays in its context, and soon the context is full of search results. In this chapter the agent gets two helpers that do such work in their own conversation and return only a short report.
+
+**You will learn** how to build several agents from one harness, how one agent calls another from a step, and what you must do yourself when the other agent pauses.
+
+## What you build
+
+| Agent | Job | Tools |
+|---|---|---|
+| Coding agent | Talks to you, changes files. | All tools, and the two helpers. |
+| Explorer | Answers one question about the code. | Read-only file tools. |
+| Reviewer | Checks one change. | Read-only file tools and the MCP tools. |
+
+```mermaid
+flowchart TD
+  S([start]) --> think
+  think -->|use_tools| action
+  action --> delegate
+  delegate --> think
+  think -->|answer| E([end])
+```
+
+The loop gets a third step. `action` runs ordinary tools, as before. `delegate` runs the helper agents. Then the run goes back to `think`.
+
+A helper agent, also called a **sub agent**, is not a special thing. It is a normal agent with its own id and its own session. The coding agent's model sees each helper as a tool, `ask_explorer` and `ask_reviewer`.
+
+## Step 1: One harness, several agents
+
+A harness describes a loop. An agent is that loop plus the things it needs. So far the system prompt was a constant inside the harness. Make it a provider, so each agent can have its own. In `src/agent.ts`:
+
+<Snippet file="tutorial/ch-08/src/agent.ts" region="ctx" title="src/agent.ts" />
+
+Add `.provide('prompt', required())` and `.provide('specialists', required())` to the harness, export the harness, and use `ctx.prompt` in `think`. Offer the helpers to the model next to the tools:
+
+<Snippet file="tutorial/ch-08/src/agent.ts" region="think-call" title="src/agent.ts" />
+
+## Step 2: Describe the helpers
+
+Create `src/specialists.ts`. Each helper needs a prompt:
+
+<Snippet file="tutorial/ch-08/src/specialists.ts" region="prompts" title="src/specialists.ts" />
+
+And a tool definition, which is what the coding agent's model reads:
+
+<Snippet file="tutorial/ch-08/src/specialists.ts" region="definitions" title="src/specialists.ts" />
+
+Now create the two agents from the same harness:
+
+<Snippet file="tutorial/ch-08/src/specialists.ts" region="create" title="src/specialists.ts" />
+
+Each `createAgent` call fills the `required()` slots with different values. The explorer gets read-only tools. The reviewer also gets the MCP tools, so it can read the git diff. Both get `noSpecialists`: helpers do not call helpers.
+
+Both use `model`, which can be a different model from the coding agent's. A helper's job is narrow, so a smaller and cheaper model is often enough.
+
+The read-only toolbox is a small change in `src/tools.ts`: `createTools(root, { readOnly: true })` leaves out the tools that write.
+
+## Step 3: Call a helper from a step
+
+This is the heart of the chapter. Add the function that runs a helper for one tool call:
+
+<Snippet file="tutorial/ch-08/src/specialists.ts" region="call" title="src/specialists.ts" />
+
+Calling a helper is calling `agent.run` inside a step. Three details make it correct.
+
+**A stable session id.** The helper's session id is built from the caller's session id and the tool call id. When the step runs again, it finds the same helper session.
+
+**The call is idempotent.** Idempotent means: doing it twice has the same effect as doing it once. The function first asks for the status of the helper's session. If the helper has finished, it returns the saved report and runs nothing. Remember from chapter 5 that a resumed step runs again from its first line.
+
+**The pause is passed up by hand.** When a helper pauses, its `agent.run` does not throw. It returns with the signal `$interrupt`. The harness does not pause the caller for you. The step must do it:
+
+| Attempt of `delegate` | Helper's status | What the function does |
+|---|---|---|
+| 1 | `fresh` | Runs the helper. The helper pauses on a question. |
+| 1, next round of the loop | `paused` | Calls `ctx.interrupt` with the helper's question. The caller pauses. |
+| 2, after your answer | `paused` | `ctx.interrupt` returns your answer. Resumes the helper with it. |
+| 2, next round of the loop | `completed` | Returns the report. |
+
+The question gets the helper's name, so you can see who asks.
+
+## Step 4: Add the step `delegate`
+
+Why a new step, and not a few lines in `action`? Because of replay. `action` runs tools that change files. If a helper paused inside `action`, the whole step would run again after your answer, and an edit that already happened would happen again.
+
+So keep the two kinds of work apart. In `action`, skip the calls that belong to helpers:
+
+<Snippet file="tutorial/ch-08/src/agent.ts" region="action-calls" title="src/agent.ts" />
+
+Then add the new step, and let `action` continue to it:
+
+<Snippet file="tutorial/ch-08/src/agent.ts" region="delegate" title="src/agent.ts" />
+
+When `delegate` starts, the update of `action` is already saved. A pause in `delegate` replays only `delegate`, and `delegate` is safe to replay.
+
+A rule you can reuse: **a step that can pause should have no side effect that is unsafe to repeat.**
+
+## Step 5: Create the helpers with the agent
+
+<Snippet file="tutorial/ch-08/src/agent.ts" region="agent" title="src/agent.ts" />
+
+In `src/main.ts`, pick the helper model from the environment and pass it through `chat`:
+
+<Snippet file="tutorial/ch-08/src/main.ts" region="helper-model" title="src/main.ts" />
+
+## Step 6: Show what the helpers do
+
+A helper's tool calls are events of the helper's run, not of yours. The function in step 3 passes them on with `ctx.emit('specialist.tool', ...)`, an event name of your own. Listen for it in `src/chat.ts`:
+
+<Snippet file="tutorial/ch-08/src/chat.ts" region="turn" title="src/chat.ts" />
+
+And name the helper in the permission question:
+
+<Snippet file="tutorial/ch-08/src/chat.ts" region="ask-permission" title="src/chat.ts" />
+
+## Run it
+
+<Snippet file="tutorial/ch-08/commands.sh" region="start" title="" />
+
+To give the helpers their own model:
+
+<Snippet file="tutorial/ch-08/commands.sh" region="helper-model" title="" />
+
+These sessions come from the chapter's tests, with two scripted models: one for the coding agent, one for the helpers. First the explorer. Its two tool calls are shown, but the coding agent's conversation gets only the report:
+
+<Output file="tutorial/ch-08/test/explorer.out.txt" title="Explorer" />
+
+Then a fix that is reviewed. The reviewer wants to read the git diff, and its question reaches you through the coding agent:
+
+<Output file="tutorial/ch-08/test/reviewer.out.txt" title="Reviewer" />
+
+The test also counts the model calls: no call was made twice, although the run paused twice.
+
+:::note[Current limit]
+After you answer a helper's question, the helper is continued with `agent.resume`, which takes no `listeners` yet. So the reviewer's `git__diff` call is not printed above. The call did happen: the test checks that the reviewer received the diff.
+:::
+
+## What happened
+
+- **Agents are cheap to make.** One harness gave three agents. They differ in prompt, tools and model, not in code.
+- **A sub agent keeps the main context small.** The explorer read two files. The coding agent's conversation grew by one message.
+- **Each agent has its own session.** That is why a helper can pause, be saved, and continue after a restart, like any agent.
+- **Passing a pause up is explicit.** You wrote the code that turns a helper's question into the caller's question. It is a few lines, and it must be idempotent.
+
+The finished code of this chapter is the folder `tutorial/ch-08` of the docs repository.
+
+## What's next
+
+The helpers run one after the other. In chapter 9 several explorers work at the same time.
