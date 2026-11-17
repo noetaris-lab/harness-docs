@@ -1,0 +1,80 @@
+---
+title: Provider capabilities
+description: What each model adapter supports - tools, images, system prompts, cache points, cache counts, context window, cancelling - and the options of each adapter.
+---
+
+All adapters implement the same `LLM` interface, so an agent runs on any of them. They differ in what the provider behind them can do. This page lists the differences.
+
+The cloud rows are taken from the adapters' source and tests. They were not checked against the live services for this site.
+
+## The adapters
+
+| | Anthropic | OpenAI | Gemini | Ollama |
+|---|---|---|---|---|
+| Package | `@noetaris/harness-anthropic` | `@noetaris/harness-openai` | `@noetaris/harness-google` | `@noetaris/harness-ollama` |
+| Class | `Claude` | `OpenAI` | `Gemini` | `Ollama` |
+| Mock | `MockClaude` | `MockOpenAI` | `MockGemini` | `MockOllama` |
+| Name in events | `anthropic` | `openai` | `gcp.gemini` | `ollama` |
+| Key | `apiKey`, else `ANTHROPIC_API_KEY` | `apiKey`, else `OPENAI_API_KEY` | `apiKey`, else `GEMINI_API_KEY` | none |
+| Server | the provider's | the provider's | the provider's | `baseUrl`, default `http://localhost:11434` |
+
+Every adapter is created with `new Adapter(model, options?)`. The mocks report the provider name and model name `mock`.
+
+## What a call can do
+
+| | Anthropic | OpenAI | Gemini | Ollama |
+|---|---|---|---|---|
+| Tool calls | yes | yes | yes | depends on the model |
+| `system` option | yes | yes | yes | yes |
+| Cancel with `signal` | yes | yes | yes | yes |
+| Image input | yes | yes | yes | depends on the model |
+| Accepted image types | jpeg, png, gif, webp | jpeg, png, gif, webp | any type is passed on | jpeg, png, webp, bmp |
+| An image type that is not accepted | throws before the request | throws before the request | Gemini decides | throws before the request |
+| `captureIO` | yes | yes | yes | yes |
+
+## Prompt caching
+
+| | Anthropic | OpenAI | Gemini | Ollama |
+|---|---|---|---|---|
+| How it caches | at marked points | by itself, and at marked points on newer models | by itself | the loaded model reuses the start of the prompt |
+| `cachePoint` on a block | used | used on gpt-5.6 and later, left out for older models | ignored | ignored |
+| Most cache points in a request | 4 | 3 | | |
+| More than that | throws before the request | throws before the request | | |
+| Adapter options | `autoCache`, `cacheTtl` | `promptCacheKey`, `promptCacheRetention` | none | `keepAlive` |
+
+## Token counts
+
+Every adapter reports `inputTokens` and `outputTokens`. The others differ:
+
+| Count | Anthropic | OpenAI | Gemini | Ollama |
+|---|---|---|---|---|
+| `cacheReadTokens` | yes | yes | yes | no |
+| `cacheWriteTokens` | yes | when OpenAI reports it | no | no |
+| `cacheWriteTokensByTtl` | `5m`, `1h` | `30m`, when writes are reported | no | no |
+| `contextWindowSize` | yes, asked from the API | yes, for models in `@noetaris/harness-openai-models` | yes, asked from the API | only when you set `numCtx` |
+
+A count that is not reported is absent. It is not `0`.
+
+## Adapter options
+
+Options of the constructor, next to the model name.
+
+| Option | Anthropic | OpenAI | Gemini | Ollama |
+|---|---|---|---|---|
+| `temperature`, `maxTokens`, `topP` | yes | yes | yes | yes |
+| `topK` | | | yes | yes |
+| `seed` | | yes | | |
+| Thinking | `thinking` | | `thinkingConfig` | |
+| `captureIO` | yes | yes | yes | yes |
+| Caching | `autoCache`, `cacheTtl` | `promptCacheKey`, `promptCacheRetention` | | `keepAlive` |
+| Context window | | | | `numCtx` |
+| Connection | `apiKey` | `apiKey` | `apiKey` | `baseUrl` |
+
+The generated [API](../api/) pages have the type and the comment of each option.
+
+## Guides
+
+- [Anthropic (Claude)](../../guides/providers/anthropic/), [OpenAI](../../guides/providers/openai/), [Google (Gemini)](../../guides/providers/gemini/), [Ollama](../../guides/providers/ollama/)
+- [Switch providers & fallback](../../guides/providers/switching-and-fallback/)
+- [Prompt caching](../../guides/providers/prompt-caching/) and [Image input](../../guides/providers/image-input/)
+- [Write a custom adapter](../../guides/providers/custom-adapter/)
