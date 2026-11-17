@@ -1,0 +1,65 @@
+---
+title: Installation
+description: Set up a TypeScript project and install the Noetaris Harness packages you need.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import Snippet from '../../../components/Snippet.astro';
+
+This page sets up a new project and installs the packages. It is for anyone who starts from an empty folder. If you already have a TypeScript project, go straight to [Install the harness](#install-the-harness).
+
+## What you need
+
+| Requirement | Why |
+|---|---|
+| Node.js 22 or newer | Every package sets `"node": ">=22"`. |
+| An ESM project | The packages are ESM only. Your `package.json` needs `"type": "module"`. |
+| One model provider | An API key for Anthropic, OpenAI or Google, or [Ollama](https://ollama.com) on your machine. Ollama is free and needs no key. |
+
+The commands on this page use pnpm. npm and yarn work the same way.
+
+## Create a project
+
+<Snippet file="examples/getting-started/install.sh" region="project" title="" />
+
+`tsx` runs TypeScript files directly, so you do not need a build step while you learn.
+
+## Install the harness
+
+<Snippet file="examples/getting-started/install.sh" region="core" title="" />
+
+| Package | What it gives you |
+|---|---|
+| `@noetaris/harness` | The harness: the loop, state, providers and the agent. It has no runtime dependencies. |
+| `@noetaris/harness-types` | The types that your steps and every model adapter share: `LLM`, `Message`, `Tool`. |
+
+## Install one model adapter
+
+The harness does not include a model. You install an adapter for the provider you use. Each adapter turns the provider's API into the same `LLM` interface, so your agent code does not change when you switch.
+
+<Tabs syncKey="provider">
+  <TabItem label="Ollama">
+    <Snippet file="examples/getting-started/install.sh" region="ollama" title="" />
+
+    Ollama runs on your machine at `http://localhost:11434`. The second command downloads a small model.
+  </TabItem>
+  <TabItem label="Anthropic">
+    <Snippet file="examples/getting-started/install.sh" region="anthropic" title="" />
+
+    The adapter reads the key from `ANTHROPIC_API_KEY`.
+  </TabItem>
+  <TabItem label="OpenAI">
+    <Snippet file="examples/getting-started/install.sh" region="openai" title="" />
+
+    The adapter reads the key from `OPENAI_API_KEY`. `@noetaris/harness-openai-models` is a peer dependency of the adapter: it holds facts about OpenAI models, such as context window sizes.
+  </TabItem>
+  <TabItem label="Google">
+    <Snippet file="examples/getting-started/install.sh" region="google" title="" />
+
+    The adapter reads the key from `GEMINI_API_KEY`.
+  </TabItem>
+</Tabs>
+
+## Next
+
+You now have everything for [Your first agent](../first-agent/).
