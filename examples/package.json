@@ -1,0 +1,10 @@
+{
+  "name": "harness-docs-examples",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@noetaris/harness": "^0.13.0",
+    "@noetaris/harness-store": "^0.6.0",
+    "@noetaris/harness-types": "^0.10.0"
+  }
+}

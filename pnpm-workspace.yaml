@@ -1,0 +1,11 @@
+packages:
+  - site
+  - examples
+  - tutorial/*
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+# The published manifest has `"peerDependencies": null`, which crashes pnpm in
+# a workspace. Remove the patch when a fixed version is on npm.
+patchedDependencies:
+  '@noetaris/harness-store@0.6.0': patches/@noetaris__harness-store@0.6.0.patch
