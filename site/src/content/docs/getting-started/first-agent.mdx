@@ -1,0 +1,88 @@
+---
+title: Your first agent
+description: Build and run a small agent that sends one question to a model and prints the answer.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+On this page you build the smallest useful agent: it sends one question to a model and prints the answer. You need the project from [Installation](../installation/). It takes about five minutes.
+
+The agent has two files. `pick-model.ts` chooses the model. `first-agent.ts` is the agent.
+
+## 1. Choose the model from the environment
+
+Your agent code should not name a provider. Create `pick-model.ts`:
+
+<Snippet file="examples/_shared/pick-model.ts" region="pick-model" title="pick-model.ts" />
+
+`pickModel()` is not part of any package. It is a small helper that you own, and the rest of these docs use it in every sample. It reads two environment variables and imports only the adapter you asked for, so you install only the adapter you use.
+
+## 2. Describe the agent
+
+Create `first-agent.ts` and start with the harness:
+
+<Snippet file="examples/getting-started/first-agent.ts" region="harness" title="first-agent.ts" />
+
+This code has four parts:
+
+| Part | What it does |
+|---|---|
+| `Ctx` | The things your steps need. Here it is one thing: a model. |
+| `field` | One piece of state. `messages` holds the conversation. Its `reduce` function says how to merge an update into the current value: here it appends. |
+| `provide('model', runtime())` | Says that the caller gives the model when a run starts. |
+| `loop` | The steps and how the run moves between them. This loop has one step. |
+
+A step can have a `run` function and a `route` function. `run` does the work and returns an update to the state. `route` looks at the state and returns a signal, a name for what happened. `.on('done').end()` says that the signal `done` ends the run.
+
+The harness never calls the model. Your step does, through `ctx.model`. The step also passes `ctx.signal`, so the model call is cancelled when the run is stopped.
+
+## 3. Run it
+
+Add the rest of the file:
+
+<Snippet file="examples/getting-started/first-agent.ts" region="run" title="first-agent.ts (continued)" />
+
+`createAgent` gives the agent an id. `agent.run` takes the first state and the runtime resources, here the model. It returns a handle that you can `await`.
+
+Run it with the provider you installed. With Ollama:
+
+<Snippet file="examples/getting-started/install.sh" region="run-ollama" title="" />
+
+With a cloud provider, use its name and one of its model names:
+
+<Snippet file="examples/getting-started/install.sh" region="run-cloud" title="" />
+
+The program prints the signal that ended the run, then the answer. Your answer will differ, because a real model wrote it:
+
+<Output file="examples/getting-started/first-agent.out.txt" />
+
+## What happened
+
+```mermaid
+sequenceDiagram
+  participant You as first-agent.ts
+  participant H as Harness
+  participant S as Step "answer"
+  participant M as Model
+  You->>H: agent.run(state, { model })
+  H->>S: run(state, ctx)
+  S->>M: ctx.model.invoke(messages)
+  M-->>S: response
+  S-->>H: { messages: [answer] }
+  H->>S: route(state)
+  S-->>H: "done"
+  H-->>You: { state, signal: "done" }
+```
+
+Read the diagram from top to bottom. The harness calls your step, merges the update into the state with the reducer, asks `route` for a signal, and follows the signal to the end.
+
+The outcome has two fields. `signal` is the signal that ended the run. `state` is the final state.
+
+:::note[Current limit]
+The outcome state is typed as `Record<string, unknown>`, so the sample casts `outcome.state.messages`. The input of `agent.run` is not checked against your fields either. Inside steps and routes, the state is fully typed.
+:::
+
+## Next
+
+[Next steps](../next-steps/) helps you choose what to read after this page.

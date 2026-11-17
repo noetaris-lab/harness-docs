@@ -1,0 +1,2 @@
+signal: done
+An agent harness is the code around a model that runs the loop, keeps the state and decides the next step.
