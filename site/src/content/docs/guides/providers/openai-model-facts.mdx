@@ -1,0 +1,58 @@
+---
+title: OpenAI model facts
+description: Look up the context window of an OpenAI model and whether it accepts cache breakpoints, with the harness-openai-models package.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows what `@noetaris/harness-openai-models` knows about OpenAI models, and how to use it to see how full a model's context is.
+
+## What the package is
+
+OpenAI's API does not tell a client how large a model's context window is, or which request fields a model accepts. `@noetaris/harness-openai-models` is a small table of such facts, looked up by model id. It has no dependencies.
+
+The OpenAI adapter needs it, so it is a peer dependency. You already installed it with the adapter:
+
+<Snippet file="examples/getting-started/install.sh" region="openai" title="" />
+
+## Look up a model
+
+<Snippet file="examples/guides/providers/openai-model-facts/facts.ts" region="lookup" title="facts.ts" />
+
+<Output file="examples/guides/providers/openai-model-facts/facts.out.txt" />
+
+| Function | Returns | For an id it does not know |
+|---|---|---|
+| `getContextWindow(modelId)` | The context window in tokens | `undefined`: the size is unknown |
+| `acceptsCacheBreakpoints(modelId)` | Whether the model takes cache breakpoints on content parts | `true` |
+
+The two functions treat an unknown id in different ways, on purpose. An unknown size is better left out than guessed. But a new model should not lose cache breakpoints only because the table is older than the model.
+
+The match is exact. A dated snapshot such as `gpt-4o-2024-08-06` has its own entry. A fine-tuned model, or the name of an Azure deployment, is unknown.
+
+## What the adapter does with it
+
+You rarely call these functions yourself. The OpenAI adapter uses them for you:
+
+- It puts the context window into `usage.contextWindowSize` of every response, when the model is in the table.
+- It sends a `cachePoint` as a cache breakpoint only to models that accept it. For models that are known to be older, it leaves the mark out.
+
+## See how full the context is
+
+Every response has `usage.inputTokens`, the whole input of the call. With `usage.contextWindowSize` you know how much room is left:
+
+<Snippet file="examples/guides/providers/openai-model-facts/facts.ts" region="budget" title="facts.ts" />
+
+Use it in a route or after a run to decide when to shorten a long conversation. The code is not about OpenAI: any adapter that knows its model's window sets `contextWindowSize`. With Ollama, set the adapter's `numCtx` option to have it reported.
+
+When the size is unknown, do not guess. `shouldCompact` returns `false` then, and you can add a fixed token limit of your own for models outside the table.
+
+## When the table is behind
+
+The table is a snapshot of OpenAI's model pages. A model that came out after the installed version is unknown to it:
+
+| Effect | What to do |
+|---|---|
+| `usage.contextWindowSize` is missing for the new model. | Update the package, or use your own limit until then. |
+| A cache breakpoint is sent to a model with an unknown name. If that model is in fact older than gpt-5.6, OpenAI answers with an error. | Remove `cachePoint` for that model. |
