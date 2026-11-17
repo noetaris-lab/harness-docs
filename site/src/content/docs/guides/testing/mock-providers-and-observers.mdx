@@ -1,0 +1,78 @@
+---
+title: Mock providers & observers
+description: Test an agent without a real model - script the model's answers with a mock provider, make it fail or be slow, and check what a run did with a mock observer.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+
+Tests of an agent should be fast, free and the same on every run. A real model is none of these. This guide shows the two test doubles that replace it: a mock model that answers from a script, and a mock observer that records what a run did.
+
+The samples use the support agent from [Unit-test steps & routes](../unit-test-steps-and-routes/).
+
+## A mock model
+
+Every adapter package has a mock of its model: `MockClaude` in `@noetaris/harness-anthropic`, `MockOpenAI` in `@noetaris/harness-openai`, `MockGemini` in `@noetaris/harness-google`, and `MockOllama` in `@noetaris/harness-ollama`. They work the same way. Use the one of the package you have installed.
+
+A mock takes the responses it should give. A response is the full object a real adapter returns, so a small helper keeps tests short:
+
+<Snippet file="examples/guides/testing/mocks-and-observers.test.ts" region="response" title="triage.test.ts" />
+
+<Snippet file="examples/guides/testing/mocks-and-observers.test.ts" region="mock-model" title="triage.test.ts" />
+
+| The mock | Does |
+|---|---|
+| answers | with the next response of its list, one for each call. The last one repeats when the list runs out. A mock with no response at all throws when it is called. |
+| `lastMessages` | holds the messages of its most recent call |
+| `lastOptions` | holds the options of that call: `tools`, `signal`, `system` |
+| reports | the same events as a real adapter, with the provider and model name `mock` |
+
+Because the mock reports events, an observer sees a mocked run as it sees a real one. Token counts come from the `usage` you put in each response.
+
+To make the model ask for a tool, give a response with `toolCalls` and the stop reason `tool_use`.
+
+### A model that fails
+
+A model is any object with an `invoke` method. So a model that fails is a few lines:
+
+<Snippet file="examples/guides/testing/mocks-and-observers.test.ts" region="failing-model" title="triage.test.ts" />
+
+Use it to test retries and error handling: fail once and then answer, or fail always.
+
+### A model that is slow
+
+The option `latencyMs` makes the mock wait before it answers. The wait ends at once when the call's signal aborts, so tests of stops and time limits stay fast:
+
+<Snippet file="examples/guides/testing/mocks-and-observers.test.ts" region="slow-model" title="triage.test.ts" />
+
+## A mock observer
+
+`MockObserver` from `@noetaris/harness-testing` records every hook call. Give it to a run, then ask it what happened.
+
+### The path of a run
+
+<Snippet file="examples/guides/testing/mocks-and-observers.test.ts" region="observer-path" title="triage.test.ts" />
+
+`settled()` returns one record for each step that ran, in order, with the step's outcome, its signal and its update. It is the shortest way to assert "the run went this way".
+
+Inside a fork, pass the branch path: `settled(['web'])` returns the steps of that branch.
+
+### Events
+
+<Snippet file="examples/guides/testing/mocks-and-observers.test.ts" region="observer-events" title="triage.test.ts" />
+
+`events(name)` returns the payloads of every event with that name. That covers your own events, the model events and the tool events.
+
+### Every hook
+
+<Snippet file="examples/guides/testing/mocks-and-observers.test.ts" region="observer-interrupt" title="triage.test.ts" />
+
+`observer.calls` has a list for each hook: `onRunStart`, `onRunEnd`, `onStepStart`, `onStepEnd`, `onStepError`, `onInterrupt`, `onEvent` and `onStepSettled`. Each entry holds the `ctx` and the event of that call. `reset()` empties all lists, when one observer serves several runs in a test.
+
+## What to assert
+
+- **Assert outcomes first.** The final state and the effects are what your users see.
+- **Assert the path when the path matters.** A test that pins every step breaks on every refactoring.
+- **Assert what the model was asked** when a step builds a prompt. `lastMessages` shows it.
+- **Do not assert a mock's words as if they were a model's.** A script proves your code handles that answer. It does not prove a model gives it.
+
+For the last point you need a real model now and then. [End-to-end tests](../end-to-end-tests/) shows how to keep such a test out of the normal run.
