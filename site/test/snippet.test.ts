@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import {
+  diffText,
   extractRegion,
   findDocsRoot,
   langOf,
@@ -84,5 +85,25 @@ describe('loadOutput', () => {
   test('throws on an empty or missing output file', () => {
     expect(() => loadOutput('site/test/fixtures/empty.out.txt', root)).toThrow(/is empty/);
     expect(() => loadOutput('site/test/fixtures/none.out.txt', root)).toThrow(/not found/);
+  });
+});
+
+describe('diffText', () => {
+  const before = ['// #region a', 'one', 'two', 'three', '// #endregion a', 'four', 'five', 'six', 'seven', 'eight', 'nine'].join('\n');
+  const after = ['one', 'TWO', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'].join('\n');
+
+  test('marks removed and added lines and drops region markers', () => {
+    expect(diffText(before, after, { context: 1 })).toBe(
+      [' one', '-two', '+TWO', ' three', ' …', ' nine', '+ten'].join('\n'),
+    );
+  });
+
+  test('keeps only the hunks that are asked for', () => {
+    expect(diffText(before, after, { context: 0, hunks: [2] })).toBe([' …', '+ten'].join('\n'));
+    expect(() => diffText(before, after, { context: 0, hunks: [3] })).toThrow(/Hunk 3 not found/);
+  });
+
+  test('throws when nothing changed', () => {
+    expect(() => diffText(before, before)).toThrow(/No difference/);
   });
 });

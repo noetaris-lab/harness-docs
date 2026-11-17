@@ -1,0 +1,26 @@
+---
+// Shows what changed between two real, tested sample files, as a diff:
+// removed lines in red, added lines in green. A missing file, or two files
+// with no difference, throws, which fails the build.
+import { Code } from '@astrojs/starlight/components';
+import { langOf, loadDiff } from '../lib/snippet';
+
+interface Props {
+  /** The file before the change, relative to the docs repo root. */
+  from: string;
+  /** The file after the change, relative to the docs repo root. */
+  to: string;
+  /** Frame title. Default: the file name of `to`. Pass `""` for no title. */
+  title?: string;
+  /** Unchanged lines to keep around each change. Default: 3. */
+  context?: number;
+  /** Show only these changed blocks, counted from 1, e.g. `[1, 3]`. Default: all. */
+  hunks?: number[];
+}
+
+const { from, to, title, context, hunks } = Astro.props;
+const code = loadDiff(from, to, { context, hunks });
+const shownTitle = title ?? to.split('/').pop();
+---
+
+<Code code={code} lang="diff" meta={`lang="${langOf(to)}"`} title={shownTitle || undefined} />

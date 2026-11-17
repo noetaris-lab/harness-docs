@@ -8,6 +8,7 @@ sidebar:
 
 import Snippet from '../../../components/Snippet.astro';
 import Output from '../../../components/Output.astro';
+import Diff from '../../../components/Diff.astro';
 
 This page checks that code samples and captured output are embedded at build time.
 
@@ -22,3 +23,7 @@ This page checks that code samples and captured output are embedded at build tim
 ## Captured output
 
 <Output file="site/test/fixtures/sample.out.txt" />
+
+## A diff between two files
+
+<Diff from="tutorial/ch-04/src/chat.ts" to="tutorial/ch-05/src/chat.ts" title="src/chat.ts" hunks={[1]} />
