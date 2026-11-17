@@ -1,0 +1,98 @@
+---
+title: OpenTelemetry setup
+description: Send traces and metrics of a harness agent to an OpenTelemetry backend - the packages, one setup function, the observer, and what you then see.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to get traces and metrics out of an agent with OpenTelemetry. You set it up once for the process, and give one observer to your runs. The agent's code does not change.
+
+For what an observer is, read [Observers, events & lifecycle](../../../concepts/observers-events-lifecycle/).
+
+## 1. Install
+
+```sh
+pnpm add @noetaris/harness-otel @noetaris/harness-otel-genai \
+  @opentelemetry/api @opentelemetry/sdk-trace-node @opentelemetry/sdk-metrics \
+  @opentelemetry/resources \
+  @opentelemetry/exporter-trace-otlp-http @opentelemetry/exporter-metrics-otlp-http
+```
+
+| Package | What it does |
+|---|---|
+| `@noetaris/harness-otel` | The bridge: turns runs and steps into spans. |
+| `@noetaris/harness-otel-genai` | An extension of the bridge: adds spans and metrics for model calls and tool calls. |
+| `@opentelemetry/*` | The OpenTelemetry SDK and the exporters. You choose them: the bridge needs only a tracer. |
+
+## 2. Set up telemetry once
+
+<Snippet file="examples/guides/observability/opentelemetry-setup/telemetry.ts" region="setup" title="telemetry.ts" />
+
+The function does three things:
+
+- **Traces.** A tracer provider with a processor that sends spans in batches. `register()` makes it the provider of the process.
+- **Metrics.** A meter provider with a reader that sends metrics every 60 seconds.
+- **The observer.** `createOtelObserver` takes your tracer. With `meterProvider` it also records metrics. With the `genai()` extension it also describes model calls and tool calls.
+
+The exporters send to `http://localhost:4318` by default. Set the standard environment variable `OTEL_EXPORTER_OTLP_ENDPOINT` to send somewhere else.
+
+Call `startTelemetry` once, when the process starts. Call `shutdown()` before the process ends, or the last spans are lost.
+
+## 3. Give the observer to your runs
+
+<Snippet file="examples/guides/observability/opentelemetry-setup/telemetry.test.ts" region="use" title="app.ts" />
+
+One observer serves every run of every agent. A run without the observer is not recorded, and works the same.
+
+## What you get
+
+A run of a small tool agent gives this trace:
+
+<Output file="examples/guides/observability/opentelemetry-setup/trace.out.txt" title="Spans of one run" />
+
+| Span | Is | Comes from |
+|---|---|---|
+| `invoke_agent {agent id}` | The run. | The bridge. The name comes from the extension: without it, the span is `harness.run`. |
+| `harness.step {step name}` | One step. | The bridge. |
+| `chat {model}` | One model call. | The extension. `mock` here, because the sample uses a mock model. |
+| `execute_tool {tool name}` | One tool call. | The extension. |
+
+And these metrics:
+
+<Output file="examples/guides/observability/opentelemetry-setup/metrics.out.txt" title="Metrics after one run" />
+
+`harness.run.duration` comes from the bridge. The `gen_ai.*` metrics come from the extension.
+
+## Two things your code must do
+
+The bridge sees runs and steps by itself. For model calls and tool calls it depends on events:
+
+- **Model calls.** The adapters of this project emit the events. Give the model to the harness as a resource with `provide`, and call it as `ctx.model` in the step. A model that a step creates itself, or takes from a variable outside, is not connected to the run.
+- **Tool calls.** Run each tool with `runTool` from `@noetaris/harness-types`. A tool that is called directly gets no span.
+
+[The tool loop](../../tools/tool-loop/) shows both in one agent.
+
+## The context manager
+
+`tracerProvider.register()` also installs a context manager. It is what makes a harness span the **active** span while your code runs inside it. You need that for three things:
+
+- A sub agent that a step calls appears inside the trace of its caller.
+- HTTP calls that are instrumented by OpenTelemetry appear under the step that made them.
+- A logger can add the trace id of the current step to each log line.
+
+If you set up OpenTelemetry another way, for example with `NodeSDK`, you get a context manager as well. Without one, each sub agent's run becomes a trace of its own.
+
+## Privacy
+
+Prompts, answers, tool arguments and tool results are **not** recorded by default. Spans carry names, timings, token counts and errors. Recording content is a separate switch of the extension.
+
+## Troubleshooting
+
+| You see | Check |
+|---|---|
+| No spans at all | Is the observer passed to the run? Does the exporter reach the endpoint? Was `shutdown()` called before exit? |
+| Steps, but no `chat` spans | Is `genai()` in `extensions`? Does the step call the model through `ctx`? |
+| No `execute_tool` spans | Are the tools run with `runTool`? |
+| No metrics | Is `meterProvider` given to `createOtelObserver`? Metrics arrive once per interval, not at once. |
+| A sub agent in a trace of its own | Is a context manager registered? |

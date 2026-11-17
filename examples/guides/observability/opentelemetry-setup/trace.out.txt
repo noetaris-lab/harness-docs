@@ -1,0 +1,7 @@
+invoke_agent tool-agent
+  harness.step think
+    chat mock
+  harness.step act
+    execute_tool get_weather
+  harness.step think
+    chat mock

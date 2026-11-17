@@ -64,6 +64,12 @@ importers:
       '@noetaris/harness-openai-models':
         specifier: ^0.2.0
         version: 0.2.0
+      '@noetaris/harness-otel':
+        specifier: ^0.10.0
+        version: 0.10.0(@noetaris/harness@0.13.0)(@opentelemetry/api@1.10.0)
+      '@noetaris/harness-otel-genai':
+        specifier: ^0.3.0
+        version: 0.3.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.13.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.13.0)(@opentelemetry/api@1.10.0)
       '@noetaris/harness-recorder':
         specifier: ^0.1.1
         version: 0.1.1(patch_hash=9457deb7d5c498c78fffd8e958a2eed7bc08985e25c9bdc51dad8de359cd4018)(@noetaris/harness@0.13.0)
@@ -79,6 +85,24 @@ importers:
       '@noetaris/harness-types':
         specifier: ^0.10.0
         version: 0.10.0
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
+      '@opentelemetry/exporter-metrics-otlp-http':
+        specifier: ^0.301.2
+        version: 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-trace-otlp-http':
+        specifier: ^0.301.2
+        version: 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/resources':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.1
+        version: 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace-node':
+        specifier: ^2.12.0
+        version: 2.12.0(@opentelemetry/api@1.10.0)
       ioredis:
         specifier: ^6.0.0
         version: 6.0.0
@@ -1792,6 +1816,12 @@ packages:
     engines: {node: '>=22.15.0'}
     peerDependencies:
       '@opentelemetry/api': '>=1.10.0 <1.11.0'
+
+  '@opentelemetry/exporter-metrics-otlp-http@0.301.2':
+    resolution: {integrity: sha512-DfnOIyttIFfw+P699WIUyinro4nZUvyYUulIvi/jYmOqNiMmj7FDTbSb0pKQqBvQmN2eXekLhMB11fMqc1RSNw==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.10.0
 
   '@opentelemetry/exporter-trace-otlp-http@0.301.2':
     resolution: {integrity: sha512-mGyy0Jv/jgEnVdLME6SyxzPJgZml2vIZAJTF1/SKoM8baqDFsQSeFQ15vjo3qDxTOnbf04t2Y62oofsUy0ETDw==}
@@ -4929,6 +4959,14 @@ snapshots:
     dependencies:
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/semantic-conventions': 1.45.0
+
+  '@opentelemetry/exporter-metrics-otlp-http@0.301.2(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/core': 3.1.1(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-exporter-base': 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-transformer': 0.301.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-metrics': 3.1.1(@opentelemetry/api@1.10.0)
 
   '@opentelemetry/exporter-trace-otlp-http@0.301.2(@opentelemetry/api@1.10.0)':
     dependencies:
