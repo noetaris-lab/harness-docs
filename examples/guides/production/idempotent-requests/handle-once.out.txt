@@ -1,0 +1,6 @@
+d-1 (paid): handled
+d-1 (paid): duplicate
+d-2 (shipped): handled
+d-1 (paid): duplicate
+agent runs: 2
+notifications: ["1 event(s): paid","2 event(s): paid, shipped"]

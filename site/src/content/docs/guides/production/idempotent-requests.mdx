@@ -1,0 +1,71 @@
+---
+title: Idempotent requests
+description: Make a request to an agent safe to deliver more than once - choose a request id, pass it with the run, and keep your own side effects from repeating.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to handle a request that can arrive twice: a webhook that is delivered again, a queue message that is redelivered, a client that retries after a timeout. The goal is that a second delivery changes nothing.
+
+For the rules behind it, read [Turns & requestId](../../../concepts/turns-and-request-id/).
+
+## 1. Choose an id the sender repeats
+
+You need a value that is the same for every delivery of one request, and different for every other request.
+
+| Request comes from | A good id |
+|---|---|
+| A webhook | The sender's delivery id or event id |
+| A queue | The message id |
+| A chat client | An id the client makes for each message, and sends again on a retry |
+| A scheduled job | The job's name and its scheduled time |
+
+An id that you make up when the request arrives protects nothing: each delivery would get a new one.
+
+## 2. Pass it with the run
+
+Give the id to `agent.run` as `requestId`, together with a `sessionId`. You need a session store.
+
+<Snippet file="examples/guides/production/idempotent-requests/handle-once.ts" region="handle" title="handle-once.ts" />
+
+When the session has already run this request, `agent.run` runs nothing. It returns the outcome the request has now.
+
+## 3. Keep your own effects from repeating
+
+The agent is protected. Your handler is not: the code after `agent.run` would run again on a repeated delivery, and send the notification a second time.
+
+So the handler must know whether the run was real. A repeated request calls no observer hook. A real run calls `onRunStart`. A tiny observer that sets a flag tells the two apart, as the sample does with `ran`.
+
+<Output file="examples/guides/production/idempotent-requests/handle-once.out.txt" />
+
+Four deliveries, two runs of the agent, two notifications. The last line of deliveries is a late repeat: `d-1` came again after `d-2` had been handled, and was still recognised.
+
+## What you need from the store
+
+| The store has | A repeat is recognised |
+|---|---|
+| `findRequest` (in memory, local files, PostgreSQL) | always, also when later requests have run since |
+| no `findRequest` (Redis) | only when it repeats the newest request of its session |
+| claims (PostgreSQL, Redis) | also when both deliveries arrive at the same moment |
+
+Without claims, two deliveries that arrive together may both run. With claims, the second one gets `SessionBusyError`. Answer "try again later", and its repeat then returns the first one's result.
+
+## What a repeat returns
+
+A repeat returns the outcome the request has **now**, which may be more than the first delivery got:
+
+| The first delivery ended with | A repeat |
+|---|---|
+| a completed turn | returns that outcome |
+| a pause on a question | returns the pause again, with the same question |
+| a failure | runs the failed step again, without adding the input a second time |
+
+The last row means that a retry of a failed request is also the way to try again. You do not need a different id for that.
+
+## Common mistakes
+
+- **A new id on every attempt.** The id must be made once, by the sender, and kept for all retries.
+- **One id for the whole session.** Then the second message of a conversation looks like a repeat of the first. Use it only when a session serves exactly one request.
+- **Effects before the run.** Anything the handler does before `agent.run` happens on every delivery. Move effects after the run, behind the check.
+- **Trusting the flag after a crash.** If the process dies after the run and before your effect, the next delivery is a duplicate, and the effect never happens. For an effect that must not be lost, do it inside a step, where a retry of the turn repeats it, and make it safe to repeat.
