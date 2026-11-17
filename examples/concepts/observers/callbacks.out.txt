@@ -1,0 +1,5 @@
+events.onBeforeStep  count
+listeners.progress   {"message":"counting"}
+events.onAfterStep   count count=3
+events.onBeforeStep  approve
+events.onInterrupt   publish: Publish the count?

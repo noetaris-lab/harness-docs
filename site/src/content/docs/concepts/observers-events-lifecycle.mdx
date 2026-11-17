@@ -1,0 +1,147 @@
+---
+title: Observers, events & lifecycle
+description: How to watch a run - the points of a run's life, observers and their hooks, events and listeners, wrapping work in a scope, and how runs are linked to earlier runs.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains how the harness reports what a run does, and the ways you can listen. Read it when you add logging, tracing, metrics or a progress display, or when you write an observer of your own.
+
+## The life of a run
+
+A run passes through a fixed set of points. The harness can tell you about each one.
+
+```mermaid
+flowchart TD
+  RS([run starts]) --> SS[a step starts]
+  SS --> W[the step's run function works]
+  W --> SE{how did it end?}
+  SE -->|returned| OK[step ended]
+  SE -->|threw| ER[step error]
+  SE -->|asked| IN[interrupt]
+  OK --> ST[step settled: outcome and next step are known]
+  ER --> ST
+  IN --> ST
+  ST -->|next step| SS
+  ST -->|end or pause| RE([run ends])
+```
+
+Every step that starts also settles, exactly once, whatever happened in between. That makes "step settled" the one point to use when you need the full picture of a step.
+
+## Three ways to listen
+
+| | Observer | `events` | `listeners` |
+|---|---|---|---|
+| What it is | An object with hooks | Callbacks for points of one run | Callbacks for events that steps emit |
+| Given | To an agent, or to one run | In the resources of `agent.run` | In the resources of `agent.run` |
+| Sees | Everything: runs, steps, events, checkpoints | Before and after a step, completion, errors, interrupts, store errors | Only `ctx.emit` events, by name |
+| Use it for | Tracing, recording, metrics, anything reusable | A quick callback in the code that starts the run | Showing progress to a person |
+
+They do not exclude each other. All three only watch. None of them can change the state or the path of a run.
+
+## Observers
+
+An observer is an object with optional hooks. Implement only the ones you need.
+
+<Snippet file="examples/concepts/observers/lifecycle.ts" region="loop" title="lifecycle.ts" />
+
+<Snippet file="examples/concepts/observers/lifecycle.ts" region="observer" title="lifecycle.ts" />
+
+<Snippet file="examples/concepts/observers/lifecycle.ts" region="hooks" title="lifecycle.ts" />
+
+<Output file="examples/concepts/observers/hooks.out.txt" />
+
+| Hook | Called |
+|---|---|
+| `onRunStart(ctx)` | Once, when a run starts. |
+| `onStepStart(ctx)` | Before each step. |
+| `wrap(ctx, scope, fn)` | Around a step's `run`, and around work a step marks with `ctx.within`. |
+| `onEvent(ctx, name, payload)` | For each `ctx.emit`, and for the events that model adapters and `runTool` emit. |
+| `onStepEnd(ctx, { durationMs })` | After a step's `run` returned, before its `route`. |
+| `onStepError(ctx, { error, durationMs })` | When a step's `run` threw. |
+| `onInterrupt(ctx, { prompt, interruptId })` | When a step paused with `ctx.interrupt`. |
+| `onStepSettled(ctx, event)` | Once for each step, when its outcome and the next step are known. |
+| `onCheckpoint(ctx, { step, version, durationMs })` | After a checkpoint was saved. |
+| `onRunEnd(ctx, { signal, durationMs, error? })` | Once, when the run ends, pauses or rejects. |
+| `carry(ctx)` | Once per run, after `onRunStart`. See [Linking runs](#linking-runs). |
+
+Run hooks get a `RunContext` with `agentId`, `sessionId` and `runId`. Step hooks get the same plus `stepName`, and `branchPath` inside a fork.
+
+### The settled event
+
+`onStepSettled` gets the whole story of a step in one object:
+
+| Field | Meaning |
+|---|---|
+| `outcome` | `'ok'`, `'error'`, `'interrupt'` or `'stopped'` |
+| `durationMs` | From the start of the step until the next step was known |
+| `update` | What `run` returned, when it was applied to the state |
+| `signal` | What `route` returned, when it was called |
+| `next` | Where the run goes: `{ kind: 'step', name }`, `{ kind: 'end' }`, `{ kind: 'pause' }` or `{ kind: 'throw' }` |
+| `error`, `interrupt`, `fork` | Details for those outcomes |
+
+A recorder needs nothing else. If you write one hook, write this one.
+
+### Where to give an observer
+
+- **To an agent:** `createAgent(id, harness, slots, { observer })`. It sees every run of the agent, started with `run` or with either kind of `resume`.
+- **To one run:** `observer` in the resources of `agent.run` or `agent.resume`. It is added to the agent's observer, not put in its place.
+- **Several at once:** `composeObservers([a, b])` makes one observer out of many.
+
+### An observer cannot break a run
+
+A hook that throws is cut off from that call. The error goes to `onObserverError`, or to `console.error`, and the run goes on. The same holds for the observer that model adapters call.
+
+## Events from steps
+
+A step tells the outside world something with `ctx.emit(name, payload)`. The name is yours. The payload is any value.
+
+An event is not state. It is not saved, it does not reach the next step, and it does not affect routing. It goes to two places: the `listeners` of the run, by name, and the `onEvent` hook of observers.
+
+<Snippet file="examples/concepts/observers/lifecycle.ts" region="three-ways" title="lifecycle.ts" />
+
+<Output file="examples/concepts/observers/callbacks.out.txt" />
+
+`events.onComplete` did not fire here: the run paused on its question, and a paused run is not complete.
+
+Some event names are already in use, by the packages around the core:
+
+| Event | Emitted by |
+|---|---|
+| `llm.request`, `llm.response`, `llm.error` | Every model adapter, around each call |
+| `tool.call`, `tool.result` | `runTool`, around each tool |
+
+Because adapters and `runTool` emit these, a tracing or cost observer works with your agent without any change to your steps.
+
+## Wrapping work in a scope
+
+Hooks are notifications. They return before the work happens, so they cannot surround it. Tracing needs to surround work: a span must be open while the code inside it runs.
+
+`wrap` is the hook for that. The harness calls it around each step's `run`. A step can also mark a piece of its own work with `ctx.within(type, payload, fn)`, and observers get to wrap that too. In the output above, `db.query` is wrapped inside the step `count`.
+
+The harness does not trust a wrapper with the work itself. `fn` runs exactly once, and the step gets `fn`'s own result, whatever the wrapper does.
+
+## Linking runs
+
+A session is made of runs, and some runs continue others. A run's context says which run came before it:
+
+| The run | Its context has |
+|---|---|
+| continues a run that paused: on a question, a stop or an error | `resumedFrom: { runId, carrier? }` |
+| is a new turn after a completed one | `continuedFrom: { runId, carrier? }` |
+| is the first run of a branched session | `branchedFrom: { sessionId, runId, carrier? }` |
+
+<Snippet file="examples/concepts/observers/lifecycle.ts" region="links" title="lifecycle.ts" />
+
+<Output file="examples/concepts/observers/links.out.txt" />
+
+`carry` lets an observer leave a note for the next run. It returns a map of strings, the harness saves it with the run, and the next run finds it as `carrier`. The OpenTelemetry bridge uses this to connect the trace of a resumed run to the trace of the run that paused.
+
+## Why observers are separate from steps
+
+- **Steps stay about the work.** A step does not log, trace or count. It emits events where something interesting happens, and that is all.
+- **Tools plug in without changes.** Tracing, recording and metrics are three observers. Adding one is one line where the agent is created.
+- **Watching is safe.** An observer cannot change a run and cannot stop it by failing, so you can add one in production without fear.
+
+The tutorial uses an observer from a package in [chapter 12](../../tutorial/ch-12/) and writes one in [chapter 13](../../tutorial/ch-13/).

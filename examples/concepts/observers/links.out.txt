@@ -1,0 +1,4 @@
+run 1 on links: no earlier run
+run 2 on links: resumedFrom run 1, carrier {"note":"left by run 1"}
+run 3 on links: continuedFrom run 2
+run 4 on the branch: branchedFrom run 1 of session links

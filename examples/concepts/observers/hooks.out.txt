@@ -1,0 +1,15 @@
+onRunStart     counter
+onStepStart    count
+wrap: enter    step count
+onEvent        progress {"message":"counting"} in count
+wrap: enter    db.query in count
+wrap: exit     db.query in count
+wrap: exit     step count
+onStepEnd      count
+onStepSettled  count: ok, next: approve
+onStepStart    approve
+wrap: enter    step approve
+wrap: exit     step approve
+onInterrupt    publish in approve
+onStepSettled  approve: interrupt, next: pause
+onRunEnd       signal $interrupt

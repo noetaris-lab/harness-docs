@@ -48,7 +48,8 @@ function serve() {
 async function checkPage(browser, base, page, theme) {
   const problems = [];
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 900 },
+    // Tall enough that no diagram is higher than the window: a taller element is cut in its screenshot.
+    viewport: { width: 1280, height: 2400 },
     colorScheme: theme,
   });
   await context.addInitScript((t) => {
@@ -100,6 +101,9 @@ async function checkPage(browser, base, page, theme) {
         errorGraphic: Boolean(svg && (svg.querySelector('.error-icon') || svg.getAttribute('aria-roledescription') === 'error')),
         width: svg ? svg.getBoundingClientRect().width : 0,
         overflow: node.scrollWidth > node.clientWidth + 1,
+        svgHeight: svg ? Math.round(svg.getBoundingClientRect().height) : 0,
+        boxHeight: Math.round(node.getBoundingClientRect().height),
+        viewBox: svg ? svg.getAttribute('viewBox') : null,
       };
     });
     const label = `diagram ${i + 1}`;
@@ -108,6 +112,10 @@ async function checkPage(browser, base, page, theme) {
     if (info.errorGraphic) problems.push(`${label}: Mermaid error graphic`);
     if (info.hasSvg && info.width < 40) problems.push(`${label}: SVG has no size`);
     if (info.overflow) problems.push(`${label}: wider than the page column (scrolls sideways)`);
+    if (info.svgHeight > info.boxHeight + 1) {
+      problems.push(`${label}: cut off at the bottom (SVG ${info.svgHeight}px in a box of ${info.boxHeight}px)`);
+    }
+    if (process.env.DIAGRAM_DEBUG) console.log(`       ${label}: svg ${info.svgHeight}px, box ${info.boxHeight}px, viewBox ${info.viewBox}`);
     await el.scrollIntoViewIfNeeded();
     const file = join(outDir, `${slug}--${i + 1}--${theme}.png`);
     await el.screenshot({ path: file });
