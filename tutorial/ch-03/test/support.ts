@@ -1,0 +1,58 @@
+// Test helpers: a scripted person at the terminal, and the transcript file
+// that the tutorial page shows.
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { LLMResponse, ToolCall } from '@noetaris/harness-types';
+import type { ChatIO } from '../src/chat.ts';
+
+/** A final text answer from the mock model. */
+export function say(text: string): LLMResponse {
+  return { text, toolCalls: [], stopReason: 'end', usage: { inputTokens: 10, outputTokens: 5 } };
+}
+
+/** A response that asks for tool calls. Ids are `call-1`, `call-2`, … in order. */
+let nextCallId = 0;
+export function useTools(...calls: Array<Pick<ToolCall, 'name' | 'input'>>): LLMResponse {
+  return {
+    text: '',
+    toolCalls: calls.map((call) => ({ id: `call-${(nextCallId += 1)}`, ...call })),
+    stopReason: 'tool_use',
+    usage: { inputTokens: 10, outputTokens: 5 },
+  };
+}
+
+/** A person who types `lines`, then closes the input. Records the whole session. */
+export function scriptedTerminal(lines: string[]): ChatIO & { transcript: string } {
+  const queue = [...lines];
+  const io = {
+    transcript: '',
+    ask: async () => {
+      const line = queue.shift() ?? null;
+      if (line !== null) io.transcript += `> ${line}\n`;
+      return line;
+    },
+    print: (text: string) => {
+      io.transcript += `\n${text}\n\n`;
+    },
+    note: (text: string) => {
+      io.transcript += `${text}\n`;
+    },
+  };
+  return io;
+}
+
+/** Saves a transcript next to the tests. Writes only when the content changed. */
+export function saveTranscript(name: string, text: string): void {
+  const file = new URL(`./${name}.out.txt`, import.meta.url);
+  const next = `${text.trimEnd()}\n`;
+  if (!existsSync(file) || readFileSync(file, 'utf8') !== next) writeFileSync(file, next);
+}
+
+/** A fresh copy of the fixture project in a temp folder, safe to change. */
+export function copyOfProject(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'coding-agent-'));
+  cpSync(fileURLToPath(new URL('./fixtures/project', import.meta.url)), dir, { recursive: true });
+  return dir;
+}

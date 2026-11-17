@@ -1,0 +1,133 @@
+---
+title: 3. Editing code
+description: Add tools that change files, track what the agent changed with new state fields, and limit how long one turn can run.
+sidebar:
+  label: 3. Editing code
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+The agent can find a bug. In this chapter it learns to fix one. You add two tools that write files, and you give the agent more state than a list of messages.
+
+**You will learn** how state fields and reducers work, how a step updates several fields at once, and how a route can stop a run that goes on too long.
+
+## What you build
+
+- Two tools: `edit_file` changes part of a file, `write_file` creates or replaces a file.
+- A state field `changedFiles`, so the program can tell you which files the agent touched.
+- A state field `rounds` and a new signal, so one turn cannot loop forever.
+
+```mermaid
+flowchart TD
+  S([start]) --> think
+  think -->|use_tools| action
+  action --> think
+  think -->|answer| E([end])
+  think -->|too_many_rounds| E
+```
+
+The loop keeps its two steps. `think` gets a third signal, `too_many_rounds`, which also ends the run.
+
+## Step 1: Add the write tools
+
+Open `src/tools.ts` and add two definitions to the list:
+
+<Snippet file="tutorial/ch-03/src/tools.ts" region="write-definitions" title="src/tools.ts" />
+
+Then add the two functions inside `createTools`, and two more cases to the `switch` in `run`:
+
+<Snippet file="tutorial/ch-03/src/tools.ts" region="write-tools" title="src/tools.ts" />
+
+`edit_file` is strict on purpose. The text to replace must appear exactly once. If it does not, the tool throws, and the error message tells the model how to do better. Chapter 2 already sends tool errors back to the model, so a wrong edit costs one more round, not a broken file.
+
+Both functions use `inside`, so the agent still cannot write outside the project.
+
+Also export the names of the tools that change files. The agent needs them in step 3:
+
+<Snippet file="tutorial/ch-03/src/tools.ts" region="write-names" title="src/tools.ts" />
+
+## Step 2: Add state
+
+Open `src/agent.ts`. Until now the state had one field. Give it three:
+
+<Snippet file="tutorial/ch-03/src/agent.ts" region="state" title="src/agent.ts" />
+
+A field describes one piece of state. It can have two functions:
+
+| Function | Job |
+|---|---|
+| `default` | Makes the first value when a run starts without one. |
+| `reduce` | Merges an update into the current value: `reduce(current, update)`. |
+
+A step never changes the state itself. It returns an update, an object with only the fields it wants to change. The harness then merges each field:
+
+| Field | Reducer | A step returns | The state becomes |
+|---|---|---|---|
+| `messages` | append | `[m3]` | `[m1, m2, m3]` |
+| `changedFiles` | add, each path once | `['a.ts']` when it already has `['a.ts']` | `['a.ts']` |
+| `rounds` | none | `3` | `3` (the old value is replaced) |
+
+Put the merge rule in the reducer, not in the steps. Then every step can return only what is new, and no step can forget to keep the old values.
+
+## Step 3: Update the fields from the steps
+
+`think` counts the rounds. Its `route` uses the count:
+
+<Snippet file="tutorial/ch-03/src/agent.ts" region="think" title="src/agent.ts" />
+
+The step returns two fields in one update. The route can now give three answers. When the model wants tools but the turn has used all its rounds, it returns `too_many_rounds`, and `.on('too_many_rounds').end()` ends the run. A small model can get stuck asking for the same tool again and again. This limit makes sure the run always ends.
+
+Add the limit above the harness:
+
+<Snippet file="tutorial/ch-03/src/agent.ts" region="limit" title="src/agent.ts" />
+
+`action` records the files that were changed:
+
+<Snippet file="tutorial/ch-03/src/agent.ts" region="action" title="src/agent.ts" />
+
+A path goes on the list only when the tool did not throw. The step does not check for doubles: the reducer does.
+
+Last, tell the model how to change code. Add two lines to the system prompt:
+
+<Snippet file="tutorial/ch-03/src/agent.ts" region="prompt" title="src/agent.ts" />
+
+## Step 4: Report what changed
+
+Open `src/chat.ts`. After a run, read the new fields from the outcome:
+
+<Snippet file="tutorial/ch-03/src/chat.ts" region="report" title="src/chat.ts" />
+
+The outcome's `signal` tells the chat loop how the run ended, so it can print a different text for `too_many_rounds`. The outcome's `state` has every field, not only the messages.
+
+The chat loop still sends only `messages` when it starts a run. `changedFiles` and `rounds` get their `default` value each time, so both start fresh in every turn.
+
+File content can be long, so cut long values before printing a tool call. Add this helper and use it in the `tool.call` listener:
+
+<Snippet file="tutorial/ch-03/src/chat.ts" region="describe" title="src/chat.ts" />
+
+## Run it
+
+Start the agent in a project you can safely change, for example a copy:
+
+<Snippet file="tutorial/ch-03/commands.sh" region="start" title="" />
+
+This session comes from the chapter's test. The test gives the agent a copy of the shopping cart project and checks the file afterwards:
+
+<Output file="tutorial/ch-03/test/chat.out.txt" title="Session" />
+
+## What happened
+
+- **State is more than the conversation.** Any fact your program needs after a run can be a field. The steps fill it, and the caller reads it from the outcome.
+- **Reducers own the merge.** `action` returned the paths it changed and nothing else. The reducers decided how each field grows.
+- **Signals describe endings.** The same loop can end for different reasons, and the caller sees which one.
+
+:::caution
+The agent now changes files without asking. Run it only in a project under version control, or in a copy. Chapter 5 adds a permission prompt before every change.
+:::
+
+The finished code of this chapter is the folder `tutorial/ch-03` of the docs repository.
+
+## What's next
+
+Close the program and the conversation is gone. In chapter 4 you add a session store, so the agent remembers a session between runs of the program.

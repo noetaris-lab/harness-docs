@@ -1,0 +1,7 @@
+> The cart total ignores the quantity. Fix it.
+[tool] read_file {"path":"src/cart.ts"}
+[tool] edit_file {"path":"src/cart.ts","old_text":"sum += item.price;","new_text":"sum += item.price * item.quantity;"}
+
+Fixed. `total` now multiplies each price by `item.quantity`.
+
+[changed] src/cart.ts
