@@ -1,0 +1,5 @@
+[session] new session session-1
+> Fix the cart.
+Allow edit_file {"path":"src/cart.ts","old_text":"sum += item.price;","new_text":"sum += item.price * item.quantity;"}? [y/n] n
+
+I did not change the file. What should I do instead?

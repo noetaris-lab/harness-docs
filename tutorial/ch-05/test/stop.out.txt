@@ -1,0 +1,7 @@
+[session] new session session-1
+> Explain the whole project.
+^C
+[stopped] Your next message continues this turn.
+> Go on.
+
+Here is the long answer.

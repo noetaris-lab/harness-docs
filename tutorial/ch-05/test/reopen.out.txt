@@ -1,0 +1,12 @@
+[session] new session session-1
+> Fix the cart.
+Allow edit_file {"path":"src/cart.ts","old_text":"sum += item.price;","new_text":"sum += item.price * item.quantity;"}? [y/n] (the program is closed here)
+
+--- the program is started again with the same session id ---
+
+[session] continuing session session-1 (paused)
+Allow edit_file {"path":"src/cart.ts","old_text":"sum += item.price;","new_text":"sum += item.price * item.quantity;"}? [y/n] y
+
+Fixed.
+
+[changed] src/cart.ts

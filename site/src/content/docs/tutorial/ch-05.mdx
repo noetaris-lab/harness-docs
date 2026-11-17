@@ -1,0 +1,176 @@
+---
+title: 5. Ask before acting
+description: Pause the coding agent before it changes a file, wait for a yes or no, and stop a running turn with Ctrl+C.
+sidebar:
+  label: 5. Ask before acting
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+The agent changes files without asking. In this chapter it stops before each change and waits for your answer. You also make Ctrl+C stop a turn without losing the session.
+
+**You will learn** how a step pauses a run with an interrupt, what happens when the run is resumed, why the order of the code in a step matters, and how to stop a run.
+
+## What you build
+
+```mermaid
+sequenceDiagram
+  participant P as Person
+  participant C as chat.ts
+  participant A as Step action
+  C->>A: run
+  A-->>C: paused: signal $interrupt
+  C->>P: Allow edit_file ...?
+  P-->>C: y
+  C->>A: resume(true, id)
+  Note over A: the step runs again from its first line
+  A-->>C: the turn goes on
+```
+
+The step `action` asks for permission with `ctx.interrupt`. The run pauses there and gives the question to the chat loop. The chat loop asks you, then resumes the run with your answer.
+
+A paused run is saved in the session store. It does not hold a process, a thread or a timer. You can answer after a second or after a week.
+
+## Step 1: Fix the model when the agent is created
+
+One change comes first. Until now the model was a `runtime()` resource, given with each `agent.run`. A run that is resumed from another process has no `agent.run` call, so it would not get a model.
+
+:::note[Current limit]
+`agent.resume`, the call that resumes a run in another process, does not accept `runtime()` resources yet. Steps of such a run see `undefined` for them. An agent that must resume after a restart should get its model with `required()`.
+:::
+
+Open `src/agent.ts`. Change the provider line of the model to `required()` and pass the model to `createAgent`:
+
+<Snippet file="tutorial/ch-05/src/agent.ts" region="agent" title="src/agent.ts" />
+
+Also add a type for the question the agent will ask:
+
+<Snippet file="tutorial/ch-05/src/agent.ts" region="ctx" title="src/agent.ts" />
+
+## Step 2: Ask before a tool that writes
+
+In the step `action`, ask before any tool runs:
+
+<Snippet file="tutorial/ch-05/src/agent.ts" region="ask" title="src/agent.ts" />
+
+`ctx.interrupt(prompt, id)` does one of two things:
+
+- **No answer yet for this id:** the run pauses. It ends with the signal `$interrupt`, and the prompt is in `state.$interrupt`.
+- **An answer exists for this id:** the call returns the answer, and the step goes on.
+
+The id is the id of the tool call, so each change has its own question.
+
+Then run the tools, and skip the ones that were refused:
+
+<Snippet file="tutorial/ch-05/src/agent.ts" region="run-tools" title="src/agent.ts" />
+
+A refused change becomes a tool result, like a tool error. The model reads it and can ask you what to do instead.
+
+### Why the questions come first
+
+This is the most important rule of interrupts: **when a run is resumed, the paused step runs again from its first line.** The harness does not freeze the step in the middle. It runs the step again, and this time `ctx.interrupt` returns the stored answer.
+
+So everything a step does before an interrupt happens twice. Imagine one loop that asks and runs each tool in turn, with two edits to approve:
+
+| Attempt | What the step does |
+|---|---|
+| 1 | Asks about edit A, pauses. |
+| 2 | A is allowed: runs edit A. Asks about edit B, pauses. |
+| 3 | A is allowed: runs edit A **again**. B is allowed: runs edit B. |
+
+Edit A would run twice. The code above avoids this with two loops: first every question, then every tool. A paused attempt has then changed nothing.
+
+## Step 3: Answer the question in the chat loop
+
+Open `src/chat.ts`. The loop must now handle a run that pauses. Add a function that waits for a run and resumes it as often as needed:
+
+<Snippet file="tutorial/ch-05/src/chat.ts" region="finish-turn" title="src/chat.ts" />
+
+`agent.run` returns a handle. Awaiting the handle gives the outcome. `handle.resume(answer, id)` continues the same run and returns a new handle, which may pause again on the next question.
+
+A turn can now be several runs: the first run, then one resumed run for each answer. Start a turn like this:
+
+<Snippet file="tutorial/ch-05/src/chat.ts" region="turn" title="src/chat.ts" />
+
+The model is no longer in the resources, because the agent got it in step 1.
+
+Because a turn can have several runs, the session history can have several records for one turn. `/rewind` must not land on a paused run, so make it look for the last completed one:
+
+<Snippet file="tutorial/ch-05/src/chat.ts" region="rewind" title="src/chat.ts" />
+
+`ChatIO` gets a `confirm` function for yes/no questions. In `src/main.ts` it reads one line:
+
+<Snippet file="tutorial/ch-05/src/main.ts" region="confirm" title="src/main.ts" />
+
+## Step 4: Continue an open question after a restart
+
+If you close the program while a question is open, the session stays paused. Handle that when the program starts. `agent.status` lists the open questions:
+
+<Snippet file="tutorial/ch-05/src/chat.ts" region="status" title="src/chat.ts" />
+
+`agent.resume(answer, sessionId, id)` is the same as `handle.resume`, for a run that another process started. It loads the paused run from the store.
+
+A paused session accepts only an answer. A new `agent.run` on it fails with `SessionPendingInterruptError`. That is why the program asks the open question before it lets you type.
+
+## Step 5: Stop a turn with Ctrl+C
+
+Keep the handle of the run that is working, and stop it on request:
+
+<Snippet file="tutorial/ch-05/src/chat.ts" region="cancel" title="src/chat.ts" />
+
+`handle.stop()` does two things. It ends the run at the next step boundary. It also aborts `ctx.signal`. Since chapter 1 your step passes `ctx.signal` to the model call, so a call in flight is cut at once.
+
+A stopped run can end in two ways, and the chat loop treats both as "stopped":
+
+<Snippet file="tutorial/ch-05/src/chat.ts" region="report" title="src/chat.ts" />
+
+| The stop arrives | The run ends with |
+|---|---|
+| Between two steps | `signal: null` |
+| During a model call that uses `ctx.signal` | `signal: '$error'`, and `state.$error` is an `AbortError` |
+
+In both cases the session is saved as paused, with your question in it. Your next message is added, and the turn continues.
+
+In `src/main.ts`, connect Ctrl+C. When no turn is running, it ends the program:
+
+<Snippet file="tutorial/ch-05/src/main.ts" region="ctrl-c" title="src/main.ts" />
+
+:::note[Current limit]
+You can also stop a run with an `AbortSignal` in the `signal` resource of `agent.run`. A run continued with `handle.resume` does not follow that signal yet, so this chapter uses `handle.stop()`, which works for both.
+:::
+
+## Run it
+
+<Snippet file="tutorial/ch-05/commands.sh" region="start" title="" />
+
+These sessions come from the chapter's tests. First a change that you allow:
+
+<Output file="tutorial/ch-05/test/allow.out.txt" title="Allow" />
+
+A change that you refuse. The file stays as it was:
+
+<Output file="tutorial/ch-05/test/refuse.out.txt" title="Refuse" />
+
+The program is closed while the question is open, then started again:
+
+<Output file="tutorial/ch-05/test/reopen.out.txt" title="Close and continue" />
+
+The second part shows no `[tool]` line. The run resumed by `agent.resume` does not receive `listeners` yet, so the tool call is not printed. The edit still happened, as `[changed]` shows.
+
+And Ctrl+C during a model call:
+
+<Output file="tutorial/ch-05/test/stop.out.txt" title="Stop" />
+
+## What happened
+
+- **An interrupt is a saved pause.** The step asked a question, the run ended with `$interrupt`, and the store kept everything needed to continue.
+- **Resume replays the step.** The step ran again from the top, and the answered interrupt returned its answer. That is why the step asks first and acts second.
+- **One turn, several runs.** The turn is the unit you think in. Each pause and resume is one run inside it.
+- **Stopping is safe.** A stopped turn is saved like a paused one, and the next message picks it up.
+
+The finished code of this chapter is the folder `tutorial/ch-05` of the docs repository.
+
+## What's next
+
+The agent's tools are the ones you wrote. In chapter 6 you connect MCP servers, so it can use tools that other people wrote.
