@@ -1,0 +1,99 @@
+---
+title: Write a custom adapter
+description: Connect a model provider that has no adapter yet - implement the LLM interface, report calls to observers, and follow the rules for cancelling.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+
+This guide shows how to write an adapter for a model API that the existing adapters do not cover: a new provider, a gateway inside your company, or a model you host yourself.
+
+## What an adapter is
+
+An adapter is a class with one method, `invoke(messages, options)`. It translates the harness's messages into the provider's request, calls the provider, and translates the answer back.
+
+The sample on this page is an adapter for "Acme", a made-up chat API. Its tests run against a small stand-in server.
+
+| Part | Needed | What it gives you |
+|---|---|---|
+| `LLM`: the method `invoke` | yes | The model works in every step. |
+| `ObserverAware`: the method `withTelemetry` | recommended | Tracing, token counts and recording see the calls. |
+| A mock | recommended | Agents that use your adapter can be tested without the provider. |
+
+## Translate in both directions
+
+Start with two functions: one from harness messages to the provider's shape, one from the provider's answer to an `LLMResponse`.
+
+<Snippet file="examples/guides/providers/custom-adapter/acme-adapter.ts" region="translate" title="acme-adapter.ts" />
+
+The contract leaves you four things to map:
+
+| From the harness | Notes |
+|---|---|
+| `system` | A string or a list of text blocks. Send it in the provider's own place for a system prompt. |
+| A user message | A string or content blocks. Use `toBlocks` to always get blocks. |
+| An assistant message | Text, and maybe `toolCalls`. Keep the call ids. |
+| A tool message | The result of one call, with the id of that call. |
+
+And three things to return, always:
+
+- `stopReason`: one of `'end'`, `'tool_use'`, `'max_tokens'`.
+- `toolCalls`: an empty array when there are none.
+- `usage`: `inputTokens` and `outputTokens` always. `inputTokens` is the whole input, cached tokens included. Add `cacheReadTokens` or `cacheWriteTokens` only when the provider reports them. Leave a count out when it is unknown, and never use `0` for "unknown".
+
+Refuse what the provider cannot take, such as an image type, in the translation. Then the error comes before any request and before any event.
+
+## Write the adapter
+
+<Snippet file="examples/guides/providers/custom-adapter/acme-adapter.ts" region="adapter" title="acme-adapter.ts" />
+
+The numbered comments are the rules every adapter follows. They make your adapter behave like the others, so steps and observers need not know which one they have.
+
+### Rules for cancelling
+
+| Situation | The adapter must |
+|---|---|
+| The signal is already aborted | Reject at once with `signal.reason`. Send nothing and report nothing. |
+| The signal aborts during the call | Close the request. Reject with `signal.reason`, not with the error of the HTTP library. |
+| No signal | Work as usual. |
+
+`signal.reason` is an `AbortError` after `controller.abort()`, and a `TimeoutError` after `AbortSignal.timeout()`. Steps rely on that difference to tell a stop from a slow call.
+
+### Rules for events
+
+| Event | When | Payload |
+|---|---|---|
+| `llm.request` | Just before the call is sent | `callId`, `modelId`, `providerName` |
+| `llm.response` | After a successful call | The same three, `stopReason`, and `tokens` with the numbers of `usage` |
+| `llm.error` | After a failed or cancelled call | The same three, and `error` |
+
+Each `llm.request` is followed by exactly one `llm.response` or `llm.error` with the same `callId`. A call that fails before `llm.request` reports nothing.
+
+The messages, tools, system prompt and the response can hold private data. Put them on the events only when the user of your adapter asks for it. The existing adapters have an option `captureIO` for that, off by default.
+
+### How telemetry reaches the adapter
+
+The harness calls `withTelemetry` once for each step, and gives the step the returned object as its model. That object passes the step's telemetry into each `invoke`.
+
+The telemetry has three parts: the `observer`, the `stepContext` to hand back to it, and `within`. Run the provider call inside `within('llm.request', { callId }, fn)`. A tracing observer opens a span for the call there, and HTTP instrumentation can nest under it.
+
+An adapter that is used outside the harness gets no telemetry. Every use of it in the sample is optional for that reason.
+
+## Test the contract
+
+The tests of the sample check the four things that matter:
+
+<Snippet file="examples/guides/providers/custom-adapter/acme-adapter.test.ts" region="contract-tests" title="acme-adapter.test.ts" />
+
+The last test runs the adapter inside an agent with a `MockObserver`. It proves that `withTelemetry` works, and that a failed call ends in `llm.error`.
+
+## Add a mock
+
+Give the users of your adapter a mock with the same events: a class that returns scripted responses, emits `llm.request` and `llm.response`, and honours the signal. The mocks of the existing adapters also record `lastMessages` and `lastOptions`, and can wait before they answer, which makes timeouts testable.
+
+## Check your adapter in an agent
+
+Use it where any model is used:
+
+<Snippet file="examples/guides/providers/assistant.ts" region="agent" title="assistant.ts" />
+
+`createAssistant(new AcmeChat('acme-large', { baseUrl }))` is all it takes. If tracing is set up, the calls of your adapter appear as `chat` spans with their token counts, like those of the other adapters.

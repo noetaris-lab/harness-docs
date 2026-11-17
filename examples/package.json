@@ -12,5 +12,8 @@
     "@noetaris/harness-recorder": "^0.1.1",
     "@noetaris/harness-store": "^0.6.0",
     "@noetaris/harness-types": "^0.10.0"
+  },
+  "devDependencies": {
+    "@noetaris/harness-testing": "^0.5.0"
   }
 }
