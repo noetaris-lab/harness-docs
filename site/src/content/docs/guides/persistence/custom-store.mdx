@@ -39,7 +39,9 @@ The error must have the name `ConcurrentModificationError`. The harness recognis
 
 ### Copies, not references
 
-`load` must return data the caller can change without changing the store, and `save` must not keep a reference to the object it was given. Storage that serialises, such as a database, does this by itself. The sample uses `structuredClone`.
+`load` should return data the caller can change without changing the store, and `save` should not keep a reference to the object it was given. Storage that serialises, such as a database, does this by itself. The sample uses `structuredClone`.
+
+The harness does not depend on this: the built-in in-memory store keeps the objects it is given. But your own code reads stored runs too, and a copy keeps a mistake there from changing a session.
 
 Most stores write JSON. Then a value that JSON cannot hold comes back changed: a `Date` as a string, an `Error` as an empty object. Say so in your store's documentation.
 
