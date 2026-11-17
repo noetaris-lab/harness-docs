@@ -1,0 +1,133 @@
+---
+title: 6. Extending with MCP
+description: Connect MCP servers to the coding agent, so it can use tools that live in other programs.
+sidebar:
+  label: 6. Extending with MCP
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+Every tool so far is a function in your program. In this chapter the agent also uses tools from other programs. They speak MCP, the Model Context Protocol, an open standard for giving tools to models.
+
+**You will learn** what an MCP server gives you, how `@noetaris/harness-mcp` turns its tools into the `Tool` type you already use, and how to add them without changing the loop.
+
+## What you build
+
+```mermaid
+flowchart TD
+  A[Step action] --> T[Merged toolbox]
+  T -->|read_file, edit_file, ...| L[File tools in your program]
+  T -->|git__status, git__log, ...| C[MCPClient]
+  C -->|MCP over stdin and stdout| S[git server: another process]
+```
+
+The step `action` still calls one toolbox. The toolbox now sends a call either to your own functions or, through an `MCPClient`, to a server in another process.
+
+You build two things: a small MCP server that reads git state, and the code that connects any MCP server to the agent.
+
+## Step 1: Install the packages
+
+<Snippet file="tutorial/ch-06/commands.sh" region="install" title="" />
+
+`@noetaris/harness-mcp` is the client side. `@modelcontextprotocol/sdk` is the official SDK. You need it only to write the example server.
+
+## Step 2: Write a small MCP server
+
+A server is its own program. Create `mcp-servers/git.ts`. It answers two requests. The first lists its tools:
+
+<Snippet file="tutorial/ch-06/mcp-servers/git.ts" region="list" title="mcp-servers/git.ts" />
+
+A tool has a name, a description and a JSON Schema, the same three parts as in chapter 2. The second request runs a tool:
+
+<Snippet file="tutorial/ch-06/mcp-servers/git.ts" region="call" title="mcp-servers/git.ts" />
+
+The rest of the file starts the server on stdin and stdout. You can see it in the chapter folder. In real work you often do not write the server: many tools already ship one.
+
+## Step 3: Connect servers and collect their tools
+
+Create `src/mcp.ts`. `connectMcp` starts each server and reads its tools:
+
+<Snippet file="tutorial/ch-06/src/mcp.ts" region="connect" title="src/mcp.ts" />
+
+`MCPClient.fromStdio` starts the process and asks it for its tools. `client.tools()` returns them as `Tool[]`, ready to give to a model.
+
+The code puts the server name in front of each tool name, for example `git__status`. Two servers can then have a tool with the same name, and the agent knows where a call must go.
+
+:::note[Current limit]
+`MCPClient` has a `prefix` option that names tools `<prefix>/<tool>`. Some providers do not accept `/` in a tool name, so this chapter builds the names itself with two underscores.
+:::
+
+Now the calls. Add the rest of the function:
+
+<Snippet file="tutorial/ch-06/src/mcp.ts" region="call" title="src/mcp.ts" />
+
+`client.callTool` sends the call to the server, with the tool's own name. The result is a list of content parts, and the agent keeps the text. A result with `isError` becomes a thrown error, and since chapter 2 the step `action` turns that into a message for the model.
+
+:::note[Current limit]
+The package also has `MCPManager`, which keeps a list of servers and can reload it from a config file. It lists tools but cannot call one yet, so this chapter uses `MCPClient` directly.
+:::
+
+## Step 4: Decide which tools need permission
+
+In chapter 5 the agent asked before `edit_file` and `write_file`. With MCP the agent gets tools you did not write, and it cannot know what they do. Let each toolbox answer two questions. Add them to the `Toolbox` type in `src/tools.ts`:
+
+<Snippet file="tutorial/ch-06/src/tools.ts" region="toolbox-type" title="src/tools.ts" />
+
+The file tools answer with the list of write tools. The MCP toolbox in step 3 answers `needsPermission: () => true`: every call of a connected tool needs a yes.
+
+In `src/agent.ts`, the step `action` now asks the toolbox, not a fixed list:
+
+<Snippet file="tutorial/ch-06/src/agent.ts" region="ask" title="src/agent.ts" />
+
+## Step 5: Merge the toolboxes
+
+Add `mergeTools` to `src/mcp.ts`. It makes one toolbox out of several:
+
+<Snippet file="tutorial/ch-06/src/mcp.ts" region="merge" title="src/mcp.ts" />
+
+Use it when the agent is created:
+
+<Snippet file="tutorial/ch-06/src/agent.ts" region="agent" title="src/agent.ts" />
+
+The loop did not change. `think` offers `ctx.tools.definitions` to the model and `action` calls `ctx.tools.run`. Both now see more tools.
+
+## Step 6: Read the server list at startup
+
+In `src/main.ts`, read an optional config file, connect, and close the servers at the end:
+
+<Snippet file="tutorial/ch-06/src/main.ts" region="mcp" title="src/main.ts" />
+
+Pass `[mcp]` as the last argument of `chat`, and call `await mcp.close()` after it returns. `chat` hands the extra toolboxes to `createCodingAgent`.
+
+The session files and this config live in `.coding-agent`. Keep that folder out of the project's git status. In `src/sessions.ts`:
+
+<Snippet file="tutorial/ch-06/src/sessions.ts" region="gitignore" title="src/sessions.ts" />
+
+## Run it
+
+The chapter folder has an example config:
+
+<Snippet file="tutorial/ch-06/mcp.example.json" title="mcp.example.json" />
+
+Copy it into a project that is a git repository, and put the project's path in the last argument:
+
+<Snippet file="tutorial/ch-06/commands.sh" region="config" title="" />
+
+<Snippet file="tutorial/ch-06/commands.sh" region="start" title="" />
+
+This session comes from the chapter's test. The test starts the real git server as a child process. Only the model is scripted:
+
+<Output file="tutorial/ch-06/test/mcp.out.txt" title="Session" />
+
+## What happened
+
+- **MCP tools are ordinary tools.** After `client.tools()` they have the same type as your own. The model and the loop do not see a difference.
+- **The harness stayed out of it.** Tools reach the steps through a provider. Adding a source of tools changed the value you provide, not the harness.
+- **Trust is your decision.** The toolbox, not the harness, says which calls need a yes. Here every MCP call does.
+
+The finished code of this chapter is the folder `tutorial/ch-06` of the docs repository.
+
+## What's next
+
+Some bugs are easier to show than to describe. In chapter 7 you give the agent a screenshot.

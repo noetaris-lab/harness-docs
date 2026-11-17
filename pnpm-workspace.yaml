@@ -9,3 +9,4 @@ onlyBuiltDependencies:
 # a workspace. Remove the patch when a fixed version is on npm.
 patchedDependencies:
   '@noetaris/harness-store@0.6.0': patches/@noetaris__harness-store@0.6.0.patch
+  '@noetaris/harness-mcp@0.3.0': patches/@noetaris__harness-mcp@0.3.0.patch
