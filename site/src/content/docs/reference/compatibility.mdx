@@ -1,0 +1,78 @@
+---
+title: Compatibility
+description: The package versions this site was written and tested with, what each package needs next to it, and the runtime requirements.
+---
+
+import Output from '../../../components/Output.astro';
+
+## The versions on this site
+
+Every sample on this site is type-checked and run against these versions. The list is printed from the installed packages on every test run.
+
+<Output file="examples/reference/compatibility/versions.out.txt" title="Installed versions" />
+
+The packages have their own version numbers. They are not released together, and a package's number says nothing about another's.
+
+All of them are below 1.0. A new minor version can change names or behaviour. Read a package's changelog before you upgrade it.
+
+## Runtime
+
+| Requirement | Value |
+|---|---|
+| Node.js | 22 or later, for every package |
+| Module format | ESM only. There is no CommonJS build. |
+| TypeScript | Type declarations are included in every package. |
+
+A project that uses the packages must be ESM itself (`"type": "module"`), or import them with dynamic `import()`.
+
+The samples of this site are type-checked in strict mode. They were run with Node.js 24.
+
+## What each package needs
+
+Some packages ask you to install others next to them. They are not installed for you.
+
+<Output file="examples/reference/compatibility/needs.out.txt" title="From each package's manifest" />
+
+Read it like this:
+
+- **needs next to it** are peer dependencies. Install them yourself, in a version inside the range.
+- **brings along** are the package's own dependencies. They are installed with it.
+
+Some notes on the list:
+
+- `@noetaris/harness` needs nothing and brings nothing. It has no runtime dependency.
+- The adapters bring the provider's SDK. The Ollama adapter brings nothing: it talks to the server over HTTP.
+- The PostgreSQL and Redis stores do not bring a database client. You install `pg` or `ioredis`, and you choose its version.
+- The OpenTelemetry packages need only `@opentelemetry/api`. You choose the SDK and the exporters.
+- `@noetaris/harness-store` and `@noetaris/harness-mcp` declare no peer. They are used together with `@noetaris/harness` all the same.
+
+## Which package to install for what
+
+| You want | Install |
+|---|---|
+| An agent | `@noetaris/harness`, `@noetaris/harness-types`, and one adapter |
+| Claude, OpenAI, Gemini, Ollama | `@noetaris/harness-anthropic`, `-openai` (with `-openai-models`), `-google`, `-ollama` |
+| Sessions in memory or in files | `@noetaris/harness-store` |
+| Sessions in PostgreSQL | `@noetaris/harness-store-postgres` and `pg` |
+| Sessions in Redis | `@noetaris/harness-store-redis` and `ioredis` |
+| Tools from MCP servers | `@noetaris/harness-mcp` |
+| Traces and metrics | `@noetaris/harness-otel`, `@noetaris/harness-otel-genai`, `@opentelemetry/api`, and an OpenTelemetry SDK |
+| Recording and playback | `@noetaris/harness-recorder` |
+| The `harness` command | `@noetaris/harness-cli` and `@noetaris/harness-recorder` |
+| Tests | `@noetaris/harness-testing` |
+
+## Other things the samples were run with
+
+| | Version or kind |
+|---|---|
+| Package manager | pnpm 10 |
+| Test runner | vitest |
+| Local model for live checks | Ollama with `qwen3:4b` and `gemma4:e4b` |
+| PostgreSQL | 16 |
+| Redis | 7 |
+
+The cloud providers were not called while this site was written. Pages about Anthropic, OpenAI and Gemini rely on the adapters' source and tests.
+
+## Installing in a pnpm workspace
+
+Four packages are published with a manifest that pnpm cannot read inside a workspace. See [Limitations](../limitations/#the-published-manifests-of-some-packages) for the versions and what to do.
