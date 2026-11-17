@@ -1,0 +1,20 @@
+1. A user opens an issue. The webhook goes to worker-a.
+   worker-a ran: think, action, delegate, collect, think (still running)
+2. worker-a is stopped in the middle of the turn.
+   webhook delivery-1 is delivered again until a worker accepts it:
+      worker-a: no answer
+      worker-b: 409 worker-b: session is busy, try again later
+      worker-b: 200 asked for permission (3ba8dc)
+   worker-b ran: think, action
+   the agent comments:
+      I want to use `edit_file` with `{"path":"src/cart.ts","old_text":"sum += item.price;","new_text":"sum += item.price * item.quantity;"}`.
+      Reply `/approve 3ba8dc` to allow it, or `/deny 3ba8dc`.
+3. The user approves: /approve 3ba8dc
+      worker-b: 200 opened pull request #1
+   the agent comments:
+      Fixed. `total` in src/cart.ts now multiplies each price by `item.quantity`.
+      
+      Opened pull request #1.
+Result: 1 pull request, 3 comments on the issue.
+   The step action ran 3 times in total:
+   once to read the file, once to ask, once to edit after the approval.

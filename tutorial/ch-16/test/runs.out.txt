@@ -1,0 +1,13 @@
+version | phase | next_step | worker
+0 | running | action | worker-a
+1 | running | delegate | worker-a
+2 | running | collect | worker-a
+3 | running | think | worker-a
+4 | running | action | worker-b
+5 | paused | action | worker-b
+6 | paused | action | worker-b
+7 | running | delegate | worker-b
+8 | running | collect | worker-b
+9 | running | think | worker-b
+10 | completed | - | worker-b
+(11 rows)

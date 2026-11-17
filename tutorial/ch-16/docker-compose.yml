@@ -1,0 +1,73 @@
+# The coding agent as two workers that share one database and one repository.
+#   docker compose up --build -d
+name: coding-agent-ch16
+
+# #region worker
+# What both workers have in common.
+x-worker: &worker
+  build: .
+  command: ['pnpm', 'worker']
+  environment: &worker-env
+    PORT: 4020
+    WORKSPACE: /workspace
+    DATABASE_URL: postgres://agent:agent@postgres:5432/agent
+    GITHUB_URL: http://fake-github:4010
+    # A worker holds a session for this long without a sign of life. Then another may take it.
+    HARNESS_CLAIM_TTL_MS: 6000
+    # "scripted" is a built-in stand-in model. Its second call takes 8 seconds here,
+    # so the simulation has time to stop a worker in the middle of a turn.
+    HARNESS_PROVIDER: ${HARNESS_PROVIDER:-scripted}
+    HARNESS_MODEL: ${HARNESS_MODEL:-}
+    SCRIPTED_EDIT_DELAY_MS: 8000
+  volumes:
+    # Both workers see the same checked-out repository.
+    - workspace:/workspace
+  depends_on:
+    postgres:
+      condition: service_healthy
+# #endregion worker
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: agent
+      POSTGRES_DB: agent
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U agent']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  # A stand-in for GitHub. It sends each webhook to the workers in turn, and delivers again,
+  # with the same delivery id, until one of them accepts it.
+  fake-github:
+    build: .
+    command: ['pnpm', 'fake-github']
+    environment:
+      PORT: 4010
+      WEBHOOK_URLS: http://worker-a:4020/webhook,http://worker-b:4020/webhook
+    ports:
+      - '14110:4010'
+
+  # #region workers
+  worker-a:
+    <<: *worker
+    environment:
+      <<: *worker-env
+      INSTANCE_ID: worker-a
+    ports:
+      - '14121:4020'
+
+  worker-b:
+    <<: *worker
+    environment:
+      <<: *worker-env
+      INSTANCE_ID: worker-b
+    ports:
+      - '14122:4020'
+  # #endregion workers
+
+volumes:
+  workspace:

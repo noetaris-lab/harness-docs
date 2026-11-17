@@ -1,0 +1,154 @@
+---
+title: 16. Many workers
+description: Run several workers of the coding agent safely - claims, checkpoints after every step, keep-alive, and a worker that is stopped in the middle of a turn.
+sidebar:
+  label: 16. Many workers
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+One worker is one point of failure, and it does one thing at a time. In this last chapter you run two workers on the same sessions, and you stop one of them while it works. The other one finishes the turn.
+
+**You will learn** how a claim keeps two workers off the same session, how a checkpoint lets another worker continue a turn, why long steps must send a sign of life, and what protects the session from a worker that is thought dead but is not.
+
+## What can go wrong
+
+| Situation | Without protection | What protects you |
+|---|---|---|
+| Two workers get the same session at the same time. | Both run the turn. Two answers, two sets of edits. | A **claim**: only one worker holds a session. |
+| A worker dies in the middle of a turn. | The turn starts again from the first step, and finished steps run twice. | A **checkpoint** after every step. |
+| A step takes longer than the claim lives. | Another worker takes the session while the first still works. | **Keep-alive**: the step extends its claim. |
+| A worker was only slow, and continues after another took over. | It saves old state over new state. | **Fencing**: the store refuses a save from a worker that lost its claim. |
+
+The first and the last come with the PostgreSQL store, and you do nothing for them. The second is one option. The third is two lines in a step.
+
+## What you build
+
+```mermaid
+sequenceDiagram
+  participant G as GitHub (fake)
+  participant A as worker-a
+  participant B as worker-b
+  participant P as PostgreSQL
+  G->>A: webhook delivery-1
+  A->>P: claim the session
+  A->>P: checkpoint after each step
+  Note over A: stopped in the middle of a step
+  G->>B: delivery-1 again
+  B->>P: claim? still held by worker-a
+  B-->>G: 409 busy
+  Note over P: the claim of worker-a runs out
+  G->>B: delivery-1 again
+  B->>P: claim, load the last checkpoint
+  B-->>G: 200, the turn goes on
+```
+
+The sender delivers the same webhook until a worker accepts it. While the dead worker's claim is alive, the other worker says "busy". When the claim has run out, it takes the session and continues after the last finished step.
+
+## Step 1: Name the worker and save after every step
+
+The agent options take all of it. In `src/worker.ts`:
+
+<Snippet file="tutorial/ch-16/src/worker.ts" region="agent-options" title="src/worker.ts" />
+
+- **`instanceId`** is the name of this process. The harness saves it with every run, so you can see which worker did what. You choose it: a host name, a pod name. Here it comes from the environment variable `INSTANCE_ID`.
+- **`checkpoint: 'step'`** saves the session after each finished step of the main loop. By default a session is saved only when a run ends.
+
+`createCodingAgent` now passes these options to `createAgent`, in place of the single observer of chapter 12.
+
+### What a claim is
+
+You did not write code for claims. With a store that supports them, such as `PostgresSessionStore`, every run first claims its session. A claim says "this worker has this session until this time". It has a lifetime, the claim TTL: 30 seconds by default, or the value of `HARNESS_CLAIM_TTL_MS`. A claim is released when the run ends, and it runs out by itself when the worker dies.
+
+A run that finds the session claimed by another worker does not start. It ends at once with `$error`, and the error is a `SessionBusyError`.
+
+## Step 2: Answer "busy"
+
+A busy session is not a failure of the request. The right answer is "try again later". Add this to the worker and use it in both handlers:
+
+<Snippet file="tutorial/ch-16/src/worker.ts" region="busy" title="src/worker.ts" />
+
+The sender delivers again, and the request id from chapter 15 makes that safe. If the first worker finished in the meantime, the repeat returns its outcome and runs nothing.
+
+The second case, `LeaseExpiredError`, is fencing at work. This worker lost its claim, another worker has the session now, and the store refused this worker's save. The run stops and saves nothing more. The worker has nothing to publish, so it also answers "try again".
+
+## Step 3: Keep the claim alive in long steps
+
+A claim is extended after every checkpoint. A single step that runs longer than the claim TTL must extend it by itself. The model call is that step. In `src/agent.ts`:
+
+<Snippet file="tutorial/ch-16/src/agent.ts" region="keep-alive" title="src/agent.ts" />
+
+`ctx.keepAlive({ every })` extends the claim in the background and returns a function that stops it. Call that function in `finally`, as the step does at the end of the model call.
+
+Choose the numbers together: the interval must be well below the claim TTL. Here it is 3 seconds for a TTL of 6. A short TTL means a dead worker is replaced sooner. A long one means fewer writes to the store.
+
+## Step 4: Start two workers
+
+Two workers can start at the same moment, and both create the store's tables. In `src/postgres.ts`:
+
+<Snippet file="tutorial/ch-16/src/postgres.ts" region="migrate" title="src/postgres.ts" />
+
+:::note[Current limit]
+`migrate()` of the PostgreSQL store fails when two processes run it at the same moment. Until that is fixed, try again as above, or run the migration once before you start the workers.
+:::
+
+`docker-compose.yml` describes one worker and starts it twice:
+
+<Snippet file="tutorial/ch-16/docker-compose.yml" region="worker" title="docker-compose.yml" />
+
+<Snippet file="tutorial/ch-16/docker-compose.yml" region="workers" title="docker-compose.yml" />
+
+Both workers use the same database and the same folder for the repository. The stand-in for GitHub sends each webhook to the workers in turn, and delivers again until one accepts.
+
+## Run it
+
+<Snippet file="tutorial/ch-16/commands.sh" region="up" title="" />
+
+The simulation opens an issue, waits until `worker-a` is in the slow model call, and kills its container:
+
+<Snippet file="tutorial/ch-16/commands.sh" region="sim" title="" />
+
+This output comes from a real run with Docker, saved by the chapter's test:
+
+<Output file="tutorial/ch-16/test/cluster.out.txt" title="pnpm sim" />
+
+Follow step 2:
+
+- **`worker-a: no answer`.** The container was killed. It saved nothing and released nothing.
+- **`worker-b: 409 … busy`.** The claim of `worker-a` was still alive, so `worker-b` could not start.
+- **`worker-b: 200 asked for permission`.** The claim ran out. `worker-b` took the session and continued.
+- **`worker-b ran: think, action`.** It did not start the turn again. The file had been read by `worker-a`, and `worker-b` began with the step that was running when `worker-a` died.
+
+The store shows the same story. This is the session's table after the run, one row for each save:
+
+<Output file="tutorial/ch-16/test/runs.out.txt" title="session_runs" />
+
+Rows 0 to 3 are checkpoints of `worker-a`. `next_step` is where a run would continue. Row 3 says `think`: that is where `worker-b` started. Rows 5 and 6 are the pause on your question and your answer. Row 10 is the end of the turn.
+
+When you are done:
+
+<Snippet file="tutorial/ch-16/commands.sh" region="down" title="" />
+
+## What to know before production
+
+- **Steps run at least once.** The step that was running when a worker died runs again. Here it was the model call, which is safe to repeat. A step with a side effect must make that side effect safe to repeat, as chapters 5 and 8 did.
+- **A fork is saved as a whole.** There is a checkpoint before it and after it, none inside. A crash inside the fork runs the fork again.
+- **Nobody looks for dead runs.** A session continues only when something runs it again. Here the sender redelivers. With a queue, the queue does. Otherwise write a job that finds sessions whose `agent.status()` phase is `running` and runs them.
+- **Checkpoints are rows.** Each one is a stored run, and none is removed. The history of a session grows by one row for each step.
+- **Fencing protects the session store only.** A stale worker is stopped at its next save. What its step already wrote somewhere else, for example a file, stays written.
+
+## What happened
+
+- **Claims decide who works.** One worker has a session. Any other gets a clear "busy" and tries later.
+- **Checkpoints decide where work continues.** After a crash, the next worker starts at the step that was running, not at the beginning.
+- **The sender's retries drive recovery.** The same delivery id came again until a worker accepted it, and the request id made every repeat safe.
+- **The agent still did not change much.** Two options and one `keepAlive` call turned a single process into a set of workers.
+
+The finished code of this chapter is the folder `tutorial/ch-16` of the docs repository.
+
+## The end of the tutorial
+
+You built a coding agent from one model call to a set of workers: tools, state, sessions, permissions, MCP, images, helper agents, parallel work, error handling, tests, tracing, caching, debugging, and a headless service that survives a crash. The same loop from chapter 2 is still at its centre.
+
+From here, the concept pages explain why each part works the way it does, and the guides show single tasks without the story around them.
