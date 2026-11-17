@@ -1,0 +1,120 @@
+---
+title: 7. Screenshots of bugs
+description: Send images to the model with the coding agent, and keep the image bytes out of the session state.
+sidebar:
+  label: 7. Screenshots of bugs
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+Some bugs are easier to show than to describe. In this chapter you attach a screenshot to a message, and the agent looks at it before it reads the code.
+
+**You will learn** how an image goes to a model, why the image must not live in the state, and how a step builds the model's input at call time.
+
+## What you build
+
+You type a message with `@` and the path of an image:
+
+<Output file="tutorial/ch-07/test/screenshot.out.txt" title="Session" />
+
+```mermaid
+flowchart TD
+  U["Message with @shots/cart-total.png"] --> C[chat.ts copies the file]
+  C --> F[".coding-agent/images/3fa1...png"]
+  C -->|"pointer: { file, mediaType }"| S[State: messages]
+  S --> T[Step think]
+  F -->|bytes, read for each call| T
+  T -->|text block + image block| M[Model]
+```
+
+The diagram shows the two paths of an image. The bytes go to a file. The state gets a small pointer to that file. The step `think` puts both together only when it calls the model.
+
+## Why not put the image in the state
+
+A user message can carry images directly. Its `content` can be a list of blocks, and an image block holds the picture as base64 text:
+
+| Block | Fields |
+|---|---|
+| Text | `type: 'text'`, `text` |
+| Image | `type: 'image'`, `data` (base64, no `data:` prefix), `mediaType` (for example `image/png`) |
+
+You could store such a message in `messages`. It would work, and it would cost a lot. The session store saves the whole state after every run, and each saved run keeps the state at its start and at its end. A phone photo is 1 to 3 MB as base64. One photo in a session of ten runs is written about twenty times.
+
+The harness never looks inside your state, so it cannot move the picture somewhere else for you. The rule is yours to follow: **keep a pointer in the state, and read the bytes when you call the model.**
+
+## Step 1: Describe a message with pointers
+
+Create `src/images.ts`. Start with two types:
+
+<Snippet file="tutorial/ch-07/src/images.ts" region="types" title="src/images.ts" />
+
+`ChatMessage` is the message type from `@noetaris/harness-types`, with one change: a user message has plain text and an optional list of pointers. The state will hold `ChatMessage[]`.
+
+## Step 2: Store images and build blocks
+
+Add the image store to the same file:
+
+<Snippet file="tutorial/ch-07/src/images.ts" region="store" title="src/images.ts" />
+
+`save` copies a picture into `.coding-agent/images` and returns the pointer. The file name is a hash of the content, so the same picture is stored once, and the pointer stays valid when you move or delete the original.
+
+`toModelMessages` does the opposite. It takes the stored messages and returns messages a model accepts. For each pointer it reads the file and builds an image block.
+
+## Step 3: Build the model's input at call time
+
+Open `src/agent.ts`. Add the image store to `Ctx` and to the providers, as `required()`:
+
+<Snippet file="tutorial/ch-07/src/agent.ts" region="ctx" title="src/agent.ts" />
+
+Change the type of the `messages` field to `ChatMessage[]`. Then change the first lines of `think`:
+
+<Snippet file="tutorial/ch-07/src/agent.ts" region="think-call" title="src/agent.ts" />
+
+This is the whole idea in two lines. `state.messages` is what the store saves. `messages` is what the model gets. They are no longer the same value.
+
+Give the image store to the agent when you create it:
+
+<Snippet file="tutorial/ch-07/src/agent.ts" region="agent" title="src/agent.ts" />
+
+## Step 4: Attach images in the chat loop
+
+Add a small parser to `src/images.ts`. It finds words like `@shots/bug.png`:
+
+<Snippet file="tutorial/ch-07/src/images.ts" region="attachments" title="src/images.ts" />
+
+In `src/chat.ts`, create an image store next to the agent with `createImageStore(root)`. Then build the message before the turn starts:
+
+<Snippet file="tutorial/ch-07/src/chat.ts" region="attach" title="src/chat.ts" />
+
+Send `message` as the new message of the turn, in place of the plain text message.
+
+## Run it
+
+You need a model that can read images and call tools. Small local models often do only one of the two. This one does both:
+
+<Snippet file="tutorial/ch-07/commands.sh" region="start" title="" />
+
+With a cloud provider, use any current model that accepts image input.
+
+Attach a screenshot with `@` and its path. The path is relative to the project folder. The session at the top of this page comes from the chapter's test, with this picture:
+
+![A cart page: two coffee beans at 12 dollars and one filter paper at 4 dollars, with a total of 16 dollars. A note says the expected total is 28 dollars.](../../../../../tutorial/ch-07/test/fixtures/project/shots/cart-total.png)
+
+The test also checks the session file. It contains the pointer and not the picture.
+
+:::caution
+A model that cannot read images may not tell you. With Ollama, a text-only model ignores the picture and can invent what it "sees". If an answer about a screenshot looks wrong, check that the model has vision.
+:::
+
+## What happened
+
+- **An image is a content block.** The model call got a user message with a text block and an image block. Every adapter turns that into its provider's format.
+- **State and model input are different things.** The state is what you save. The model input is what you build from it for one call.
+- **The session stays small.** Ten more turns do not copy the picture ten more times. The image is sent again with each call, because the model has no memory of its own, but it is stored once.
+
+The finished code of this chapter is the folder `tutorial/ch-07` of the docs repository.
+
+## What's next
+
+Part I ends here: one agent, with tools, memory, permissions and eyes. In Part II the agent gets help. Chapter 8 adds specialist agents that it can call.

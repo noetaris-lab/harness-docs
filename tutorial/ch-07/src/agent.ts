@@ -1,0 +1,157 @@
+import { createAgent, createHarness, field, required } from '@noetaris/harness';
+import { runTool, type LLM } from '@noetaris/harness-types';
+import type { SessionStore } from '@noetaris/harness';
+import { createImageStore, type ChatMessage, type ImageStore } from './images.ts';
+import { mergeTools } from './mcp.ts';
+import { createTools, type Toolbox } from './tools.ts';
+
+// #region prompt
+const SYSTEM_PROMPT = `You are a coding agent that works in a terminal, inside the user's project.
+Use the tools to list, read and search the project files before you answer.
+Never guess what a file contains: read it.
+To change code, read the file, then use edit_file for a small change or write_file for a new file.
+When the user attaches a screenshot, look at it before you read code.
+Tools whose name has two underscores, like git__status, come from connected servers.
+The user is asked before each change and before each call of a connected tool. If the user does not allow it, do not try the same call again: ask what to do.
+After a change, say in one or two sentences what you changed.
+Be short and exact. When you show code, show only the lines that matter.`;
+// #endregion prompt
+
+// #region ctx
+/** What the steps need. Both are fixed when the agent is created. */
+interface Ctx {
+  model: LLM;
+  /** The tools of one project folder. */
+  tools: Toolbox;
+  /** The images of one project folder. */
+  images: ImageStore;
+}
+
+/** What `action` asks the person before it changes a file. */
+export interface PermissionRequest {
+  tool: string;
+  input: unknown;
+}
+// #endregion ctx
+
+// #region limit
+/** How many times one turn may call the model before the agent must stop. */
+export const MAX_ROUNDS = 20;
+// #endregion limit
+
+// #region state
+const harness = createHarness<Ctx>()({
+  // The conversation so far. An update is appended to it.
+  messages: field<ChatMessage[]>({
+    default: () => [],
+    reduce: (all, more) => [...all, ...more],
+  }),
+  // The files changed in this turn. No reducer: each turn starts it again with [].
+  changedFiles: field<string[]>({ default: () => [] }),
+  // How many times this turn called the model. No reducer: each turn starts it again with 0.
+  rounds: field<number>({ default: () => 0 }),
+})
+  // #endregion state
+  .provide('model', required())
+  .provide('tools', required())
+  .provide('images', required())
+  .loop((l) =>
+    l
+      .start()
+      // #region think
+      .step('think', {
+        run: async (state, ctx) => {
+          // #region think-call
+          // The state has pointers to images. Read the bytes now, only for this call.
+          const messages = await ctx.images.toModelMessages(state.messages);
+          const response = await ctx.model.invoke(messages, {
+            system: SYSTEM_PROMPT,
+            tools: ctx.tools.definitions,
+            signal: ctx.signal,
+          });
+          // #endregion think-call
+          // Keep the tool calls in the conversation: the model must see them next to the results.
+          const message: ChatMessage = { role: 'assistant', content: response.text };
+          if (response.toolCalls.length > 0) message.toolCalls = response.toolCalls;
+          return { messages: [message], rounds: state.rounds + 1 };
+        },
+        route: (state) => {
+          const last = state.messages.at(-1);
+          const wantsTools = last?.role === 'assistant' && last.toolCalls !== undefined;
+          if (!wantsTools) return 'answer';
+          return state.rounds >= MAX_ROUNDS ? 'too_many_rounds' : 'use_tools';
+        },
+      })
+      .on('use_tools')
+      .to('action')
+      .on('answer')
+      .end()
+      .on('too_many_rounds')
+      .end()
+      // #endregion think
+      // #region action
+      .step('action', {
+        run: async (state, ctx) => {
+          const last = state.messages.at(-1);
+          const calls = last?.role === 'assistant' ? (last.toolCalls ?? []) : [];
+
+          // #region ask
+          // Ask first, before any tool runs. When the run is resumed, this step runs again
+          // from its first line, and each interrupt that was answered returns its answer.
+          const allowed = new Map<string, boolean>();
+          for (const call of calls) {
+            if (!ctx.tools.needsPermission(call.name)) continue;
+            const request: PermissionRequest = { tool: call.name, input: call.input };
+            allowed.set(call.id, (await ctx.interrupt(request, call.id)) === true);
+          }
+          // #endregion ask
+
+          // #region run-tools
+          const results: ChatMessage[] = [];
+          const changed: string[] = [];
+          for (const call of calls) {
+            if (allowed.get(call.id) === false) {
+              results.push({ role: 'tool', toolCallId: call.id, content: 'The user did not allow this tool call.' });
+              continue;
+            }
+            let content: string;
+            try {
+              content = await runTool(ctx, call, () => ctx.tools.run(call.name, call.input), {
+                captureIO: true,
+              });
+              if (ctx.tools.changesFile(call.name)) changed.push((call.input as { path: string }).path);
+            } catch (error) {
+              // A failed tool is not a failed run. Tell the model, so it can try something else.
+              content = `Error: ${error instanceof Error ? error.message : String(error)}`;
+            }
+            results.push({ role: 'tool', toolCallId: call.id, content });
+          }
+          // #endregion run-tools
+          // #region action-return
+          return {
+            messages: results,
+            changedFiles: [...new Set([...state.changedFiles, ...changed])],
+          };
+          // #endregion action-return
+        },
+      })
+      .next('think'),
+      // #endregion action
+  );
+
+// #region agent
+export const AGENT_ID = 'coding-agent';
+
+/**
+ * Creates the agent for one project folder and one model. Its sessions are saved in `store`.
+ * `extraTools` are added to the built-in file tools.
+ */
+export function createCodingAgent(root: string, store: SessionStore, model: LLM, extraTools: Toolbox[] = []) {
+  const tools = mergeTools(createTools(root), ...extraTools);
+  return createAgent(AGENT_ID, harness.store({ session: store }), {
+    model,
+    tools,
+    images: createImageStore(root),
+  });
+}
+// #endregion agent

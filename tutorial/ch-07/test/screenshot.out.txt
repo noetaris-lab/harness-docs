@@ -1,0 +1,6 @@
+[session] new session session-1
+> The total in the cart is wrong, see @shots/cart-total.png
+[image] attached shots/cart-total.png
+[tool] read_file {"path":"src/cart.ts"}
+
+The screenshot shows $16.00 for 2 x $12.00 + $4.00. `total` ignores the quantity (src/cart.ts line 12).
