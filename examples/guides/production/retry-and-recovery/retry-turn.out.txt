@@ -1,0 +1,5 @@
+attempt 2 after: the mail server is down (try 1)
+attempt 3 after: the mail server is down (try 2)
+signal: done
+log: ["request received","prepared","sent"]
+prepare ran 1x, send ran 3x

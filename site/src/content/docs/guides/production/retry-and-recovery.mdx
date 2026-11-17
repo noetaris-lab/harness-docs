@@ -1,0 +1,99 @@
+---
+title: Retry & recovery
+description: Decide where to retry in a harness agent - a model call, a step, or a whole turn - and what is safe to repeat.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to make an agent get past failures that go away by themselves: a model that is overloaded for a moment, a network hiccup, a service that restarts.
+
+## Three places to retry
+
+| Retry | Where | Good for | Repeats |
+|---|---|---|---|
+| A model call | In a wrapper around the model | Short failures of the provider | One call |
+| A step | In the loop, with a route | A step with its own way to recover | One step |
+| A turn | In the code that calls `agent.run` | Everything else, also after a restart | The step that failed, and what comes after |
+
+Start at the top. The closer to the failure you retry, the less work is repeated.
+
+## Retry a model call
+
+Most failures of an agent are failed model calls, and most of those pass in a second. Wrap the model, so that every step gets retries without knowing it:
+
+<Snippet file="tutorial/ch-10/src/resilient.ts" region="retry" title="resilient.ts" />
+
+Not every error is worth a second try:
+
+<Snippet file="tutorial/ch-10/src/resilient.ts" region="retryable" title="resilient.ts" />
+
+| Error | Retry? |
+|---|---|
+| Server errors (5xx), a dropped connection, a timeout | yes |
+| Too many requests (429) | yes, with a wait |
+| A wrong request (other 4xx): bad key, unknown model, invalid input | no: the answer will be the same |
+| The run was stopped | no: retrying would work against the stop |
+
+Give each call a time limit as well. Without one, a call that hangs is never retried, because it never fails:
+
+<Snippet file="tutorial/ch-10/src/resilient.ts" region="timeout" title="resilient.ts" />
+
+Put the time limit inside the retry: `withRetry(withTimeout(model, ms))`. Each attempt then gets its own limit.
+
+## Retry a step in the loop
+
+A step can decide for itself what a failure means. With `optin: '$error'` its route also runs when the step threw, and can send the run around again:
+
+<Snippet file="examples/concepts/error-handling/levels.ts" region="route" title="levels.ts" />
+
+Use this when the retry needs logic: a limit that depends on the state, a different path after the second failure, a cheaper model for the last try.
+
+Remember that the failed attempt's update is not applied. Count attempts in a step that does succeed, as the sample does.
+
+## Retry a turn
+
+When a step throws and nothing in the loop handles it, the run ends with `$error`. With a session store, nothing is lost: the session is saved as paused at the step that failed. Running the session again runs that step again.
+
+So the caller can retry the turn:
+
+<Snippet file="examples/guides/production/retry-and-recovery/retry-turn.ts" region="retry-turn" title="retry-turn.ts" />
+
+<Output file="examples/guides/production/retry-and-recovery/retry-turn.out.txt" />
+
+The sample agent has two steps, and the second failed twice. Read the last line: `prepare` ran once. Each retry continued at `send`, the step that had failed.
+
+Two things make this safe.
+
+**The same `requestId` for every attempt.** With it, the turn's input is merged once. Without it, each attempt would be a new request and would add its input again.
+
+**The session store.** It holds what the finished steps did. Without a store, a retry starts the turn from the beginning.
+
+### What a retry must not repeat
+
+A retried step runs again from its first line. If the step sent a mail and then failed, the retry sends the mail again.
+
+| The step | A retry is |
+|---|---|
+| only reads, or calls a model | safe |
+| writes the same value to the same place | safe |
+| sends, charges, creates, appends | unsafe, unless the step checks first whether it already did it |
+
+Make such a step small, so that its one effect is the last thing it does. Or give the outside system an idempotency key that you keep in the state.
+
+### What not to retry
+
+- **`SessionPendingInterruptError`.** The session waits for a person. Answer the question.
+- **A rejected run.** A promise that rejects means a mistake in the loop definition, such as an unknown signal. Fix the code.
+- **`SessionBusyError`.** This is worth a retry, but it is not a failure of the turn: another process is working on the session. Wait and ask again. With the same `requestId` you then get that process's result.
+
+## After a crash
+
+A retry needs something that is still alive to do it. When the process itself dies, that is the sender of the request, a queue, or a job of your own. With `checkpoint: 'step'` the turn then continues at the step that was running, not at the start.
+
+## A checklist
+
+1. Wrap every model in a time limit and a retry.
+2. Use a session store, and send a `requestId` with each request.
+3. Let the caller, a client or a queue, retry a failed turn with the same `requestId`.
+4. Look at each step that has an effect outside the store, and make that effect safe to repeat.
