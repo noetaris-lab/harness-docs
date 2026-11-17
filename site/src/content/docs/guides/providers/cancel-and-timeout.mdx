@@ -1,0 +1,73 @@
+---
+title: Cancel & time out LLM calls
+description: End a model call when a run is stopped, give a call or a whole turn a time limit, and tell a stop from a timeout.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to keep model calls from running longer than you want: when the person cancels, when one call is too slow, and when a whole turn must finish in time.
+
+## Pass a signal with every call
+
+A model call takes an `AbortSignal`. When the signal aborts, the adapter closes the request and `invoke` rejects.
+
+The harness does not pass a signal for you. Your step does, and it can join several:
+
+<Snippet file="examples/guides/providers/cancel-and-timeout/timeouts.ts" region="step" title="timeouts.ts" />
+
+- `ctx.signal` aborts when the run is stopped.
+- `AbortSignal.timeout(ms)` aborts by itself after `ms` milliseconds.
+- `AbortSignal.any([...])` aborts when the first of them does.
+
+## Tell a stop from a timeout
+
+Both end the call with a rejection. They mean different things, and the step can tell them apart:
+
+| What happened | `ctx.signal.aborted` | The error's `name` | A good reaction |
+|---|---|---|---|
+| The run was stopped | `true` | `AbortError` | End the turn quietly. |
+| The call hit its time limit | `false` | `TimeoutError` | Try again, use another model, or tell the person. |
+| Anything else | `false` | another name | Let it fail. |
+
+The step above turns the first two into values in the state, and the route makes signals of them. The caller then sees `stopped` or `timeout` as the signal of the outcome, not an error to pick apart.
+
+Check `ctx.signal.aborted` first. It is the one sure sign that the run itself was stopped.
+
+## Stop a run
+
+To cancel from outside, for example from a cancel button, call `stop()` on the handle of the run:
+
+<Snippet file="examples/guides/providers/cancel-and-timeout/timeouts.ts" region="stop" title="timeouts.ts" />
+
+`stop()` ends the run at the next step boundary, and it aborts `ctx.signal`, which cuts a call that listens to it.
+
+## Give a whole turn a deadline
+
+A time limit on a call does not limit a turn with many calls. For a deadline on the turn, pass a signal in the resources of `agent.run`:
+
+<Snippet file="examples/guides/providers/cancel-and-timeout/timeouts.ts" region="deadline" title="timeouts.ts" />
+
+When this signal aborts, the run is stopped, in the same way as with `stop()`.
+
+:::note[Current limit]
+The `signal` resource is followed by runs started with `agent.run`. A run continued with `resume` does not follow it. There, use `stop()` on the handle that `resume` returned, for example from a timer.
+:::
+
+## The four cases
+
+The same slow model, 200 ms for a call, in four situations:
+
+<Output file="examples/guides/providers/cancel-and-timeout/timeouts.out.txt" />
+
+## Test it
+
+The mock adapters help with both checks. `lastOptions` shows what the step passed, and `latencyMs` makes the mock slow:
+
+<Snippet file="examples/guides/providers/cancel-and-timeout/timeouts.test.ts" region="test" title="timeouts.test.ts" />
+
+## What a cancelled call costs
+
+Cancelling frees your process at once. It does not promise that the provider stopped working or will not bill for the call. Choose time limits that real calls rarely hit.
+
+For what happens to the session after a stop, read [Cancellation](../../../concepts/cancellation/).

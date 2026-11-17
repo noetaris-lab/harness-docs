@@ -1,0 +1,4 @@
+limit of 1000 ms on a 200 ms call: signal done
+limit of 50 ms on a 200 ms call:   signal timeout
+stop() after 50 ms:                signal stopped
+a deadline of 50 ms for the turn:  signal stopped
