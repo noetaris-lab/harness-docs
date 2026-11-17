@@ -1,0 +1,66 @@
+---
+title: System prompts
+description: Give a model its system prompt from a harness step - as a string or in blocks, with a fixed part first for the prompt cache.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+
+This guide shows where the system prompt goes, and how to build one that has a fixed part and a changing part.
+
+## Pass it with the call
+
+The system prompt is the `system` option of `invoke`. It is not a message, and the contract has no `system` role.
+
+<Snippet file="examples/guides/providers/system-prompts/system.ts" region="string" title="system.ts" />
+
+The harness adds nothing to it. What you pass is what the model gets.
+
+Each adapter sends the prompt in the place its provider has for it:
+
+| Provider | Where the system prompt goes |
+|---|---|
+| Anthropic | The `system` field of the request |
+| OpenAI | A developer message at the start |
+| Gemini | The system instruction of the request |
+| Ollama | A first message with the role `system` |
+
+Because it is an option of the call, each step can use its own prompt, and one agent can have several.
+
+## Give the prompt to the agent
+
+A prompt that is typed into a step is fixed for every agent built on that harness. To let agents differ, make the prompt a provider:
+
+| Where the prompt comes from | Use |
+|---|---|
+| A constant in the step | One agent, one prompt. |
+| `provide('prompt', required())` | Several agents on one harness, each with its own prompt. |
+| A state field or a `runtime()` provider | A prompt that depends on the session or the request. |
+
+The tutorial moves its prompt from a constant to a `required()` provider in [chapter 8](../../../tutorial/ch-08/).
+
+## A prompt in parts
+
+`system` can also be a list of text blocks. Use that when part of the prompt is the same for everyone and part of it changes:
+
+<Snippet file="examples/guides/providers/system-prompts/system.ts" region="blocks" title="system.ts" />
+
+Two reasons to split it this way.
+
+**Order.** A provider's prompt cache matches a request from its start. If the customer's name were in the first sentence, no two customers could share a cache entry. With the fixed part first, all of them share it.
+
+**The mark.** `cachePoint: true` on the last fixed block tells providers that cache on request where the reusable part ends. Providers that cache by themselves ignore the mark, so it is safe to leave in.
+
+## What to keep out
+
+A cache entry is reused only when the text before the mark is exactly the same. Keep these out of the fixed part:
+
+- the current date or time;
+- ids, counters and anything random;
+- the user's name and other per-request facts;
+- lists whose order can change from call to call.
+
+Put them in the changing part, or in a message.
+
+## Empty and missing prompts
+
+Without the `system` option, no system prompt is sent. An empty string is not the same as no option: some adapters then send an empty system prompt. Leave the option out when you have nothing to say.
