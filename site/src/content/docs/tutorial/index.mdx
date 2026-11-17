@@ -1,15 +1,40 @@
 ---
 title: Build a coding agent
-description: A tutorial in 16 chapters. You build a small coding agent, from a chat program in the terminal to workers in containers.
+description: A tutorial in 16 chapters. You build a small coding agent, from a chat program in the terminal to workers in containers that survive a crash.
 sidebar:
   label: Overview
 ---
 
-This tutorial builds one project from start to finish: a small coding agent, like a mini version of the coding assistants you may already use. Each chapter adds one ability and introduces the part of the harness that makes it possible.
+This tutorial builds one project from start to finish: a small coding agent, a mini version of the coding assistants you may already use. Each chapter adds one ability, and introduces the part of the harness that makes it possible.
 
-You need the setup from [Installation](../getting-started/installation/) and basic TypeScript. You do not need to know anything about agents.
+It is for developers who want to learn the harness by using it. You need basic TypeScript. You do not need to know anything about agents.
 
-## Chapters
+## What you build
+
+| After | The agent can |
+|---|---|
+| Part I | Read and edit the files of a project, remember a session, ask before it changes something, use tools from MCP servers, and look at screenshots. |
+| Part II | Hand work to helper agents, and run several of them at the same time. |
+| Part III | Survive failures, be tested without a model, be traced, use the prompt cache, and be debugged step by step. |
+| Part IV | Run as workers behind webhooks, with sessions in PostgreSQL, and finish a turn after one worker dies. |
+
+## Before you start
+
+- Do [Installation](../getting-started/installation/) and [Your first agent](../getting-started/first-agent/). The tutorial starts where they end.
+- Have one model provider ready. The commands on these pages use [Ollama](https://ollama.com), which is free and runs on your machine. Any provider works, because the agent never names one.
+- For chapter 12 and for Part IV you need Docker.
+
+A small model is enough for most chapters. Two chapters need more from the model, and they say so: chapter 7 needs a model that reads images, and chapter 9 needs one that can ask for several tools in one message.
+
+## How the chapters work
+
+Every chapter has the same shape: what you build, the steps, how to run it, and what happened. A chapter changes as little as possible of the code before it, so you can follow the agent as it grows.
+
+Each chapter also has a folder with its finished code, `tutorial/ch-01` to `tutorial/ch-16` in the docs repository. A folder is a complete project with tests. The sessions and outputs shown on these pages are written by those tests, with a scripted model in place of a real one. With a real model your words will differ, and the flow will be the same.
+
+## Part I — Coding agent on the CLI
+
+One agent in your terminal. By the end it is a useful tool.
 
 1. [Your first coding agent](./ch-01/) — a harness with one step, a model from the environment, a system prompt.
 2. [Reading code](./ch-02/) — tools, the think-action loop, progress events.
@@ -18,12 +43,27 @@ You need the setup from [Installation](../getting-started/installation/) and bas
 5. [Ask before acting](./ch-05/) — interrupts, resume and step replay, stopping a turn.
 6. [Extending with MCP](./ch-06/) — MCP servers as a second source of tools.
 7. [Screenshots of bugs](./ch-07/) — image input, pointers in state, model input built at call time.
+
+## Part II — Multiple agents
+
+The agent gets help. Helper agents keep its own conversation small, and a fork lets them work in parallel.
+
 8. [Specialist agents](./ch-08/) — sub agents, one harness for several agents, passing a pause up.
 9. [Working in parallel](./ch-09/) — fork and join, one state field per branch, pauses inside a fork.
+
+## Part III — Making it reliable
+
+Still on the command line. These chapters add nothing the agent can do, and everything you need before you trust it.
+
 10. [When things break](./ch-10/) — time limits, retries, a fallback provider, an error step.
 11. [Writing tests](./ch-11/) — mock models, route and step tests, a mock observer, tests of the whole program.
 12. [Looking inside](./ch-12/) — observers, OpenTelemetry tracing, a turn in Jaeger.
 13. [Paying less](./ch-13/) — prompt caching, cache options per provider, token counts, an observer of your own.
 14. [Debugging a bad run](./ch-14/) — recording, playback and step-by-step debugging with the harness CLI.
+
+## Part IV — Headless in production
+
+The agent leaves the terminal. Everything runs on your machine with docker-compose: PostgreSQL, the workers, and a small stand-in for GitHub.
+
 15. [Running headless](./ch-15/) — a webhook worker, request ids, approval by comment, sessions in PostgreSQL.
 16. [Many workers](./ch-16/) — claims, checkpoints, keep-alive, fencing, a worker stopped mid-turn.

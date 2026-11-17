@@ -73,7 +73,9 @@ Calling a helper is calling `agent.run` inside a step. Three details make it cor
 
 **A stable session id.** The helper's session id is built from the caller's session id and the tool call id. When the step runs again, it finds the same helper session.
 
-**The call is idempotent.** Idempotent means: doing it twice has the same effect as doing it once. The function first asks for the status of the helper's session. If the helper has finished, it returns the saved report and runs nothing. Remember from chapter 5 that a resumed step runs again from its first line.
+**The call is idempotent.** Idempotent means: doing it twice has the same effect as doing it once.
+
+The function first asks for the status of the helper's session. If the helper has finished, it returns the saved report and runs nothing. Remember from chapter 5 that a resumed step runs again from its first line.
 
 **The pause is passed up by hand.** When a helper pauses, its `agent.run` does not throw. It returns with the signal `$interrupt`. The harness does not pause the caller for you. The step must do it:
 

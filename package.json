@@ -10,8 +10,9 @@
     "typecheck": "node scripts/typecheck.mjs",
     "test": "vitest run",
     "build": "pnpm --filter ./site build",
-    "verify": "pnpm typecheck && pnpm test && pnpm build",
-    "diagrams": "node scripts/diagrams.mjs"
+    "verify": "pnpm typecheck && pnpm test && pnpm style && pnpm build",
+    "diagrams": "node scripts/diagrams.mjs",
+    "style": "node scripts/check-style.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

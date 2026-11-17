@@ -39,7 +39,9 @@ A user message can carry images directly. Its `content` can be a list of blocks,
 | Text | `type: 'text'`, `text` |
 | Image | `type: 'image'`, `data` (base64, no `data:` prefix), `mediaType` (for example `image/png`) |
 
-You could store such a message in `messages`. It would work, and it would cost a lot. The session store saves the whole state after every run, and each saved run keeps the state at its start and at its end. A phone photo is 1 to 3 MB as base64. One photo in a session of ten runs is written about twenty times.
+You could store such a message in `messages`. It would work, and it would cost a lot.
+
+The session store saves the whole state after every run, and each saved run keeps the state at its start and at its end. A phone photo is 1 to 3 MB as base64. One photo in a session of ten runs is written about twenty times.
 
 The harness never looks inside your state, so it cannot move the picture somewhere else for you. The rule is yours to follow: **keep a pointer in the state, and read the bytes when you call the model.**
 

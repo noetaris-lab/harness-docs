@@ -87,7 +87,9 @@ The two cache fields are parts of `inputTokens`, not extra tokens. They can be a
 
 ## Step 4: Add up the counts with an observer
 
-You could read `usage` in the step `think`. But the helper agents call models too, in their own runs. An observer sees them all. In chapter 12 you used an observer from a package. This time write one. Create `src/usage.ts`:
+You could read `usage` in the step `think`. But the helper agents call models too, in their own runs. An observer sees them all.
+
+In chapter 12 you used an observer from a package. This time write one. Create `src/usage.ts`:
 
 <Snippet file="tutorial/ch-13/src/usage.ts" region="meter" title="src/usage.ts" />
 

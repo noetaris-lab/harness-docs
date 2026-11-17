@@ -16,7 +16,9 @@ A turn can take thirty seconds. Where does the time go? Which step ran, how ofte
 
 ![The Jaeger trace view of one turn: a root span for the agent, a span for each step, one for each model call and one for the tool call, with their durations.](../../../../../tutorial/ch-12/jaeger-trace.png)
 
-This is one turn of the agent in Jaeger, a free tracing tool. Each bar is a **span**: a piece of work with a start and an end. The spans of one turn form one **trace**. The two long bars are the two model calls. Everything else took a few milliseconds.
+This is one turn of the agent in Jaeger, a free tracing tool. Each bar is a **span**: a piece of work with a start and an end. The spans of one turn form one **trace**.
+
+The two long bars are the two model calls. Everything else took a few milliseconds.
 
 ```mermaid
 flowchart TD

@@ -59,7 +59,9 @@ The agent options take all of it. In `src/worker.ts`:
 
 ### What a claim is
 
-You did not write code for claims. With a store that supports them, such as `PostgresSessionStore`, every run first claims its session. A claim says "this worker has this session until this time". It has a lifetime, the claim TTL: 30 seconds by default, or the value of `HARNESS_CLAIM_TTL_MS`. A claim is released when the run ends, and it runs out by itself when the worker dies.
+You did not write code for claims. With a store that supports them, such as `PostgresSessionStore`, every run first claims its session. A claim says "this worker has this session until this time".
+
+It has a lifetime, the claim TTL: 30 seconds by default, or the value of `HARNESS_CLAIM_TTL_MS`. A claim is released when the run ends, and it runs out by itself when the worker dies.
 
 A run that finds the session claimed by another worker does not start. It ends at once with `$error`, and the error is a `SessionBusyError`.
 
@@ -124,7 +126,9 @@ The store shows the same story. This is the session's table after the run, one r
 
 <Output file="tutorial/ch-16/test/runs.out.txt" title="session_runs" />
 
-Rows 0 to 3 are checkpoints of `worker-a`. `next_step` is where a run would continue. Row 3 says `think`: that is where `worker-b` started. Rows 5 and 6 are the pause on your question and your answer. Row 10 is the end of the turn.
+Rows 0 to 3 are checkpoints of `worker-a`. `next_step` is where a run would continue. Row 3 says `think`: that is where `worker-b` started.
+
+Rows 5 and 6 are the pause on your question and your answer. Row 10 is the end of the turn.
 
 When you are done:
 

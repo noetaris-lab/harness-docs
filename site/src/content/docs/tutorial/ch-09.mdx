@@ -32,7 +32,9 @@ The step `delegate` becomes a **fork** with three **branches**. Each branch runs
 
 You could start three helpers with `Promise.all` inside the step `delegate`. It works until one of them pauses. Then the whole step pauses, and after your answer the whole step runs again.
 
-Chapter 8 made that safe: a helper that finished is not run twice. But the harness can do better. In a fork, each branch is saved on its own. When the run resumes, **only the paused branches run again**. A branch that finished keeps its result.
+Chapter 8 made that safe: a helper that finished is not run twice. But the harness can do better.
+
+In a fork, each branch is saved on its own. When the run resumes, **only the paused branches run again**. A branch that finished keeps its result.
 
 A fork also shows in the state what belongs to which branch, which matters as soon as branches do more than one thing.
 

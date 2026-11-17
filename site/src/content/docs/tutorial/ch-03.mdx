@@ -76,7 +76,9 @@ Put the merge rule in the reducer, not in the steps. Then every step can return 
 
 <Snippet file="tutorial/ch-03/src/agent.ts" region="think" title="src/agent.ts" />
 
-The step returns two fields in one update. The route can now give three answers. When the model wants tools but the turn has used all its rounds, it returns `too_many_rounds`, and `.on('too_many_rounds').end()` ends the run. A small model can get stuck asking for the same tool again and again. This limit makes sure the run always ends.
+The step returns two fields in one update. The route can now give three answers.
+
+When the model wants tools but the turn has used all its rounds, it returns `too_many_rounds`, and `.on('too_many_rounds').end()` ends the run. A small model can get stuck asking for the same tool again and again. This limit makes sure the run always ends.
 
 Add the limit above the harness:
 
