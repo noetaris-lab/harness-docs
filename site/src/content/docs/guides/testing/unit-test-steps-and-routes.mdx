@@ -1,0 +1,87 @@
+---
+title: Unit-test steps & routes
+description: Test one step or one route of a harness agent on its own, with runStep and runRoute - inputs, results, questions, effects and errors.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+
+A step is a function of the state and its resources. A route is a function of the state. Both can be tested alone, without running the agent. This guide shows how, with `@noetaris/harness-testing`.
+
+```sh
+pnpm add -D @noetaris/harness-testing
+```
+
+## The agent under test
+
+The samples test a support agent with four steps. Note two things that make it easy to test:
+
+<Snippet file="examples/guides/testing/triage.ts" region="harness" title="triage.ts" />
+
+- **The harness is exported**, not only the agent. `runStep` and `runRoute` take the harness.
+- **Everything with an effect is a resource.** The model and `sendMail` come through `ctx`, so a test can give other ones.
+
+## Test a step
+
+`runStep` runs one step by name. You give the resources as `slots` and the state the step should see:
+
+<Snippet file="examples/guides/testing/steps-and-routes.test.ts" region="step" title="triage.test.ts" />
+
+You pass only the state keys the step reads. The result holds what the step returned, as `state`. It is the step's **update**, not the whole state after it.
+
+`runStep` always resolves. Exactly one of `state`, `interrupted` and `error` is set:
+
+| Field | Set when |
+|---|---|
+| `state` | The step returned. This is its update. |
+| `interrupted` | The step asked a question that had no answer. |
+| `error` | The step threw. |
+| `events` | Always: every event the step emitted, in order. |
+
+## Test a route
+
+`runRoute` calls the route of a step with a state, and returns the signal:
+
+<Snippet file="examples/guides/testing/steps-and-routes.test.ts" region="route" title="triage.test.ts" />
+
+Routes are cheap to test and easy to get wrong. Test every branch, and the values at the borders.
+
+`runRoute` returns the signal the route gave, not the step that the loop goes to next. Which step follows a signal is part of the loop, and an end-to-end test covers it.
+
+## Test a step that asks a question
+
+Without an answer, the step pauses and the result holds the question. With `interruptResponses`, the step gets its answer and runs to its end:
+
+<Snippet file="examples/guides/testing/steps-and-routes.test.ts" region="interrupt" title="triage.test.ts" />
+
+So one step gives you three tests: the question itself, and what the step does with each answer.
+
+## Test effects and events
+
+Give the step a fake for each resource with an effect, and check what the fake was called with:
+
+<Snippet file="examples/guides/testing/steps-and-routes.test.ts" region="effects" title="triage.test.ts" />
+
+`events` has the step's own events from `ctx.emit`, and the `tool.call` and `tool.result` events of `runTool`.
+
+## Test a failure
+
+A step that throws does not make `runStep` reject. The error is in the result:
+
+<Snippet file="examples/guides/testing/steps-and-routes.test.ts" region="error" title="triage.test.ts" />
+
+`runStep` and `runRoute` throw only for a mistake in the test itself: a step that does not exist, or a step without the function you asked for.
+
+<Snippet file="examples/guides/testing/steps-and-routes.test.ts" region="mistakes" title="triage.test.ts" />
+
+## What a step test does not cover
+
+- **Reducers.** The result is the update. How it merges into the state is tested with a run.
+- **The path.** Which step follows which is tested with a run.
+- **Observers.** There is none in `runStep`. `ctx.within` just runs its function.
+- **The store.** Nothing is saved.
+
+For those, read [End-to-end tests](../end-to-end-tests/).
+
+## Other values of `ctx`
+
+`runStep` fills `ctx.sessionId`, `ctx.agentId`, `ctx.runId` and `ctx.signal` with test values. Pass your own in the options when the step reads them, for example an aborted `signal` to test how a step reacts to a stop.
