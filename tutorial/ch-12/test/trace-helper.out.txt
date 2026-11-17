@@ -3,8 +3,6 @@ invoke_agent coding-agent
     chat mock
   harness.step action
   harness.step delegate
-    harness.branch helper2
-      harness.step ask2
     harness.branch helper1
       harness.step ask1
         invoke_agent explorer
@@ -22,6 +20,8 @@ invoke_agent coding-agent
           harness.step collect
           harness.step think
             chat mock
+    harness.branch helper2
+      harness.step ask2
     harness.branch helper3
       harness.step ask3
   harness.step collect
