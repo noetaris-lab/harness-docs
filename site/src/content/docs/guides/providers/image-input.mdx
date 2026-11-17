@@ -1,0 +1,60 @@
+---
+title: Image input
+description: Send images to a model from a harness agent - content blocks, accepted types per provider, and keeping image bytes out of the session state.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+
+This guide shows how to give a model an image, for example a screenshot or a photo, and how to do it without making your sessions large.
+
+## Send an image
+
+A user message can be a list of content blocks. An image is one block: its bytes as base64 text, and its media type.
+
+<Snippet file="examples/guides/providers/image-input/images.ts" region="block" title="images.ts" />
+
+Put the block next to a text block in a user message:
+
+<Snippet file="examples/guides/providers/image-input/images.ts" region="ask" title="images.ts" />
+
+The same message works with every adapter. Each one turns the block into its provider's own format.
+
+| Field | Value |
+|---|---|
+| `type` | `'image'` |
+| `data` | The file's bytes as base64. No `data:` prefix. |
+| `mediaType` | The MIME type, for example `image/png`. |
+| `cachePoint` | Optional. Marks the end of a part of the request that will be sent again. |
+
+## What each provider accepts
+
+| Provider | Accepted types | A type that is not accepted |
+|---|---|---|
+| Anthropic | `image/jpeg`, `image/png`, `image/gif`, `image/webp` | The adapter throws before the request is sent. |
+| OpenAI | `image/jpeg`, `image/png`, `image/gif`, `image/webp` | The adapter throws before the request is sent. |
+| Ollama | `image/jpeg`, `image/png`, `image/webp`, `image/bmp` | The adapter throws before the request is sent. |
+| Gemini | The adapter passes any type on. | Gemini decides. |
+
+`image/png`, `image/jpeg` and `image/webp` are safe everywhere. The match is exact: `image/PNG` is not `image/png`.
+
+The model must be able to read images. With Ollama, a text-only model does not report an error. It ignores the image, and its answer may be invented.
+
+## Keep the bytes out of the state
+
+Images are large. A photo is 1 to 3 MB as base64. If a message with an image is part of the session state, the session store writes those bytes with every run, and it keeps them twice for each run: in the state at the start and in the state at the end.
+
+So keep a pointer in the state, and build the image block when you call the model:
+
+<Snippet file="examples/guides/providers/image-input/images.ts" region="pointers" title="images.ts" />
+
+In the step that calls the model, turn the stored messages into model messages, and pass those to `invoke`. The state keeps the small form. The model gets the full form, for the length of one call.
+
+The pointer can be a file path, as here, or an id in object storage or a database. What matters is that the state holds the pointer and not the bytes.
+
+The tutorial builds this into a full agent in [chapter 7](../../../tutorial/ch-07/).
+
+## Limits
+
+- **Input only.** The contract has images in user messages. Models cannot return images through it.
+- **Position of images.** Ollama takes the text and the images of a message as two lists, so the place of an image between pieces of text is not kept there.
+- **Cost.** An image counts as input tokens on every call that includes it, like the rest of the conversation.
