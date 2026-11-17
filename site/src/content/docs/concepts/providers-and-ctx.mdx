@@ -41,10 +41,10 @@ Each key of `Ctx` is a **slot**. A **provider** says where the value of a slot c
 
 ```mermaid
 flowchart TD
-  H["harness.provide('clock', value)"] --> C[ctx of every step]
-  A["createAgent(id, harness, { greeting })"] --> C
-  R["agent.run(input, { user })"] --> C
-  F[The harness itself: agentId, sessionId, signal, ...] --> C
+  H["The harness<br/>provide('clock', value)"] --> A["createAgent<br/>adds required() values"]
+  A --> R["agent.run<br/>adds runtime() values"]
+  R --> F["The harness itself adds<br/>agentId, sessionId, signal, ..."]
+  F --> C[ctx of every step]
 ```
 
 A step does not know which of these gave it a value. It reads `ctx.greeting` and `ctx.user`. That is the point: you can move a slot from one kind to another without touching a step.
