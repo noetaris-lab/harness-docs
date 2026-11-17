@@ -1,0 +1,54 @@
+import { createAgent, createHarness, field } from '@noetaris/harness';
+import { InMemorySessionStore } from '@noetaris/harness-store';
+
+// #region schema
+const harness = createHarness()({
+  // A reducer: an update is merged into the value. Here it is appended.
+  notes: field<string[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }),
+  // A reducer can be any merge rule. This one keeps the larger number.
+  highest: field<number>({ default: () => 0, reduce: (current, update) => Math.max(current, update) }),
+  // No reducer: an update replaces the value.
+  status: field<string>({ default: () => 'new' }),
+  // No default: the value is undefined until something sets it.
+  owner: field<string | undefined>(),
+})
+  // #endregion schema
+  .store({ session: new InMemorySessionStore() })
+  // #region steps
+  .loop((l) =>
+    l
+      .start()
+      .step('first', {
+        // A step returns only the fields it wants to change.
+        run: () => ({ notes: ['first ran'], highest: 5, status: 'working' }),
+      })
+      .step('second', {
+        run: (state) => ({
+          // The step sees the merged state: one note so far.
+          notes: [`second saw ${state.notes.length} note`],
+          // 3 is lower than 5, so the reducer keeps 5.
+          highest: 3,
+          status: 'done',
+        }),
+        route: () => 'finished',
+      })
+      .on('finished')
+      .end(),
+  );
+// #endregion steps
+
+// #region run
+export async function main(): Promise<void> {
+  const agent = createAgent('notes', harness, {});
+  const show = (label: string, state: Record<string, unknown>) =>
+    console.log(`${label}: ${JSON.stringify({ notes: state.notes, highest: state.highest, status: state.status, owner: state.owner })}`);
+
+  // Turn 1. The input is merged like a step update: `notes` through its reducer.
+  const first = await agent.run({ notes: ['from the input'], owner: 'ana' }, { sessionId: 's1' });
+  show('after turn 1', first.state);
+
+  // Turn 2 on the same session starts from the saved state, with the new input merged in.
+  const second = await agent.run({ notes: ['second turn'], highest: 9 }, { sessionId: 's1' });
+  show('after turn 2', second.state);
+}
+// #endregion run

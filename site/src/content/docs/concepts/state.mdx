@@ -1,0 +1,117 @@
+---
+title: State
+description: How a harness keeps state - fields, defaults and reducers, how updates and turn inputs are merged, and the fields the harness owns.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains the state of a run: what it is, who may change it, and how changes are merged. Read it when you design the fields of an agent, or when a value is not what you expected after a step.
+
+## One object, changed only by updates
+
+The state is one plain object. Every step reads it. No step changes it directly.
+
+A step's `run` function returns an **update**: an object with only the fields the step wants to change. The harness merges the update into the state, field by field, and gives the result to the next step.
+
+```mermaid
+flowchart TD
+  S1[State before the step] --> R["run(state, ctx)"]
+  R -->|update: some fields| M[Harness merges, field by field]
+  S1 --> M
+  M --> S2[State after the step]
+  S2 --> RT["route(state)"]
+```
+
+The step returns a small object, and the harness builds the next state from it. The route sees the state after the merge.
+
+Because of this, every change to the state passes through one place. That place can save the state, record the update, show it in a debugger, and merge the work of parallel branches.
+
+## Fields
+
+You declare the state when you create the harness, one `field` for each key. The harness works out the state type from the declaration, so steps and routes are fully typed.
+
+<Snippet file="examples/concepts/state/fields.ts" region="schema" title="fields.ts" />
+
+A field can have two functions:
+
+| Function | When it is called | If it is missing |
+|---|---|---|
+| `default()` | When a session starts and the input has no value for the field | The field is `undefined` until something sets it. |
+| `reduce(current, update)` | Each time an update has the field | The update replaces the value. |
+
+`default` is a function, not a value, so each session gets its own array or object.
+
+## How an update is merged
+
+<Snippet file="examples/concepts/state/fields.ts" region="steps" title="fields.ts" />
+
+For each key in the update, the harness asks one question: does the field have a reducer?
+
+| Field | Reducer | The step returns | The state becomes |
+|---|---|---|---|
+| `notes` | append | `['first ran']` | the old notes, then `'first ran'` |
+| `highest` | keep the larger | `3` when the value is `5` | `5` |
+| `status` | none | `'done'` | `'done'` |
+
+A key that is not in the update is left as it is. To clear a field that has no reducer, return a new empty value for it.
+
+### When to use a reducer
+
+A reducer puts the merge rule in one place. Every step can then return only what is new, and no step can forget to keep the old values. Use one for a field that grows, such as a conversation.
+
+A reducer also means that no update can take anything away. If the caller must be able to reset a field, do not give it a reducer. The tutorial meets this in [chapter 4](../../tutorial/ch-04/).
+
+## The input of a run is an update too
+
+The first argument of `agent.run` is merged with the same rule.
+
+<Snippet file="examples/concepts/state/fields.ts" region="run" title="fields.ts" />
+
+<Output file="examples/concepts/state/fields.out.txt" />
+
+In turn 1 there is no saved state. Each field starts with its default, and the input is merged into that.
+
+In turn 2 the session exists. The run starts from the saved state, and the input is merged into it: `'second turn'` is appended to the notes, and `9` wins against the saved `5`. Then the loop runs again from its first step.
+
+So a field with a reducer keeps growing over the turns of a session, and a field without one holds what the last writer set. Choose with the lifetime of the value in mind.
+
+## Fields the harness owns
+
+Three fields are always part of the state. Their names start with `$`, and only the harness writes them.
+
+| Field | Holds | Steps use it to |
+|---|---|---|
+| `$error` | What the last failed step threw, or `null` | Read the error in an error step. |
+| `$interrupt` | The open question of a paused run, or `null` | Nothing, usually. Callers read it from the outcome. |
+| `$interruptResponses` | The answers given so far in this turn | Nothing. `ctx.interrupt` reads it for you. |
+
+A step can read these fields. If its update contains one of them, that key is ignored:
+
+<Snippet file="examples/concepts/state/framework-fields.ts" region="framework" title="framework-fields.ts" />
+
+<Output file="examples/concepts/state/framework-fields.out.txt" />
+
+They start fresh in each new turn.
+
+## What can be in the state
+
+With a session store, the state is saved after each run, and loaded again later, maybe by another process. Three rules follow.
+
+- **Keep it plain data.** Strings, numbers, booleans, arrays and plain objects survive every store. A class instance, a function, a `Map` or a `Date` may come back as something else, because most stores save JSON.
+- **Keep it small.** The whole state is written each time. Large values, such as images, belong somewhere else, with a pointer in the state. See [chapter 7](../../tutorial/ch-07/) of the tutorial.
+- **Keep connections out.** A database client or a model is not state. It reaches the steps through `ctx`.
+
+## Types at the edge
+
+Inside steps and routes, the state has the type you declared. At the edge of the agent it does not yet.
+
+:::note[Current limit]
+`agent.run` takes its input as `Record<string, unknown>`, and the `state` of an outcome has the same loose type. A wrong key in the input is not a type error, and you cast values you read from an outcome.
+:::
+
+## Why state works this way
+
+- **Updates can be saved and replayed.** A recorder stores each update, and a session can be rebuilt step by step from them.
+- **Parallel branches can be merged.** Each branch returns updates, and the join applies them with the same reducers.
+- **A paused step leaves no trace.** An update is applied only when `run` returns. A step that pauses or throws has changed nothing.

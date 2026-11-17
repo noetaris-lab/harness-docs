@@ -1,0 +1,3 @@
+signal: recovered
+log: ["recovered from: the disk is full"]
+framework fields in the outcome: $error, $interrupt, $interruptResponses
