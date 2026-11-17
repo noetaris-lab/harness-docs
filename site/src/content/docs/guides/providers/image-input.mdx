@@ -41,7 +41,7 @@ The model must be able to read images. With Ollama, a text-only model does not r
 
 ## Keep the bytes out of the state
 
-Images are large. A photo is 1 to 3 MB as base64. If a message with an image is part of the session state, the session store writes those bytes with every run, and it keeps them twice for each run: in the state at the start and in the state at the end.
+Images are large. A photo is 1 to 3 MB as base64. If a message with an image is part of the session state, the session store writes those bytes with every run. It keeps them twice for each run: in the state at the start and in the state at the end.
 
 So keep a pointer in the state, and build the image block when you call the model:
 

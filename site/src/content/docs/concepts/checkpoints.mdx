@@ -12,7 +12,7 @@ This page explains checkpoints: saving a session in the middle of a turn. Read i
 
 By default a session is saved when a run ends or pauses. While a turn is working, nothing of it is in the store.
 
-If the process dies in the middle, the turn is gone. The next attempt starts it again from the first step, and every step that had already finished runs a second time: the same model calls, the same tool calls, the same charge on a card.
+If the process dies in the middle, the turn is gone. The next attempt starts it again from the first step. Every step that had already finished runs a second time: the same model calls, the same tool calls, the same charge on a card.
 
 ```mermaid
 flowchart TD

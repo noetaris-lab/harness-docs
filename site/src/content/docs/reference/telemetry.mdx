@@ -51,7 +51,7 @@ A step's update and the state are never put on a span.
 
 ### Errors
 
-A step that failed, and a run or branch that ended with an error, get the status ERROR and `error.type`: the class name of the error, or `_OTHER` for a thrown value that is not an `Error`.
+A step that failed gets the status ERROR and `error.type`. So does a run or a branch that ended with an error. The value is the class name of the error, or `_OTHER` for a thrown value that is not an `Error`.
 
 `$interrupt`, `$stopped` and your own signals are not errors. A route that returns the string `$error` itself is not one either.
 
