@@ -1,0 +1,122 @@
+---
+title: Interrupts & replay
+description: How a step pauses a run to ask a question, how the run is resumed, why the step runs again from its first line, and how to write steps that are safe to replay.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains interrupts: the way a step stops a run to wait for something from outside, usually a person. Read it before you write a step that asks for approval, and whenever a step seems to do something twice.
+
+## A pause that is saved
+
+A step asks with `ctx.interrupt(prompt, id)`. The first time, the run pauses:
+
+- The run ends with the signal `$interrupt`. `agent.run` resolves. Nothing is thrown at the caller.
+- The prompt and the id are in the outcome, in `state.$interrupt`.
+- With a session store, the session is saved with the phase `paused`.
+
+Nothing waits in memory. No promise is pending, no timer runs, no process is needed. The answer can come after a second or after a month, from the same process or from another.
+
+To continue, the caller gives an answer for that id:
+
+| Call | Use it when |
+|---|---|
+| `handle.resume(answer, interruptId)` | You still have the handle that `agent.run` returned. |
+| `agent.resume(answer, sessionId, interruptId)` | You have only the session id: another process, or the same one later. Needs a session store. |
+
+The prompt and the answer can be any plain data. A prompt is often an object that a user interface can show: a question, a list of choices, a preview.
+
+## Resume replays the step
+
+This is the rule everything else follows from: **when a run is resumed, the step that asked runs again from its first line.**
+
+```mermaid
+sequenceDiagram
+  participant C as Caller
+  participant H as Harness
+  participant S as Step
+  C->>H: run
+  H->>S: run(state, ctx), first attempt
+  S-->>H: ctx.interrupt: no answer yet, pause
+  H-->>C: outcome: $interrupt
+  C->>H: resume(answer, id)
+  H->>S: run(state, ctx), second attempt
+  Note over S: ctx.interrupt returns the answer
+  S-->>H: update
+```
+
+The harness does not freeze the step in the middle and thaw it later. It cannot: a running JavaScript function cannot be saved to a database. So it saves the state before the step and the answers given so far, and runs the step again. This time `ctx.interrupt` finds an answer for its id and returns it.
+
+Two things follow.
+
+**A paused attempt changes nothing in the state.** A step's update is applied only when `run` returns. The first attempt never returned.
+
+**Everything before the interrupt runs twice.** Reading the state twice is harmless. Sending a mail twice is not.
+
+<Snippet file="examples/concepts/interrupts-and-replay/replay.ts" region="unsafe" title="replay.ts" />
+
+<Snippet file="examples/concepts/interrupts-and-replay/replay.ts" region="run" title="replay.ts" />
+
+The first half of the output is this step. The mail goes out twice:
+
+<Output file="examples/concepts/interrupts-and-replay/replay.out.txt" />
+
+## Writing steps that are safe to replay
+
+There are three ways, from simplest to most general.
+
+### Ask first
+
+Put every `ctx.interrupt` before the first side effect of the step. Then a paused attempt has done nothing, and the replay is free. This is enough for most approval steps: ask, then act.
+
+### Split the step
+
+If something must happen before the question, give it a step of its own:
+
+<Snippet file="examples/concepts/interrupts-and-replay/replay.ts" region="safe" title="replay.ts" />
+
+The second half of the output shows the result. When `refund` pauses, the step `notify` has already finished and its update is saved. A resume replays `refund` only.
+
+This is the general rule for step size: **a step that can pause should contain nothing that is unsafe to repeat.**
+
+### Make the effect safe to repeat
+
+Sometimes the effect and the question cannot be separated, for example when a step calls another agent that may pause. Then make the effect idempotent: before doing it, check whether it was already done, and reuse the result.
+
+The tutorial uses all three: ask first in [chapter 5](../../tutorial/ch-05/), split steps and an idempotent call in [chapter 8](../../tutorial/ch-08/).
+
+## Ids and several questions
+
+The id says which question an answer belongs to. A step can ask more than once:
+
+<Snippet file="examples/concepts/interrupts-and-replay/replay.ts" region="two" title="replay.ts" />
+
+<Output file="examples/concepts/interrupts-and-replay/two-questions.out.txt" />
+
+The step ran three times. Each attempt got one question further, because the answers of the earlier attempts were kept. The answers of a turn live in the state field `$interruptResponses`, and a new turn starts without them.
+
+Give each interrupt an id of your own. Without one, the harness numbers the calls of the step in order. That works until a replay takes a different path through the step, and an answer lands on the wrong question. An id built from your data, such as the id of the thing being approved, cannot be mixed up.
+
+## Finding the open question
+
+| Where | What it has | Use it when |
+|---|---|---|
+| `outcome.state.$interrupt` | The one open question of a plain pause: `{ interruptId, prompt }` | You just ran or resumed, and the loop has no fork. |
+| `agent.status(sessionId)` | `pendingInterrupts`: every open question, each with its id, prompt and step | Always works. Needed when a fork is paused, and when you have only a session id. |
+
+A fork can pause with several open questions, one in each branch. Then `state.$interrupt` is empty and the status has them all. Reading the status is the safe habit.
+
+A session that waits for an answer accepts nothing else. A new `agent.run` on it fails with `SessionPendingInterruptError`, so a new request cannot skip an open question.
+
+## Current limits
+
+:::note[Resuming in another process]
+A run resumed with `agent.resume` does not get `runtime()` resources, and it takes no `listeners` and no `signal`. Give the agent what its steps need with `required()`, and stop a resumed run with `stop()` on the handle that `resume` returned.
+:::
+
+## Why replay, and not suspend
+
+- **It survives a restart.** What is saved is data: a state and a list of answers. Any process with the same code can continue.
+- **It needs nothing special from your code.** A step is an ordinary async function. There is no generator to write and no compiler step.
+- **It makes the cost visible.** The rule is easy to state, and the fix is a matter of where you put a line or how you cut your steps.

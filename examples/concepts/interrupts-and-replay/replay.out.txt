@@ -1,0 +1,17 @@
+unsafe:
+  run
+    effect: mail "a refund of 40 is being checked"
+  paused: signal $interrupt, question "Refund 40?", id "approve"
+  state while paused: status "new"
+  resume with true
+    effect: mail "a refund of 40 is being checked"
+    effect: pay 40
+  ended: signal done, status "refunded"
+safe:
+  run
+    effect: mail "a refund of 40 is being checked"
+  paused: signal $interrupt, question "Refund 40?", id "approve"
+  state while paused: status "waiting"
+  resume with true
+    effect: pay 40
+  ended: signal done, status "refunded"
