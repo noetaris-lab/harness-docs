@@ -1,10 +1,10 @@
+// #region agent
 import { createAgent, createHarness, field, type SessionStore } from '@noetaris/harness';
 import { InMemorySessionStore } from '@noetaris/harness-store';
 import { ClaimingMemoryStore } from '../../guides/persistence/custom-store/claiming-store.ts';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-// #region agent
 /** One agent definition. Each call makes the agent object of one "process". */
 function instance(name: string, store: SessionStore, options: { workMs: number; keepAlive?: boolean; claimTtlMs?: number }) {
   const harness = createHarness()({
@@ -37,11 +37,13 @@ function instance(name: string, store: SessionStore, options: { workMs: number; 
 }
 // #endregion agent
 
+// #region describe
 type Outcome = { signal: string | null; state: Record<string, unknown> };
 const describe = (who: string, outcome: Outcome) => {
   const error = outcome.state.$error as Error | null;
   console.log(`  ${who}: signal ${outcome.signal}${error ? ` (${error.name})` : ''}, log ${JSON.stringify(outcome.state.log)}`);
 };
+// #endregion describe
 
 // #region no-claims
 /** Two instances run the same session at the same time on a store without claims. */

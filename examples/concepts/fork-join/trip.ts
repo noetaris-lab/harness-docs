@@ -1,3 +1,4 @@
+// #region fork
 import { createAgent, createHarness, field } from '@noetaris/harness';
 import { InMemorySessionStore } from '@noetaris/harness-store';
 
@@ -5,7 +6,6 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** How often each branch step ran. */
 export const ran: Record<string, number> = { flights: 0, hotels: 0 };
 
-// #region fork
 const harness = createHarness()({
   city: field<string>({ default: () => '' }),
   // One field for each branch. No reducer is needed: only one branch writes each of them.

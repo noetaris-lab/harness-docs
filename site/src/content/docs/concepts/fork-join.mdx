@@ -24,6 +24,8 @@ flowchart TD
 
 A branch is a small loop of its own. It has a start, one or more steps, signals and transitions. Inside a branch, `.end()` ends the branch, not the run.
 
+In this sample, `ran` counts how often each branch step ran, and `wait` is a timer that stands for slow work:
+
 <Snippet file="examples/concepts/fork-join/trip.ts" region="fork" title="trip.ts" />
 
 `.join(name, …)` declares a normal step. The name makes it clear where the branches meet.
@@ -34,7 +36,7 @@ Each branch starts with its own copy of the state. Its steps return updates, as 
 
 At the join, the harness merges what the branches wrote into the main state. The join step then sees all of it.
 
-The rule for the merge is about fields that more than one branch wrote:
+The rule for the merge is about fields that more than one branch wrote. In the sample, `twoWriters(notes)` builds a loop with a fork `both`. Its branches `a` and `b` each write one note to the field `notes`:
 
 <Snippet file="examples/concepts/fork-join/conflicts.ts" region="conflicts" title="conflicts.ts" />
 
@@ -58,7 +60,7 @@ Until this is fixed, do not let branches write a reducer field that may already 
 
 ### …a branch pauses
 
-Each branch is saved on its own. In the sample, `flights` finished while `hotels` asked a question. The run paused with `$interrupt`.
+A branch pauses like any step, with `ctx.interrupt`: see [Interrupts & replay](../interrupts-and-replay/). Each branch is saved on its own. In the sample, `flights` finished while `hotels` asked a question. The run paused with `$interrupt`.
 
 After the answer, **only the paused branch ran again**. `findFlight` ran once, `findHotel` twice: its first attempt and its replay. The result of the finished branch went straight to the join.
 
@@ -68,11 +70,11 @@ When you answer one question, every branch that is still paused runs again. A br
 
 ### …a branch fails
 
-A fork fails fast. When a step in one branch throws and nothing in that branch handles it, the other branches are stopped, paused branches are dropped, and the fork counts as one failed step. The loop's error step takes over, or the run pauses with `$error`.
+A fork fails fast. When a step in one branch throws and nothing in that branch handles it, the other branches are stopped, paused branches are dropped, and the fork counts as one failed step. The loop's [error step](../error-handling/#the-loop-handles-it) takes over, or the run pauses with `$error`.
 
 ### …the run is stopped
 
-A stop reaches each branch at its next step boundary.
+A stop reaches each branch at its next step boundary. [Cancellation](../cancellation/) explains stops.
 
 | At the stop | The run ends with | To continue |
 |---|---|---|
@@ -81,7 +83,7 @@ A stop reaches each branch at its next step boundary.
 
 ### …the process dies
 
-With `checkpoint: 'step'`, a fork is saved as a whole: once before it and once after it. There is no checkpoint inside. A crash in the middle of a fork runs the whole fork again.
+With [`checkpoint: 'step'`](../checkpoints/), a fork is saved as a whole: once before it and once after it. There is no checkpoint inside. A crash in the middle of a fork runs the whole fork again.
 
 ## Fork or `Promise.all`
 
@@ -112,4 +114,8 @@ When the amount of parallel work depends on the data, declare a fixed number of 
 
 - [Sub agents](../sub-agents/)
 - [The Loop](../the-loop/)
+- [Interrupts & replay](../interrupts-and-replay/)
+- [Error handling](../error-handling/)
+- [Checkpoints](../checkpoints/)
+- [Cancellation](../cancellation/)
 - [Limitations](../../reference/limitations/)

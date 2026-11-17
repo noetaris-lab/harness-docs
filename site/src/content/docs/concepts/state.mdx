@@ -33,6 +33,8 @@ You declare the state when you create the harness, one `field` for each key. The
 
 <Snippet file="examples/concepts/state/fields.ts" region="schema" title="fields.ts" />
 
+`createHarness` and `field` come from the core package. The store class is used in the next part of the sample.
+
 A field can have two functions:
 
 | Function | When it is called | If it is missing |
@@ -43,6 +45,8 @@ A field can have two functions:
 `default` is a function, not a value, so each session gets its own array or object.
 
 ## How an update is merged
+
+The sample goes on with a session store and two steps. The store is in memory. It is there so that a second turn can continue the first one, later on this page.
 
 <Snippet file="examples/concepts/state/fields.ts" region="steps" title="fields.ts" />
 
@@ -64,15 +68,15 @@ A reducer also means that no update can take anything away. If the caller must b
 
 ## The input of a run is an update too
 
-The first argument of `agent.run` is merged with the same rule.
+The first argument of `agent.run` is an update as well. On every turn after the first, it is merged with the same rule. The harness in this sample has a session store, so turn 2 can continue turn 1.
 
 <Snippet file="examples/concepts/state/fields.ts" region="run" title="fields.ts" />
 
 <Output file="examples/concepts/state/fields.out.txt" />
 
-In turn 1 there is no saved state. Each field starts with its default, and the input is merged into that.
+In turn 1 there is no saved state. A field that is in the input takes the input value as it is, and its reducer is not called. Every other field starts with its default.
 
-In turn 2 the session exists. The run starts from the saved state, and the input is merged into it: `'second turn'` is appended to the notes, and `9` wins against the saved `5`. Then the loop runs again from its first step.
+In turn 2 the session exists. The run starts from the saved state, and the input is merged into it like a step update, through the reducers: `'second turn'` is appended to the notes, and `9` wins against the saved `5`. Then the loop runs again from its first step.
 
 So a field with a reducer keeps growing over the turns of a session, and a field without one holds what the last writer set. Choose with the lifetime of the value in mind.
 
@@ -86,13 +90,19 @@ Three fields are always part of the state. Their names start with `$`, and only 
 | `$interrupt` | The open question of a paused run, or `null` | Nothing, usually. Callers read it from the outcome. |
 | `$interruptResponses` | The answers given so far in this turn | Nothing. `ctx.interrupt` reads it for you. |
 
+They start fresh in each new turn.
+
 A step can read these fields. If its update contains one of them, that key is ignored:
 
 <Snippet file="examples/concepts/state/framework-fields.ts" region="framework" title="framework-fields.ts" />
 
+Run it, and print the signal, the log, and the names of the framework fields in the outcome:
+
+<Snippet file="examples/concepts/state/framework-fields.ts" region="run" title="framework-fields.ts" />
+
 <Output file="examples/concepts/state/framework-fields.out.txt" />
 
-They start fresh in each new turn.
+The error step read the message from `$error`. All three fields are in the state of every outcome.
 
 ## What can be in the state
 
@@ -115,3 +125,11 @@ Inside steps and routes, the state has the type you declared. At the edge of the
 - **Updates can be saved and replayed.** A recorder stores each update, and a session can be rebuilt step by step from them. See [Recording & playback](../recording-and-playback/).
 - **Parallel branches can be merged.** Each branch returns updates, and the join applies them with the same reducers.
 - **A paused step leaves no trace.** An update is applied only when `run` returns. A step that pauses or throws has changed nothing.
+
+## Related pages
+
+- [The Loop](../the-loop/)
+- [Providers & ctx](../providers-and-ctx/)
+- [Sessions & runs](../sessions-and-runs/)
+- [Fork / Join](../fork-join/)
+- [Signals & framework state](../../reference/signals-and-framework-state/)

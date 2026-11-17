@@ -23,13 +23,15 @@ A database client is not data, and it cannot be saved. It belongs on `ctx`. The 
 
 ## Declare what the steps need
 
-You describe `ctx` with a type, and you give that type to `createHarness`:
+You describe `ctx` with a type, and you give that type to `createHarness`. The import line of the sample also brings in `required` and `runtime`, the two markers this page is about. All of it comes from the core package.
 
 <Snippet file="examples/concepts/providers-and-ctx/slots.ts" region="ctx" title="slots.ts" />
 
 Each key of `Ctx` is a **slot**. A **provider** says where the value of a slot comes from.
 
 ## Three kinds of providers
+
+The harness gets the type, and one `provide` call for each slot:
 
 <Snippet file="examples/concepts/providers-and-ctx/slots.ts" region="harness" title="slots.ts" />
 
@@ -81,7 +83,7 @@ The last case never gets that far in practice. `createAgent` is typed, so a miss
 
 ## What the harness adds
 
-Besides your slots, `ctx` always has these:
+Besides your slots, the harness puts these on `ctx`:
 
 | Key | What it is |
 |---|---|
@@ -93,6 +95,7 @@ Besides your slots, `ctx` always has these:
 | `ctx.emit(name, payload?)` | Sends an event to listeners and observers. It does not change the state. |
 | `ctx.within(type, payload, fn)` | Runs `fn` inside a scope that observers can see, for example as a span. |
 | `ctx.keepAlive()` | Extends the claim on the session during a long step. |
+| `ctx.instanceId` | The name of this process. Only there when `createAgent` got the `instanceId` option. |
 
 A route gets none of this. It has only the state.
 

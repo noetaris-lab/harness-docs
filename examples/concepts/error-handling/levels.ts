@@ -1,3 +1,4 @@
+// #region shared
 import { createAgent, createHarness, field, type Observer, type SessionStore } from '@noetaris/harness';
 import { InMemorySessionStore } from '@noetaris/harness-store';
 
@@ -16,6 +17,7 @@ const schema = {
   tries: field<number>({ default: () => 0 }),
   problem: field<string | null>({ default: () => null }),
 };
+// #endregion shared
 
 // #region unhandled
 /** 1. Nothing handles the error: the run pauses. Running the session again runs the step again. */

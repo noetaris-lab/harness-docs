@@ -1,0 +1,4 @@
+with claims:
+  B, while A works: signal $error (SessionBusyError), log []
+  A: signal done, log ["A worked"]
+  B, after A: signal done, log ["A worked","B worked"]

@@ -1,8 +1,8 @@
+// #region agent
 import { createAgent, createHarness, field } from '@noetaris/harness';
 import { createRecorder, InMemoryTraceStore, loadPlayback } from '@noetaris/harness-recorder';
 import { InMemorySessionStore } from '@noetaris/harness-store';
 
-// #region agent
 /** The state fields. Playback needs the same object, for its reducers. */
 const schema = {
   notes: field<string[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }),
@@ -66,6 +66,7 @@ async function play(sessionId: string): Promise<void> {
 }
 // #endregion playback
 
+// #region main
 export async function main(): Promise<void> {
   await record('recorded', 'record');
   console.log("level 'record':");
@@ -75,3 +76,4 @@ export async function main(): Promise<void> {
   console.log("level 'trace':");
   await play('traced');
 }
+// #endregion main

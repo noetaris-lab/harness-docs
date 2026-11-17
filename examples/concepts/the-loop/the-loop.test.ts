@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { captureOutput, saveOutput } from '../../_shared/capture.ts';
 import { main as reviewLoop } from './review-loop.ts';
-import { buildBrokenLoop, main as validation } from './validation.ts';
+import { buildBrokenLoop, reportBrokenLoop, runUnknownSignal } from './validation.ts';
 
 test('the loop follows signals until one of them ends the run', async () => {
   const output = await captureOutput(reviewLoop);
@@ -22,10 +22,17 @@ test('a broken loop is rejected when it is defined, with every problem listed', 
   }
 });
 
-test('an unhandled signal rejects the run', async () => {
-  const output = await captureOutput(validation);
+test('the validation error lists every problem in its message', async () => {
+  const output = await captureOutput(reportBrokenLoop);
 
   expect(output).toContain('loop validation failed:');
-  expect(output).toContain('UnknownSignalError: step "count" emitted signal "finished" with no matching .on() transition');
+  expect(output.trim().split('\n')).toHaveLength(5);
   saveOutput(import.meta.url, 'validation', output);
+});
+
+test('an unhandled signal rejects the run', async () => {
+  const output = await captureOutput(runUnknownSignal);
+
+  expect(output).toBe('UnknownSignalError: step "count" emitted signal "finished" with no matching .on() transition\n');
+  saveOutput(import.meta.url, 'unknown-signal', output);
 });

@@ -1,6 +1,6 @@
 the writer paused: signal $interrupt
   question: Use the paid archive for "tide pools"?
-  id: article-1:research:paid
+  id: article-1:research-1:paid
 the writer ended: signal done, draft "Draft based on 3 articles about tide pools"
 what ran:
   run of writer started

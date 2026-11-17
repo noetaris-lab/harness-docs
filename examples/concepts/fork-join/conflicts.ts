@@ -1,3 +1,4 @@
+// #region conflicts
 import { createAgent, createHarness, field, type FieldDefinition } from '@noetaris/harness';
 
 /** A fork with two branches that both write `notes`, and a join that changes nothing. */
@@ -14,7 +15,6 @@ function twoWriters(notes: FieldDefinition<string[]>) {
   );
 }
 
-// #region conflicts
 export async function main(): Promise<void> {
   // 1. No reducer: the harness cannot know which branch should win, so the run rejects.
   const plain = twoWriters(field<string[]>({ default: () => [] }));

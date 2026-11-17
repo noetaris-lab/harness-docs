@@ -1,3 +1,4 @@
+// #region unsafe
 import { createAgent, createHarness, field } from '@noetaris/harness';
 import { InMemorySessionStore } from '@noetaris/harness-store';
 
@@ -13,7 +14,6 @@ const schema = {
   status: field<string>({ default: () => 'new' }),
 };
 
-// #region unsafe
 /** The step does something, then asks. After the answer it runs again from the top. */
 const unsafe = createHarness()(schema)
   .store({ session: new InMemorySessionStore() })

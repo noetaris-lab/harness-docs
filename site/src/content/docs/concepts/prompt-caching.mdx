@@ -37,7 +37,9 @@ Three consequences shape how you build requests:
 
 Some providers cache by themselves. Others cache only where the request asks. The contract has one way to ask: `cachePoint: true` on a content block. It means "the request up to and including this block will come again".
 
-<Snippet file="examples/concepts/prompt-caching/prefix.ts" region="system" title="prefix.ts" />
+<Snippet file="examples/concepts/prompt-caching/prefix.ts" region="system-with-imports" title="prefix.ts" />
+
+`TextBlock` is the text block type of the contract package, `@noetaris/harness-types`. The other imported types are used further down the file.
 
 The system prompt here has a part that is the same for every customer and a part that is not. The mark sits between them. Without the split, the customer's name would be inside the cached part, and two customers would never share an entry.
 
@@ -92,7 +94,7 @@ The cost of the input of one call, compared with the same call without a cache:
 
 `(plain + read × readFactor + written × writeFactor) / inputTokens`
 
-The two factors are the provider's prices for cached tokens, relative to its normal input price. With Anthropic's factors for a five-minute entry, `0.1` for a read and `1.25` for a write:
+The two factors are the provider's prices for cached tokens, relative to its normal input price. Here is the result for four example `usage` values, not a measured run. It uses Anthropic's factors for a five-minute entry, `0.1` for a read and `1.25` for a write:
 
 <Output file="examples/concepts/prompt-caching/cost.out.txt" />
 
@@ -121,6 +123,6 @@ Everything else, such as lifetimes and cache keys, stays with the adapters. The 
 
 ## Related pages
 
-- [Prompt caching](../../guides/providers/prompt-caching/)
+- [Prompt caching (guide)](../../guides/providers/prompt-caching/): set it up for each provider
 - [Measuring cache hits & cost](../../guides/observability/cache-hits-and-cost/)
 - [Provider capabilities](../../reference/provider-capabilities/)

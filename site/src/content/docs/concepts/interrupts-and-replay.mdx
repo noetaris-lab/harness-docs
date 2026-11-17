@@ -14,7 +14,7 @@ A step asks with `ctx.interrupt(prompt, id)`. The first time, the run pauses:
 
 - The run ends with the signal `$interrupt`. `agent.run` resolves. Nothing is thrown at the caller.
 - The prompt and the id are in the outcome, in `state.$interrupt`.
-- With a session store, the session is saved with the phase `paused`.
+- With a [session store](../sessions-and-runs/), the session is saved with the phase `paused`.
 
 Nothing waits in memory. No promise is pending, no timer runs, no process is needed. The answer can come after a second or after a month, from the same process or from another.
 
@@ -24,6 +24,10 @@ To continue, the caller gives an answer for that id:
 |---|---|
 | `handle.resume(answer, interruptId)` | You still have the handle that `agent.run` returned. |
 | `agent.resume(answer, sessionId, interruptId)` | You have only the session id: another process, or the same one later. Needs a session store. |
+
+`agent.run` and `agent.resume` return a [handle](../../reference/run-resources-and-ctx/#the-run-handle) at once. `await handle` gives the outcome `{ state, signal }`. The handle also has `resume`, `stop`, `sessionId` and `runId`.
+
+The samples on this page write `const paused = await agent.run(...)`, so `paused` is the outcome, not the handle. They continue with `agent.resume`.
 
 The prompt and the answer can be any plain data. A prompt is often an object that a user interface can show: a question, a list of choices, a preview.
 
@@ -54,6 +58,8 @@ Two things follow.
 
 **Everything before the interrupt runs twice.** Reading the state twice is harmless. Sending a mail twice is not.
 
+The sample has two state fields, `amount` and `status`. Its helper `effect` stands for anything a step does outside the state: it prints one line for each effect.
+
 <Snippet file="examples/concepts/interrupts-and-replay/replay.ts" region="unsafe" title="replay.ts" />
 
 <Snippet file="examples/concepts/interrupts-and-replay/replay.ts" region="run" title="replay.ts" />
@@ -61,6 +67,8 @@ Two things follow.
 The first half of the output is this step. The mail goes out twice:
 
 <Output file="examples/concepts/interrupts-and-replay/replay.out.txt" />
+
+While paused, `status` is still `new`, the default of the field: the first attempt returned nothing.
 
 ## Writing steps that are safe to replay
 
@@ -105,14 +113,14 @@ Give each interrupt an id of your own. Without one, the harness numbers the call
 | `outcome.state.$interrupt` | The one open question of a plain pause: `{ interruptId, prompt }` | You just ran or resumed, and the loop has no fork. |
 | `agent.status(sessionId)` | `pendingInterrupts`: every open question, each with its id, prompt and step | Always works. Needed when a fork is paused, and when you have only a session id. |
 
-A fork can pause with several open questions, one in each branch. Then `state.$interrupt` is empty and the status has them all. Reading the status is the safe habit.
+A [fork](../fork-join/) can pause with several open questions, one in each branch. Then `state.$interrupt` is empty and the status has them all. Reading the status is the safe habit.
 
-A session that waits for an answer accepts nothing else. A new `agent.run` on it fails with `SessionPendingInterruptError`, so a new request cannot skip an open question.
+A session that waits for an answer accepts nothing else. A new request cannot skip an open question. With a session store, a new `agent.run` on the session resolves with `$error` and a `SessionPendingInterruptError` in `state.$error`. Without a store, the call throws that error.
 
 ## Current limits
 
 :::note[Resuming in another process]
-A run resumed with `agent.resume` does not get `runtime()` resources, and it takes no `listeners` and no `signal`. Give the agent what its steps need with `required()`, and stop a resumed run with `stop()` on the handle that `resume` returned.
+A run resumed with `agent.resume` does not get `runtime()` resources, and it takes no `listeners` and no `signal`. Give the agent what its steps need with `required()`. Both kinds of provider are explained in [Providers & ctx](../providers-and-ctx/). Stop a resumed run with `stop()` on the handle that `resume` returned.
 :::
 
 ## Why replay, and not suspend
@@ -120,3 +128,12 @@ A run resumed with `agent.resume` does not get `runtime()` resources, and it tak
 - **It survives a restart.** What is saved is data: a state and a list of answers. Any process with the same code can continue.
 - **It needs nothing special from your code.** A step is an ordinary async function. There is no generator to write and no compiler step.
 - **It makes the cost visible.** The rule is easy to state, and the fix is a matter of where you put a line or how you cut your steps.
+
+## Related pages
+
+- [Sessions & runs](../sessions-and-runs/)
+- [Turns & requestId](../turns-and-request-id/)
+- [Fork / Join](../fork-join/)
+- [Sub agents](../sub-agents/)
+- [Signals & framework state](../../reference/signals-and-framework-state/)
+- [Limitations](../../reference/limitations/)

@@ -33,15 +33,25 @@ The fields that the harness owns, `$error`, `$interrupt` and the interrupt answe
 
 Networks repeat things. A client that gets no answer in time sends the request again. A queue delivers a message again when a worker did not confirm it. A webhook sender does the same.
 
-Without protection, every repeat is a new turn: the agent answers twice, and anything it did, it does twice. The first two lines of this sample show it.
+Without protection, every repeat is a new turn: the agent answers twice, and anything it did, it does twice. The first two lines of the output below show it.
+
+The sample is an agent with one step, on an in-memory session store:
 
 <Snippet file="examples/concepts/turns-and-request-id/requests.ts" region="agent" title="requests.ts" />
+
+A small helper, `send`, runs one request. It calls `agent.run(input, resources)` and prints the signal, how often the step ran, and the number of messages:
+
+<Snippet file="examples/concepts/turns-and-request-id/requests.ts" region="send" title="requests.ts" />
+
+The third argument of `send` is the resources of `agent.run`. That is where `sessionId` and `requestId` go:
 
 <Snippet file="examples/concepts/turns-and-request-id/requests.ts" region="turns" title="requests.ts" />
 
 <Output file="examples/concepts/turns-and-request-id/turns.out.txt" />
 
-`requestId` is the fix. It is an **idempotency key**: a name for the request, chosen by whoever sends it. A request that can be repeated without a second effect is called idempotent.
+`requestId` is the fix. You pass it in the resources of the call, next to the session id: `agent.run(input, { sessionId, requestId })`.
+
+It is an **idempotency key**: a name for the request, chosen by whoever sends it. A request that can be repeated without a second effect is called idempotent.
 
 Read the lines for `chat-2`:
 
@@ -58,7 +68,7 @@ A call with a `requestId` first asks: has this session seen this request? The an
 |---|---|---|
 | nothing yet | runs from the first step | — |
 | completed | a new turn | returns its outcome, runs nothing |
-| paused on a question | fails with `SessionPendingInterruptError` | returns the pause again (`$interrupt`), runs nothing |
+| paused on a question | resolves with `$error`; `state.$error` is a `SessionPendingInterruptError` | returns the pause again (`$interrupt`), runs nothing |
 | paused by a stop or an error | merges its input and continues | continues, **without** merging the input again |
 | a checkpoint of a run whose process died | merges its input and continues | continues, without merging the input again |
 
@@ -72,9 +82,9 @@ Three things are worth a closer look.
 
 **A repeat returns the request's current outcome.** `r-1` first returned the pause. After the answer, the same `r-1` returned the finished turn. A client that polls with the same request id sees the turn make progress.
 
-**A paused session accepts only its answer.** `r-2` did not run. It got `SessionPendingInterruptError`, because the session was waiting for the answer to `r-1`.
+**A paused session accepts only its answer.** `r-2` did not run. Its call resolved with the signal `$error` and a `SessionPendingInterruptError` in `state.$error`, because the session was waiting for the answer to `r-1`.
 
-**A repeat of a failed request tries again, once.** `q-1` failed. Its repeat ran the step again, which is what you want from a retry. The message was not added a second time: the session has two messages, the question and the reply.
+**A repeat of a failed request tries again, and does not add its input again.** `q-1` failed. Its repeat ran the step again, which is what you want from a retry. The message was not added a second time: the session has two messages, the question and the reply.
 
 ## What you still have to do
 
@@ -89,9 +99,11 @@ Three things are worth a closer look.
 | Situation | What happens |
 |---|---|
 | No session store | `requestId` is ignored. |
-| A store without `findRequest` | Only a repeat of the **newest** request is recognised. A late repeat of an older one runs as a new turn. |
+| A store that keeps no history (Redis) | Only a repeat of the **newest** request is recognised. A late repeat of an older one runs as a new turn. |
 | A repeated request | Saves nothing and fires no observer hook. The run id on its handle has no stored run and no trace. |
 | An empty `sessionId` or `requestId` | `agent.run` throws `InvalidRunResourceError`. |
+
+Finding a late repeat needs the store method `findRequest`. The in-memory, local-file and PostgreSQL stores have it. [Store capabilities](../../reference/store-capabilities/) lists what each store can do.
 
 For a session that serves exactly one request, pass the session id as the request id. Every call after the first then returns the result.
 
@@ -104,3 +116,4 @@ A cache of handled request ids next to your agent would also work, until the cac
 - [Idempotent requests](../../guides/production/idempotent-requests/)
 - [Retry & recovery](../../guides/production/retry-and-recovery/)
 - [Sessions & runs](../sessions-and-runs/)
+- [Store capabilities](../../reference/store-capabilities/)

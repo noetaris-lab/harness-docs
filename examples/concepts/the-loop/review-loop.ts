@@ -1,6 +1,6 @@
+// #region loop
 import { createAgent, createHarness, field, type Observer } from '@noetaris/harness';
 
-// #region loop
 // A loop with no model in it: write a text, check its length, shorten it until it fits.
 const harness = createHarness()({
   text: field<string>({ default: () => '' }),

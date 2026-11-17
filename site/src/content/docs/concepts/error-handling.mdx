@@ -36,6 +36,10 @@ flowchart TD
 
 In every case the update of the failed attempt is discarded. A step that throws has changed nothing in the state.
 
+The samples on this page share a helper and a schema. `flaky(n)` returns a function that throws the first `n` times it is called:
+
+<Snippet file="examples/concepts/error-handling/levels.ts" region="shared" title="levels.ts" />
+
 ### Nobody handles it
 
 <Snippet file="examples/concepts/error-handling/levels.ts" region="unhandled" title="levels.ts" />
@@ -72,7 +76,7 @@ Copy what you need from `state.$error` in the error step. A session store that s
 
 ## Inside a fork
 
-When a step in one branch throws and nothing in the branch handles it, the fork fails fast. The other branches are stopped, and the fork as a whole counts as a failed step. From there the same three places apply: the loop's error step, or a pause with `$error`.
+When a step in one branch throws and nothing in the branch handles it, the fork fails fast. The other branches are stopped, and the fork as a whole counts as a failed step. From there the last two places apply: the loop's error step, or a pause with `$error`.
 
 Branches that were paused on a question are dropped with the fork.
 
@@ -102,7 +106,7 @@ Some errors are not about your steps but about the state of the session. They te
 
 | Error | Meaning | How it arrives | What to do |
 |---|---|---|---|
-| `SessionPendingInterruptError` | The session waits for an answer. | `$error` in the outcome | Call `resume` with the answer. |
+| `SessionPendingInterruptError` | The session waits for an answer. | `$error` in the outcome. Without a store: `agent.run` throws. | Call `resume` with the answer. |
 | `SessionBusyError` | Another process holds the session. | `$error` in the outcome | Try again later. |
 | `LeaseExpiredError` | This process lost the session to another one. | `$error` in the outcome | Nothing. The other process continues. |
 | `SessionInFlightError` | This agent object already runs the session. | `agent.run` throws | Wait for the first call. |
@@ -133,3 +137,11 @@ But nothing was saved, so the next turn will not see this one. If your callers r
 | Anything else | In the loop's error step, or let the run pause. |
 
 The closer to the cause you handle an error, the more you know about it. The farther away, the fewer places you have to write. The tutorial builds all four in [chapter 10](../../tutorial/ch-10/).
+
+## Related pages
+
+- [Errors](../../reference/errors/)
+- [Cancellation](../cancellation/)
+- [Retry & recovery](../../guides/production/retry-and-recovery/)
+- [Fork / Join](../fork-join/)
+- [Sub agents](../sub-agents/)

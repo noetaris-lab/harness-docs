@@ -1,7 +1,7 @@
+// #region agent
 import { createAgent, createHarness, field } from '@noetaris/harness';
 import { InMemorySessionStore } from '@noetaris/harness-store';
 
-// #region agent
 const store = new InMemorySessionStore();
 
 const harness = createHarness()({

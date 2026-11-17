@@ -26,9 +26,11 @@ const harness = createHarness()({
 );
 // #endregion framework
 
+// #region run
 export async function main(): Promise<void> {
   const outcome = await createAgent('worker', harness, {}).run({}, {});
   console.log(`signal: ${outcome.signal}`);
   console.log(`log: ${JSON.stringify(outcome.state.log)}`);
   console.log(`framework fields in the outcome: ${Object.keys(outcome.state).filter((key) => key.startsWith('$')).join(', ')}`);
 }
+// #endregion run

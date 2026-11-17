@@ -1,0 +1,4 @@
+a long step without keepAlive:
+  B, after A's claim time: signal done, log ["B worked"]
+  A: signal $error (LeaseExpiredError), log []
+  saved: ["B worked"]

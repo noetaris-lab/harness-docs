@@ -38,11 +38,23 @@ Every step that starts also settles, exactly once, whatever happened in between.
 | Sees | Everything: runs, steps, events, checkpoints | Before and after a step, completion, errors, interrupts, store errors | Only `ctx.emit` events, by name |
 | Use it for | Tracing, recording, metrics, anything reusable | A quick callback in the code that starts the run | Showing progress to a person |
 
-They do not exclude each other. All three only watch. None of them can change the state or the path of a run.
+They do not exclude each other. All three are meant only to watch: none of them is a way to change the state or the path of a run.
+
+They differ in what happens when your code throws:
+
+| | When it throws |
+|---|---|
+| An observer hook | Guarded. The run goes on. See [An observer cannot break a run](#an-observer-cannot-break-a-run). |
+| A `listeners` callback | Not guarded. `ctx.emit` throws inside the step, so the step fails. |
+| An `events` callback | Not guarded. The run rejects. |
+
+Keep `listeners` and `events` callbacks from throwing. Also, `events.onAfterStep` gets the live state object, not a copy: read it, and do not change it.
 
 ## Observers
 
 An observer is an object with optional hooks. Implement only the ones you need.
+
+The sample is a loop with two steps, on an in-memory session store. The first step emits an event and wraps a piece of work. The second step asks a question:
 
 <Snippet file="examples/concepts/observers/lifecycle.ts" region="loop" title="lifecycle.ts" />
 
@@ -54,19 +66,23 @@ An observer is an object with optional hooks. Implement only the ones you need.
 
 | Hook | Called |
 |---|---|
-| `onRunStart(ctx)` | Once, when a run starts. |
+| `onRunStart(ctx)` | Once for each run, when it starts. Inside a fork, also once for each branch. |
 | `onStepStart(ctx)` | Before each step. |
 | `wrap(ctx, scope, fn)` | Around a step's `run`, and around work a step marks with `ctx.within`. |
-| `onEvent(ctx, name, payload)` | For each `ctx.emit`, and for the events that model adapters and `runTool` emit. |
+| `onEvent(ctx, name, payload)` | For each `ctx.emit`, and for the events that model adapters and `runTool` emit. `runTool` is a helper from `@noetaris/harness-types` that runs one tool call; see [Tool loop](../../guides/tools/tool-loop/#use-runtool). |
 | `onStepEnd(ctx, { durationMs })` | After a step's `run` returned, before its `route`. |
 | `onStepError(ctx, { error, durationMs })` | When a step's `run` threw. |
 | `onInterrupt(ctx, { prompt, interruptId })` | When a step paused with `ctx.interrupt`. |
 | `onStepSettled(ctx, event)` | Once for each step, when its outcome and the next step are known. |
 | `onCheckpoint(ctx, { step, version, durationMs })` | After a checkpoint was saved. |
-| `onRunEnd(ctx, { signal, durationMs, error? })` | Once, when the run ends, pauses or rejects. |
+| `onRunEnd(ctx, { signal, durationMs, error? })` | Once for each run, when it ends, pauses or rejects. Inside a fork, also once for each branch. |
 | `carry(ctx)` | Once per run, after `onRunStart`. See [Linking runs](#linking-runs). |
 
-Run hooks get a `RunContext` with `agentId`, `sessionId` and `runId`. Step hooks get the same plus `stepName`, and `branchPath` inside a fork.
+Run hooks get a `RunContext` with `agentId`, `sessionId` and `runId`. Step hooks get the same plus `stepName`. Inside a fork, both have `branchPath`, the names of the branches from the outside in.
+
+Each branch of a [fork](../fork-join/) runs as a small run of its own. So an observer gets one more `onRunStart` and `onRunEnd` pair for each branch, with the same `runId` and with `branchPath` set. An observer that counts runs, or opens something in `onRunStart`, should check `ctx.branchPath === undefined` to find the run itself.
+
+A stopped run ends with `signal: '$stopped'` in `onRunEnd`. The outcome that `agent.run` resolves with has `signal: null`.
 
 ### The settled event
 
@@ -74,7 +90,7 @@ Run hooks get a `RunContext` with `agentId`, `sessionId` and `runId`. Step hooks
 
 | Field | Meaning |
 |---|---|
-| `outcome` | `'ok'`, `'error'`, `'interrupt'` or `'stopped'` |
+| `outcome` | `'ok'`, `'error'`, `'interrupt'` or `'stopped'`. `'stopped'` is for fork nodes only, when their branches were stopped. |
 | `durationMs` | From the start of the step until the next step was known |
 | `update` | What `run` returned, when it was applied to the state |
 | `signal` | What `route` returned, when it was called |
@@ -91,7 +107,7 @@ A recorder needs nothing else. If you write one hook, write this one.
 
 ### An observer cannot break a run
 
-A hook that throws is cut off from that call. The error goes to `onObserverError`, or to `console.error`, and the run goes on. The same holds for the observer that model adapters call.
+A hook that throws is cut off from that call. The error goes to `onObserverError`, or to `console.error`, and the run goes on. `onObserverError` is an option of `createAgent`, or a resource of `agent.run` for one call. The same holds for the observer that model adapters call.
 
 ## Events from steps
 
@@ -107,10 +123,12 @@ An event is not state. It is not saved, it does not reach the next step, and it 
 
 Some event names are already in use, by the packages around the core:
 
-| Event | Emitted by |
-|---|---|
-| `llm.request`, `llm.response`, `llm.error` | Every model adapter, around each call |
-| `tool.call`, `tool.result` | `runTool`, around each tool |
+| Event | Emitted by | Reaches |
+|---|---|---|
+| `llm.request`, `llm.response`, `llm.error` | Every model adapter, around each call | Observers only |
+| `tool.call`, `tool.result` | `runTool`, around each tool | `listeners` and observers |
+
+Model events do not go to `listeners`: an adapter calls the observer directly. Use an observer for them. The [Events reference](../../reference/events/) has the payload of each event.
 
 Because adapters and `runTool` emit these, a tracing or cost observer works with your agent without any change to your steps.
 
@@ -132,6 +150,8 @@ A session is made of runs, and some runs continue others. A run's context says w
 | is a new turn after a completed one | `continuedFrom: { runId, carrier? }` |
 | is the first run of a branched session | `branchedFrom: { sessionId, runId, carrier? }` |
 
+The sample uses the handle that `agent.run` returns at once, before the run has done anything. The handle has the `runId`, and `await` on it gives the outcome.
+
 <Snippet file="examples/concepts/observers/lifecycle.ts" region="links" title="lifecycle.ts" />
 
 <Output file="examples/concepts/observers/links.out.txt" />
@@ -142,6 +162,15 @@ A session is made of runs, and some runs continue others. A run's context says w
 
 - **Steps stay about the work.** A step does not log, trace or count. It emits events where something interesting happens, and that is all.
 - **Tools plug in without changes.** Tracing, recording and metrics are three observers. Adding one is one line where the agent is created.
-- **Watching is safe.** An observer cannot change a run and cannot stop it by failing, so you can add one in production without fear.
+- **Watching is safe.** An observer hook that fails cannot stop a run, so you can add an observer in production without fear.
 
 The tutorial uses an observer from a package in [chapter 12](../../tutorial/ch-12/) and writes one in [chapter 13](../../tutorial/ch-13/).
+
+## Related pages
+
+- [Write a custom observer](../../guides/observability/custom-observer/)
+- [OpenTelemetry setup](../../guides/observability/opentelemetry-setup/)
+- [Progress events](../../guides/tools/progress-events/)
+- [Recording & playback](../recording-and-playback/)
+- [Events](../../reference/events/)
+- [Telemetry](../../reference/telemetry/)

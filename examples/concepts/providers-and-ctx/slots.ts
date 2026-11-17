@@ -1,6 +1,6 @@
+// #region ctx
 import { createAgent, createHarness, field, required, runtime } from '@noetaris/harness';
 
-// #region ctx
 /** Everything the steps need from outside. */
 interface Ctx {
   /** The same for every agent built on this harness. */
@@ -17,8 +17,8 @@ const harness = createHarness<Ctx>()({
   lines: field<string[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }),
 })
   .provide('clock', () => '09:00') // a value: hard-coded
-  .provide('greeting', required()) // a promise: createAgent must give it
-  .provide('user', runtime()) // a promise: every agent.run must give it
+  .provide('greeting', required()) // a placeholder: createAgent must give the value
+  .provide('user', runtime()) // a placeholder: every agent.run must give the value
   .loop((l) =>
     l
       .start()

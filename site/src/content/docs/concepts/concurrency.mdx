@@ -33,9 +33,11 @@ All outputs on this page come from one small setup. Each call of `instance` make
 
 <Snippet file="examples/concepts/concurrency/two-instances.ts" region="agent" title="two-instances.ts" />
 
-<Output file="examples/concepts/concurrency/two-instances.out.txt" />
+`ClaimingMemoryStore` is not a class of a package. It is a small in-memory store with claims and fencing, built in [Write a custom store](../../guides/persistence/custom-store/). It stands in for PostgreSQL or Redis here. `InMemorySessionStore` has no claims.
 
-The next sections walk through the four parts of this output.
+A helper, `describe`, prints the signal, the error name and the log of an outcome:
+
+<Snippet file="examples/concepts/concurrency/two-instances.ts" region="describe" title="two-instances.ts" />
 
 ## Version checks
 
@@ -43,7 +45,9 @@ Every stored run has a `version`: 0, 1, 2, and so on. A save says "this is versi
 
 <Snippet file="examples/concepts/concurrency/two-instances.ts" region="no-claims" title="two-instances.ts" />
 
-In the first part of the output, A and B both ran. A saved first. B's save was refused with a `ConcurrentModificationError`, reported to `events.onStoreError` with the phase `persist`.
+<Output file="examples/concepts/concurrency/without-claims.out.txt" />
+
+A and B both ran. A saved first. B's save was refused with a `ConcurrentModificationError`, reported to `events.onStoreError` with the phase `persist`.
 
 The session is correct: it holds A's work and nothing half-written. But B did all its work for nothing, its caller still got an outcome that says `done`, and that outcome was never saved.
 
@@ -55,7 +59,9 @@ A **claim** is a note in the store: "this session is held by this process until 
 
 <Snippet file="examples/concepts/concurrency/two-instances.ts" region="claims" title="two-instances.ts" />
 
-In the second part of the output, B asked while A was working. B did not run at all. Its outcome is `$error` with a `SessionBusyError`, which means "try again later". When B tried again after A, it ran on top of A's result.
+<Output file="examples/concepts/concurrency/with-claims.out.txt" />
+
+B asked while A was working. B did not run at all. Its outcome is `$error` with a `SessionBusyError`, which means "try again later". When B tried again after A, it ran on top of A's result.
 
 You write no code for this. A store that has claims is enough.
 
@@ -68,26 +74,17 @@ The TTL is chosen in this order: `claimOptions` of the call, `claimOptions` of t
 | A short TTL | A long TTL |
 |---|---|
 | A dead process is replaced sooner. | A dead process blocks its session longer. |
-| Slow steps lose their claim more easily. | Slow steps are safe without extra code. |
+| Slow steps and long runs lose their claim more easily. | Slow steps and long runs are safe without extra code. |
 
-## Keep-alive
-
-The harness extends a claim by itself after each checkpoint. A single step that runs longer than the TTL must do it on its own, with `ctx.keepAlive`:
-
-| Call | Effect |
-|---|---|
-| `await ctx.keepAlive()` | Extends the claim once, now. |
-| `const stop = ctx.keepAlive({ every: ms })` | Extends it every `ms` milliseconds until you call `stop()`. Call `stop` in a `finally` block. |
-
-<Snippet file="examples/concepts/concurrency/two-instances.ts" region="takeover" title="two-instances.ts" />
-
-The last part of the output is the step with `keepAlive`. A's step ran three times longer than its claim's lifetime, and B was still refused.
-
-Model calls are the usual long step. Choose an interval well below the TTL.
+The TTL is not only a limit for a dead process. A run that is alive must also stay inside it, or extend its claim. The next two sections show what happens when it does not, and how to extend a claim.
 
 ## Fencing
 
-Now the third part of the output: the same long step without `keepAlive`.
+Here A's step takes 150 ms, and its claim lives 50 ms. The function runs twice: first without `keepAlive`, then with it.
+
+<Snippet file="examples/concepts/concurrency/two-instances.ts" region="takeover" title="two-instances.ts" />
+
+<Output file="examples/concepts/concurrency/without-keep-alive.out.txt" />
 
 A's claim ran out while A was still working. B asked, got the session, ran and saved. Then A finished and tried to save. A is now **stale**: it works on a session that belongs to someone else.
 
@@ -111,6 +108,34 @@ A's run ended with `$error` and a `LeaseExpiredError`. The session holds B's wor
 
 Fencing protects the session store. It cannot undo what A's step did elsewhere before the save was refused: a file it wrote, a mail it sent. A step with effects outside the store should keep its claim alive, so it does not become stale in the first place.
 
+## Keep-alive
+
+A claim is not extended by itself. There are two ways to extend it:
+
+| Way | Extends the claim |
+|---|---|
+| [`checkpoint: 'step'`](../checkpoints/) | After every step, when the checkpoint is saved. |
+| `ctx.keepAlive` in a step | When the step calls it. |
+
+Checkpoints are off by default. Then nothing extends the claim: **the whole run must end within the TTL**, or its steps must call `ctx.keepAlive`.
+
+The harness also checks the claim's time itself, before each step. When the time has passed, it ends the run with `LeaseExpiredError` and saves nothing, even when no other process wanted the session. So a turn of four model calls of 10 seconds each loses its work with the default TTL of 30 seconds, although no single step is longer than the TTL.
+
+With checkpoints on, each step gets a fresh TTL. A single step that is longer than the TTL still needs `ctx.keepAlive`:
+
+| Call | Effect |
+|---|---|
+| `await ctx.keepAlive()` | Extends the claim once, now. |
+| `const stop = ctx.keepAlive({ every: ms })` | Extends it every `ms` milliseconds until you call `stop()`. Call `stop` in a `finally` block. |
+
+The step of the sample does this when `keepAlive` is set. This is the second run of the function above:
+
+<Output file="examples/concepts/concurrency/with-keep-alive.out.txt" />
+
+A's step ran three times longer than its claim's lifetime, and B was still refused.
+
+Model calls are the usual long step. Choose an interval well below the TTL.
+
 ## Instance identity
 
 `instanceId` is a name for one process: a host name, a pod name, anything that tells your processes apart. You choose it and give it to `createAgent`. The harness does not make one up.
@@ -130,7 +155,7 @@ Claims work between processes. Inside one process there is a simpler guard: an a
 | The caller gets | Meaning | Do |
 |---|---|---|
 | `$error` with `SessionBusyError` | Another process holds the session. | Try again later. With a request id, the repeat is safe. |
-| `$error` with `LeaseExpiredError` | This process lost the session. Its work was not saved. | Nothing more here. Deliver the request again, and the owner's result comes back. |
+| `$error` with `LeaseExpiredError` | This process lost the session, or its own claim time passed. Its work was not saved. | Deliver the request again. If the run was too long for the TTL, turn checkpoints on, extend the claim with `ctx.keepAlive`, or raise the TTL. |
 | `SessionInFlightError`, thrown | This agent object already runs the session. | Wait for the first call. |
 | `onStoreError` with phase `persist` | The final save failed, for example on a version conflict. | Treat the outcome as not saved. |
 

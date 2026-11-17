@@ -22,16 +22,20 @@ The harness can always do the first. It can do the second only with your help, b
 
 ## How to ask for a stop
 
-There are two ways, and they have the same effect on a run started with `agent.run`:
+There are two ways to stop a run started with `agent.run`:
 
 - **`handle.stop()`** on the handle that `agent.run` returned.
 - **The `signal` resource:** pass an `AbortSignal` as `signal` in the resources of `agent.run`, and abort it.
 
-Both set a flag that the harness checks between steps. Both also abort `ctx.signal`, the `AbortSignal` that every step gets.
+Both set a flag that the harness checks between steps. Used alone, each one also aborts `ctx.signal`, the `AbortSignal` that every step gets.
+
+There is one exception, when you use both on the same run. If you pass a `signal` resource, `ctx.signal` is your signal. `handle.stop()` then stops the run at the next step boundary, and it does not abort `ctx.signal`. To cut a call in that run, abort your own signal.
 
 ## `ctx.signal` is yours to pass on
 
-The harness does not pass `ctx.signal` to a model call. It could not: it never makes one. A step that wants its call to end with the run passes the signal itself:
+The harness does not pass `ctx.signal` to a model call. It could not: it never makes one. A step that wants its call to end with the run passes the signal itself.
+
+In this sample, `forwardSignal` and `timeoutMs` are switches of the sample, not options of the harness. They let one loop show several cases.
 
 <Snippet file="examples/concepts/cancellation/stop.ts" region="harness" title="stop.ts" />
 
@@ -39,9 +43,13 @@ This is on purpose. A step may want to cut some calls and finish others. A call 
 
 ## Where the stop lands
 
-The sample runs the same loop five times. The model call takes about 200 ms, and the stop comes after 40 ms.
+The sample runs the same loop five times, once for each scenario. Here `model` is a test model that answers after 200 ms, and rejects when its signal aborts. The stop comes after 40 ms.
 
 <Snippet file="examples/concepts/cancellation/stop.ts" region="scenario" title="stop.ts" />
+
+These are the five scenarios, and what `runScenario` printed for each:
+
+<Snippet file="examples/concepts/cancellation/stop.ts" region="scenarios" title="stop.ts" />
 
 <Output file="examples/concepts/cancellation/stop.out.txt" />
 
@@ -85,6 +93,10 @@ With a session store, a stopped run is saved as paused. Nothing is lost:
 A stopped step runs again from its first line when the run continues. Its update was never applied, so the state is as it was before the step.
 
 ## Current limits
+
+:::note[`stop()` on a run that has a signal resource]
+When a run got a `signal` resource, `handle.stop()` does not abort `ctx.signal`. The run stops at the next step boundary, and a model call in progress is not cut. Abort your own signal as well.
+:::
 
 :::note[Resumed runs and the signal resource]
 The `signal` resource is followed by runs started with `agent.run` only. A run continued with `handle.resume` or `agent.resume` gets a new internal signal and does not react to yours. Use `stop()` on the handle that `resume` returned.

@@ -29,4 +29,9 @@ test('what two instances on one session do, with and without claims', async () =
   expect(kept).toContain("B, after A's claim time: signal $error (SessionBusyError)");
   expect(kept).toContain('saved: ["A worked"]');
   saveOutput(import.meta.url, 'two-instances', output);
+  // One file for each part, so a page can show a part next to the text about it.
+  saveOutput(import.meta.url, 'without-claims', `without claims:\n${none.trimEnd()}\n`);
+  saveOutput(import.meta.url, 'with-claims', `with claims:\n${claims.trimEnd()}\n`);
+  saveOutput(import.meta.url, 'without-keep-alive', `a long step without keepAlive:\n${lost.trimEnd()}\n`);
+  saveOutput(import.meta.url, 'with-keep-alive', `a long step with keepAlive:\n${kept.trimEnd()}\n`);
 });

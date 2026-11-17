@@ -1,0 +1,3 @@
+turn 2 paused, id: article-1:research-2:paid
+turn 2 ended: signal done, draft "Draft based on 3 articles about kelp forests"
+the researcher's last search: researcher searched (free sources)

@@ -34,8 +34,9 @@ const harness = createHarness()({ count: field<number>({ default: () => 0 }) }).
 );
 // #endregion unknown-signal
 
-// #region run
-export async function main(): Promise<void> {
+// #region report
+/** Defines the broken loop and prints what the harness reports. */
+export function reportBrokenLoop(): void {
   try {
     buildBrokenLoop();
   } catch (error) {
@@ -43,7 +44,12 @@ export async function main(): Promise<void> {
     if ((error as Error).name !== 'LoopValidationError') throw error;
     console.log((error as Error).message);
   }
+}
+// #endregion report
 
+// #region run
+/** Runs the valid loop until its route returns the signal that nobody handles. */
+export async function runUnknownSignal(): Promise<void> {
   try {
     await createAgent('counter', harness, {}).run({}, {});
   } catch (error) {

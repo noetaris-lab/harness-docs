@@ -1,7 +1,7 @@
+// #region model
 import { createAgent, createHarness, field, required } from '@noetaris/harness';
 import type { LLM, Message } from '@noetaris/harness-types';
 
-// #region model
 // Anything with an `invoke` method of the right shape is a model. This one needs no
 // provider, no adapter package and no network: it repeats the last message in capitals.
 const shout: LLM = {

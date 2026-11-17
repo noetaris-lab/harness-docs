@@ -1,3 +1,4 @@
+// #region system-with-imports
 import type { LLM, LLMResponse, Message, TextBlock } from '@noetaris/harness-types';
 
 // #region system
@@ -14,6 +15,7 @@ export function systemFor(customer: string): TextBlock[] {
   ];
 }
 // #endregion system
+// #endregion system-with-imports
 
 // #region ask
 export async function ask(model: LLM, customer: string, question: string): Promise<LLMResponse> {

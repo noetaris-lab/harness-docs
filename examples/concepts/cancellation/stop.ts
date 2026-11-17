@@ -1,3 +1,4 @@
+// #region harness
 import { createAgent, createHarness, field, required } from '@noetaris/harness';
 import type { LLM } from '@noetaris/harness-types';
 
@@ -9,7 +10,6 @@ interface Ctx {
   timeoutMs: number;
 }
 
-// #region harness
 const harness = createHarness<Ctx>()({
   answer: field<string>({ default: () => '' }),
   saved: field<boolean>({ default: () => false }),
@@ -42,6 +42,7 @@ const harness = createHarness<Ctx>()({
   );
 // #endregion harness
 
+// #region scenario
 export interface Scenario {
   name: string;
   forwardSignal: boolean;
@@ -52,7 +53,6 @@ export interface Scenario {
   viaSignalResource?: boolean;
 }
 
-// #region scenario
 /** Runs one scenario and prints how the run ended. The model call takes about 200 ms. */
 export async function runScenario(model: LLM, scenario: Scenario): Promise<void> {
   const agent = createAgent('storyteller', harness, {
@@ -79,6 +79,7 @@ export async function runScenario(model: LLM, scenario: Scenario): Promise<void>
 }
 // #endregion scenario
 
+// #region scenarios
 export const scenarios: Scenario[] = [
   { name: 'no stop', forwardSignal: true },
   { name: 'stop(), the step forwards ctx.signal', forwardSignal: true, stopAfterMs: 40 },
@@ -86,3 +87,4 @@ export const scenarios: Scenario[] = [
   { name: 'the signal resource is aborted, the step forwards ctx.signal', forwardSignal: true, stopAfterMs: 40, viaSignalResource: true },
   { name: 'a time limit of 40 ms on the model call', forwardSignal: true, timeoutMs: 40 },
 ];
+// #endregion scenarios

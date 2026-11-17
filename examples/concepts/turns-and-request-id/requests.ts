@@ -1,7 +1,7 @@
+// #region agent
 import { createAgent, createHarness, field } from '@noetaris/harness';
 import { InMemorySessionStore } from '@noetaris/harness-store';
 
-// #region agent
 /** How many times the step really ran. */
 export let executions = 0;
 /** Makes the step fail this many times, to show what a retry does after an error. */
@@ -35,6 +35,7 @@ const harness = createHarness()({
 export const agent = createAgent('support', harness, {});
 // #endregion agent
 
+// #region send
 /** Runs one request and prints what came back and whether the step ran. */
 async function send(label: string, input: Record<string, unknown>, resources: Record<string, unknown>) {
   const before = executions;
@@ -44,6 +45,7 @@ async function send(label: string, input: Record<string, unknown>, resources: Re
   console.log(`${label.padEnd(44)} signal: ${String(outcome.signal).padEnd(10)} step ran: ${ran}x  messages: ${messages}`);
   return outcome;
 }
+// #endregion send
 
 // #region turns
 export async function turns(): Promise<void> {

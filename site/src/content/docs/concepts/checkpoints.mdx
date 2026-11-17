@@ -37,6 +37,8 @@ Checkpoints are one option, `checkpoint: 'step'`:
 
 It needs a session store. Without one the option does nothing.
 
+With a store that has claims, each checkpoint also extends the owner's claim. Without checkpoints nothing extends it by itself, and a run that is longer than the claim TTL is ended with `LeaseExpiredError`. [Concurrency](../concurrency/#keep-alive) has the whole rule.
+
 ## What it changes
 
 This sample handles one order with three steps. The first process dies in `ship`. A second process then gets the same request.
@@ -80,7 +82,9 @@ Nobody, by itself. Nothing in the harness looks for sessions whose process died.
 
 - the sender repeats the request, with the same request id;
 - a queue delivers the message again;
-- a job of your own finds sessions with the phase `running` and runs them.
+- a job of your own runs the sessions it knows are unfinished.
+
+The store has no method that lists sessions. Such a job keeps the session ids itself, or queries the store's tables. [Recover runs after a crash](../../guides/production/recover-after-a-crash/) shows the ways.
 
 With a store that has claims, the session is also protected while its owner is alive. Another process that tries gets `SessionBusyError`, and can take over only when the dead owner's claim has run out.
 

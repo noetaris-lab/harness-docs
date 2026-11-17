@@ -1,0 +1,4 @@
+a long step with keepAlive:
+  B, after A's claim time: signal $error (SessionBusyError), log []
+  A: signal done, log ["A worked"]
+  saved: ["A worked"]

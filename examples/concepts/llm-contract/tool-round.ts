@@ -1,4 +1,22 @@
+// #region blocks
 import { toBlocks, type LLM, type Message, type Tool } from '@noetaris/harness-types';
+
+/** A user message is a string, or a list of blocks. `toBlocks` gives you blocks either way. */
+export function describeContent(): void {
+  const plain: Message = { role: 'user', content: 'What is in this picture?' };
+  const withImage: Message = {
+    role: 'user',
+    content: [
+      { type: 'text', text: 'What is in this picture?' },
+      { type: 'image', data: 'iVBORw0KGgo=', mediaType: 'image/png' },
+    ],
+  };
+  for (const message of [plain, withImage]) {
+    if (message.role !== 'user') continue;
+    console.log(toBlocks(message.content).map((block) => block.type).join(' + '));
+  }
+}
+// #endregion blocks
 
 // #region tool
 // A tool is described to the model with a name, a description and a JSON Schema.
@@ -37,21 +55,3 @@ export async function askWeather(model: LLM): Promise<void> {
   console.log(`roles sent in call 2: ${messages.map((message) => message.role).join(', ')}`);
 }
 // #endregion round
-
-// #region blocks
-/** A user message is a string, or a list of blocks. `toBlocks` gives you blocks either way. */
-export function describeContent(): void {
-  const plain: Message = { role: 'user', content: 'What is in this picture?' };
-  const withImage: Message = {
-    role: 'user',
-    content: [
-      { type: 'text', text: 'What is in this picture?' },
-      { type: 'image', data: 'iVBORw0KGgo=', mediaType: 'image/png' },
-    ],
-  };
-  for (const message of [plain, withImage]) {
-    if (message.role !== 'user') continue;
-    console.log(toBlocks(message.content).map((block) => block.type).join(' + '));
-  }
-}
-// #endregion blocks

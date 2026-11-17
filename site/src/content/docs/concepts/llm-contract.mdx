@@ -47,7 +47,7 @@ A user message is usually a string. It can also be a list of blocks, to mix text
 
 <Output file="examples/concepts/llm-contract/blocks.out.txt" />
 
-`toBlocks` turns either form into blocks, which is handy when you write an adapter.
+`toBlocks`, a helper of `@noetaris/harness-types`, turns either form into blocks. That is handy when you write an adapter.
 
 `cachePoint: true` on a block marks the end of a part that will be sent again. A provider that caches on request uses the mark. Others ignore it.
 
@@ -71,9 +71,11 @@ A `Tool` is what the model reads: a `name`, a `description`, and an `inputSchema
 
 A `ToolCall` is what the model sends back when it wants a tool: an `id`, the `name`, and the `input`. The model never runs a tool. Your code does, and it answers with a `tool` message that carries the same id.
 
-This sample does one full round with nothing but the contract:
+This sample does one full round with nothing but the contract. `LLM`, `Message` and `Tool` are the types from the import line of the first sample.
 
 <Snippet file="examples/concepts/llm-contract/tool-round.ts" region="round" title="tool-round.ts" />
+
+For the output below, `model` is a scripted model from the tests of this sample. It asks for the tool in call 1 and answers in call 2, so the output is always the same. Any adapter works in its place, with its own ids and token counts.
 
 <Output file="examples/concepts/llm-contract/tool-round.out.txt" />
 

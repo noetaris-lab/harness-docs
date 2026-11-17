@@ -60,3 +60,45 @@ test('a stopped session is paused, continues with run(), and cannot be resumed',
   expect(continued.signal).toBe('done');
   expect(continued.state.log).toEqual(['first', 'second']);
 });
+
+test('with a signal resource, ctx.signal is the caller\'s signal, and stop() does not abort it', async () => {
+  const { createAgent, createHarness, field } = await import('@noetaris/harness');
+  const probe = (seen: { aborted?: boolean }) => {
+    let release = () => {};
+    const harness = createHarness()({ done: field<boolean>({ default: () => false }) }).loop((l) =>
+      l
+        .start()
+        .step('wait', {
+          run: async (_state, ctx) => {
+            await new Promise<void>((done) => (release = done));
+            seen.aborted = ctx.signal.aborted;
+            return { done: true };
+          },
+        })
+        .step('after', { run: () => ({}), route: () => 'done' })
+        .on('done')
+        .end(),
+    );
+    return { agent: createAgent('probe', harness, {}), release: () => release() };
+  };
+
+  // No signal resource: stop() aborts ctx.signal.
+  const plain = { aborted: undefined as boolean | undefined };
+  const a = probe(plain);
+  const runA = a.agent.run({}, {});
+  await new Promise((done) => setTimeout(done, 10));
+  runA.stop();
+  a.release();
+  expect((await runA).signal).toBeNull();
+  expect(plain.aborted).toBe(true);
+
+  // With a signal resource: stop() still stops the run at the step boundary, but ctx.signal stays open.
+  const withResource = { aborted: undefined as boolean | undefined };
+  const b = probe(withResource);
+  const runB = b.agent.run({}, { signal: new AbortController().signal });
+  await new Promise((done) => setTimeout(done, 10));
+  runB.stop();
+  b.release();
+  expect((await runB).signal).toBeNull();
+  expect(withResource.aborted).toBe(false);
+});

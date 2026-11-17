@@ -41,6 +41,8 @@ A stored run is plain data. That is the reason the state must be plain data too.
 
 `agent.status(sessionId)` reads the newest stored run and tells you where the session stands.
 
+The sample uses the store in memory, from `@noetaris/harness-store`:
+
 <Snippet file="examples/concepts/sessions-and-runs/lifecycle.ts" region="agent" title="lifecycle.ts" />
 
 <Snippet file="examples/concepts/sessions-and-runs/lifecycle.ts" region="phases" title="lifecycle.ts" />
@@ -77,6 +79,8 @@ With `checkpoint: 'step'`, the session is saved after every step, and a run in p
 <Snippet file="examples/concepts/sessions-and-runs/lifecycle.ts" region="running" title="lifecycle.ts" />
 
 <Output file="examples/concepts/sessions-and-runs/running.out.txt" />
+
+`checkpoint` and `instanceId` are options of the agent, the fourth argument of `createAgent`. `checkpoint` can also be given for one run, in the resources of `agent.run`. [Checkpoints](../checkpoints/) explains what is saved and when.
 
 `step` is the step that runs next, or is running now. `instanceId` is the process that saved the checkpoint.
 
@@ -128,5 +132,6 @@ The stores in memory and in local files have history and branching, and no claim
 
 - [Turns & requestId](../turns-and-request-id/)
 - [Interrupts & replay](../interrupts-and-replay/)
+- [Checkpoints](../checkpoints/)
 - [Choosing a store](../../guides/persistence/choosing-a-store/)
 - [Store schemas](../../reference/store-schemas/)

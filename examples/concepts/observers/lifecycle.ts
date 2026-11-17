@@ -1,9 +1,9 @@
+// #region loop
 import { createAgent, createHarness, field, type Observer } from '@noetaris/harness';
 import { InMemorySessionStore } from '@noetaris/harness-store';
 
 const store = new InMemorySessionStore();
 
-// #region loop
 const harness = createHarness()({
   count: field<number>({ default: () => 0 }),
   approved: field<boolean>({ default: () => false }),
@@ -106,6 +106,7 @@ export async function links(): Promise<void> {
   };
   const agent = createAgent('counter', harness, {}, { observer: linker });
 
+  // agent.run returns a handle at once. The handle has the runId; awaiting it gives the outcome.
   const first = agent.run({}, { sessionId: 'links' }); // pauses on the question
   await first;
   await agent.resume(true, 'links', 'publish'); // continues the paused run

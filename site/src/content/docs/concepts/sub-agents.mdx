@@ -49,9 +49,11 @@ The harness runs the sub agent like any agent. It does nothing to connect the tw
 
 ### Give the sub agent a stable session id
 
-The calling step may run again, because of a replay or after a crash. If each attempt made up a new session id, each attempt would start a new sub agent.
+The calling step may run again, because of a [replay](../interrupts-and-replay/) or after a crash. A replay means: after a pause, the step runs again from its first line. If each attempt made up a new session id, each attempt would start a new sub agent.
 
-Build the id from things that do not change between attempts: the caller's session id and a name for this call.
+The id must be **the same in every attempt of one call, and different for each new call**. Build it from the caller's session id and something that names this call: a tool call id, a request id, or a counter kept in the state.
+
+The caller's session id alone is not enough when the session has several turns. The second turn would find the finished sub session of the first turn, and get its old result.
 
 ### Make the call safe to repeat
 
@@ -63,7 +65,7 @@ When a sub agent pauses, its `agent.run` resolves with the signal `$interrupt`. 
 
 That pauses the caller. When the caller is resumed, its step runs again, `ctx.interrupt` returns the answer, and the step gives it to the sub agent with `agent.resume`.
 
-All three are in one function:
+All three are in one function. `CallerCtx` is a small interface of your own: the three members of a step's `ctx` that the function uses.
 
 <Snippet file="examples/concepts/sub-agents/call-sub-agent.ts" region="call" title="call-sub-agent.ts" />
 
@@ -71,7 +73,11 @@ The loop inside the function reads the status, acts, and reads the status again.
 
 ## In a step
 
-Here is a sub agent that asks before it uses a paid source:
+Both agents of the sample share one session store. The list `log` notes what ran:
+
+<Snippet file="examples/concepts/sub-agents/call-sub-agent.ts" region="shared" title="call-sub-agent.ts" />
+
+Here is a sub agent that asks before it uses a paid source. Its observer, `lineage`, is shown [further down](#linking-the-runs):
 
 <Snippet file="examples/concepts/sub-agents/call-sub-agent.ts" region="researcher" title="call-sub-agent.ts" />
 
@@ -79,7 +85,11 @@ And an agent whose step calls it:
 
 <Snippet file="examples/concepts/sub-agents/call-sub-agent.ts" region="writer" title="call-sub-agent.ts" />
 
-The sub agent reaches the step as a value on `ctx`, like a model or a tool.
+The sub agent reaches the step as a value on `ctx`, like a model or a tool. `required()` means that the value is given to `createAgent`; see [Providers & ctx](../providers-and-ctx/).
+
+The id of the sub session is the caller's session id plus a counter from the state. A paused attempt changes nothing in the state, so a replay builds the same id. The counter goes up when the step returns, so the next call gets a new id.
+
+The code that runs the writer reads the open question from `agent.status`. That also works when the sub agents run in the branches of a fork.
 
 <Snippet file="examples/concepts/sub-agents/call-sub-agent.ts" region="run" title="call-sub-agent.ts" />
 
@@ -92,6 +102,16 @@ Read the list at the end:
 - The search itself happened once.
 
 The id of the question the caller asked is built from the sub session and the sub agent's own id. Two sub agents with a question called `paid` cannot be confused.
+
+### A second turn
+
+The same session gets a second request, with a new topic. This time the answer is no:
+
+<Snippet file="examples/concepts/sub-agents/call-sub-agent.ts" region="second-turn" title="call-sub-agent.ts" />
+
+<Output file="examples/concepts/sub-agents/second-turn.out.txt" />
+
+The counter in the state made a new sub session, `article-1:research-2`. The researcher ran again and searched for the new topic. With one fixed id for the whole session, the writer would have got the tide pools result again.
 
 ## When the sub agent fails
 
@@ -109,7 +129,7 @@ The observer sees it on the sub agent's run. Tracing tools use it to draw the su
 
 It is tempting to start several sub agents with `Promise.all` in one step. It works until one of them pauses: the whole step pauses and later runs again, with all of its calls.
 
-Put each sub agent in its own branch of a fork instead. Each branch is saved on its own, and after a pause only the branch that paused runs again.
+Put each sub agent in its own branch of a [fork](../fork-join/) instead. Each branch is saved on its own, and after a pause only the branch that paused runs again.
 
 ## Current limits
 
@@ -117,8 +137,16 @@ Put each sub agent in its own branch of a fork instead. Each branch is saved on 
 A sub agent that is resumed with `agent.resume` does not get `runtime()` resources and takes no `listeners`. Give a sub agent its model with `required()`. If you forward its events to the caller, the events of a resumed run are missing.
 :::
 
-The tutorial builds two sub agents this way in [chapter 8](../../tutorial/ch-08/) and runs them in parallel in [chapter 9](../../tutorial/ch-09/).
-
 ## Why the harness does not do this for you
 
 A built-in "call sub agent" would have to decide things that depend on your agent: how the session id is formed, what the result is, what a failure means, whether a question goes to the same person. The parts it would use, `status`, `interrupt` and `resume`, are public. So the pattern is a short function that you own and can change.
+
+The tutorial builds two sub agents this way in [chapter 8](../../tutorial/ch-08/) and runs them in parallel in [chapter 9](../../tutorial/ch-09/).
+
+## Related pages
+
+- [Interrupts & replay](../interrupts-and-replay/)
+- [Fork / Join](../fork-join/)
+- [Providers & ctx](../providers-and-ctx/)
+- [Observers, events & lifecycle](../observers-events-lifecycle/)
+- [Error handling](../error-handling/)

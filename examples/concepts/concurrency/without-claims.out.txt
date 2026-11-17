@@ -1,0 +1,5 @@
+without claims:
+  A: signal done, log ["A worked"]
+  B: signal done, log ["B worked"]
+  store errors: B: ConcurrentModificationError (persist)
+  saved: ["A worked"]

@@ -12,7 +12,7 @@ This page explains how the harness can record what each step did, and show it to
 
 A session store keeps the state at the end of each run. That is enough to continue a session. It is not enough to see how the session got there: which steps ran, in which order, and what each one changed.
 
-The **recorder** fills that gap. It is an observer that writes one record for each step into a **trace store**. **Playback** reads the records and the stored runs, and rebuilds the state before and after every step.
+The **recorder** fills that gap. It comes from its own package, `@noetaris/harness-recorder`, not from the core package. It is an observer that writes one record for each step into a **trace store**. **Playback** reads the records and the stored runs, and rebuilds the state before and after every step.
 
 ```mermaid
 flowchart TD
@@ -29,6 +29,8 @@ Playback needs both stores. The session store has where each run started. The tr
 Nothing runs during playback. No step, no model call, no tool. It is arithmetic over saved data: start state plus update plus update.
 
 ## Recording
+
+The sample imports `createRecorder`, a trace store and `loadPlayback` from `@noetaris/harness-recorder`:
 
 <Snippet file="examples/concepts/recording-and-playback/playback.ts" region="agent" title="playback.ts" />
 
@@ -59,6 +61,10 @@ The updates are your data: messages, tool results, whatever your steps return. C
 ## Playback
 
 <Snippet file="examples/concepts/recording-and-playback/playback.ts" region="playback" title="playback.ts" />
+
+The sample records one session at the level `record` and one at `trace`, and plays both back:
+
+<Snippet file="examples/concepts/recording-and-playback/playback.ts" region="main" title="playback.ts" />
 
 <Output file="examples/concepts/recording-and-playback/playback.out.txt" />
 
@@ -119,7 +125,7 @@ They answer different questions, and they work side by side as observers of the 
 
 ## Limits
 
-- **Two stores.** The trace stores that exist today keep records in memory or in local files. To play back from another machine, share the folder or write a trace store for your own storage. It needs two methods.
+- **Two stores.** The trace stores that exist today, `InMemoryTraceStore` and `LocalFileTraceStore`, keep records in memory or in local files. To play back from another machine, share the folder or write a trace store for your own storage. It needs two methods.
 - **A dead process loses its last records.** Records that were still waiting to be written when a process died are gone, and nothing warns about it. The run then shows fewer steps than it ran.
 - **Values must fit in JSON.** An update is stored as JSON. A `Date` becomes a string, and a `Map` becomes an empty object.
 

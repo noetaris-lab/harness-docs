@@ -48,7 +48,7 @@ flowchart TD
 
 Follow the arrows: the only path to a model goes through your step. To the harness, the model is one more value on `ctx`, like a database client or a list of tools.
 
-This sample makes the point with a "model" that is a plain object:
+This sample makes the point with a "model" that is a plain object. Look at the two import lines first: the model types come from `@noetaris/harness-types`, and everything else comes from the core, `@noetaris/harness`.
 
 <Snippet file="examples/concepts/architecture/any-model.ts" region="model" title="any-model.ts" />
 
@@ -97,17 +97,17 @@ flowchart TD
   OB --> H
 ```
 
-Solid arrows are needed by every agent. Dotted arrows are optional. Nothing points from the core to another package.
+Solid arrows are dependencies. The two dotted arrows from your agent lead to optional packages. Nothing points from the core to another package.
 
 | Package | Role | Depends on |
 |---|---|---|
 | `@noetaris/harness` | The core: harness, loop, state, agent, sessions, interrupts, observers. | nothing |
 | `@noetaris/harness-types` | The contract: `LLM`, `Message`, `Tool`, `LLMResponse`, and `runTool`. | nothing |
-| `@noetaris/harness-anthropic`, `-openai`, `-google`, `-ollama` | Model adapters. Each also has a mock for tests. | the core and the types, as peers; the provider's SDK |
-| `@noetaris/harness-openai-models` | Facts about OpenAI models, used by the OpenAI adapter. | nothing |
+| `@noetaris/harness-anthropic`, `-openai`, `-google`, `-ollama` | Model adapters. Each also has a mock for tests. | the core and the types, as peers; the provider's SDK (Ollama has none). `-openai` also needs `-openai-models`, as a peer. |
+| `@noetaris/harness-openai-models` | Facts about OpenAI models. You install it next to the OpenAI adapter. | nothing |
 | `@noetaris/harness-store` | Session stores in memory and in local files. | nothing |
 | `@noetaris/harness-store-postgres`, `-store-redis` | Session stores for several processes. | the core, and `pg` or `ioredis`, as peers |
-| `@noetaris/harness-otel`, `-otel-genai` | Observers that produce OpenTelemetry traces and metrics. | the core and `@opentelemetry/api`, as peers |
+| `@noetaris/harness-otel`, `-otel-genai` | Observers that produce OpenTelemetry traces and metrics. | the core and `@opentelemetry/api`, as peers. `-otel-genai` also needs `-otel`. |
 | `@noetaris/harness-recorder` | An observer that records steps, and playback of recorded sessions. | the core, as a peer |
 | `@noetaris/harness-mcp` | A client for MCP servers that returns their tools as `Tool[]`. | the MCP SDK |
 | `@noetaris/harness-testing` | Helpers to test routes and steps alone. | the core, as a peer |
@@ -117,7 +117,7 @@ Two things follow from the last column.
 
 **Stores, observers and adapters plug in from outside.** The core defines small interfaces, `SessionStore` and `Observer`, and the packages around it implement them. You can write your own in the same way.
 
-**You install only what you use.** An agent with Ollama and no persistence needs three packages: the core, the types and one adapter.
+**You install only what you use.** An agent with Ollama and no persistence needs three packages: the core, the types and one adapter. With OpenAI there is a fourth, `@noetaris/harness-openai-models`.
 
 ## What a run looks like
 

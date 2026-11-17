@@ -1,7 +1,7 @@
+// #region schema
 import { createAgent, createHarness, field } from '@noetaris/harness';
 import { InMemorySessionStore } from '@noetaris/harness-store';
 
-// #region schema
 const harness = createHarness()({
   // A reducer: an update is merged into the value. Here it is appended.
   notes: field<string[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }),
@@ -13,8 +13,9 @@ const harness = createHarness()({
   owner: field<string | undefined>(),
 })
   // #endregion schema
-  .store({ session: new InMemorySessionStore() })
   // #region steps
+  // An in-memory session store: a later turn can continue an earlier one.
+  .store({ session: new InMemorySessionStore() })
   .loop((l) =>
     l
       .start()
@@ -24,7 +25,7 @@ const harness = createHarness()({
       })
       .step('second', {
         run: (state) => ({
-          // The step sees the merged state: one note so far.
+          // The step sees the merged state, with the note of `first` already in it.
           notes: [`second saw ${state.notes.length} note`],
           // 3 is lower than 5, so the reducer keeps 5.
           highest: 3,
@@ -43,11 +44,11 @@ export async function main(): Promise<void> {
   const show = (label: string, state: Record<string, unknown>) =>
     console.log(`${label}: ${JSON.stringify({ notes: state.notes, highest: state.highest, status: state.status, owner: state.owner })}`);
 
-  // Turn 1. The input is merged like a step update: `notes` through its reducer.
+  // Turn 1 starts the session: a field in the input takes the input value, the others their default.
   const first = await agent.run({ notes: ['from the input'], owner: 'ana' }, { sessionId: 's1' });
   show('after turn 1', first.state);
 
-  // Turn 2 on the same session starts from the saved state, with the new input merged in.
+  // Turn 2 on the same session starts from the saved state. The input is merged in through the reducers.
   const second = await agent.run({ notes: ['second turn'], highest: 9 }, { sessionId: 's1' });
   show('after turn 2', second.state);
 }

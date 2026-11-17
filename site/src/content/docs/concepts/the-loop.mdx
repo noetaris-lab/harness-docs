@@ -33,6 +33,8 @@ flowchart TD
 
 This is the loop of the sample below. Labels on the arrows are signals. Arrows without a label are fixed: the step always goes there.
 
+Everything the sample needs comes from the core package, `@noetaris/harness`.
+
 <Snippet file="examples/concepts/the-loop/review-loop.ts" region="loop" title="review-loop.ts" />
 
 ## Three kinds of steps
@@ -49,13 +51,13 @@ A step cannot have both a `route` and a `.next()`. If the route decides, there i
 
 ### How the run moves
 
-Run the sample, and print each step as it settles:
+Run the sample, and print each step as it settles. The printing is done by an **observer**: an object the harness calls at each point of a run. `Observer` is a type from `@noetaris/harness`, and [Observers, events & lifecycle](../observers-events-lifecycle/) explains it.
 
 <Snippet file="examples/concepts/the-loop/review-loop.ts" region="run" title="review-loop.ts" />
 
 <Output file="examples/concepts/the-loop/review-loop.out.txt" />
 
-`draft` has no route, so it has no signal, and the run goes to the step declared after it. `check` returns `too_long` three times, then `fits`. That signal has `.end()`, so the run ends, and the signal becomes the `signal` of the outcome.
+`event.next` says where the run goes: to a step, or to the end. `draft` has no route, so it has no signal, and the run goes to the step declared after it. `check` returns `too_long` three times, then `fits`. That signal has `.end()`, so the run ends, and the signal becomes the `signal` of the outcome.
 
 The caller sees how a run ended without reading the state. One loop can have several endings, each with its own name.
 
@@ -73,11 +75,13 @@ If a decision needs information, a `run` puts it into the state first. In the sa
 
 <Snippet file="examples/concepts/the-loop/validation.ts" region="broken" title="validation.ts" />
 
-The call throws a `LoopValidationError`. Its message, and its `violations` array, list every problem at once:
+The call throws a `LoopValidationError`. Its message, and its `violations` array, list every problem at once. This function catches the error and prints the message:
+
+<Snippet file="examples/concepts/the-loop/validation.ts" region="report" title="validation.ts" />
 
 <Output file="examples/concepts/the-loop/validation.out.txt" title="Output" />
 
-The first four lines after the heading come from this check. It covers the shape of the graph:
+The four lines that start with `-` are the violations. The check covers the shape of the graph:
 
 - a `.start()`, and a step after it;
 - no two steps with the same name;
@@ -91,12 +95,18 @@ The check sees the transitions. It cannot see which strings a `route` function w
 
 <Snippet file="examples/concepts/the-loop/validation.ts" region="unknown-signal" title="validation.ts" />
 
-The loop handles `again` and `done`, and the route returns `finished`. The last line of the output above is the result: the run **rejects** with an `UnknownSignalError`.
+The loop handles `again` and `done`, and the route returns `finished`. Run it, and catch what `agent.run` rejects with:
+
+<Snippet file="examples/concepts/the-loop/validation.ts" region="run" title="validation.ts" />
+
+<Output file="examples/concepts/the-loop/unknown-signal.out.txt" title="Output" />
+
+The run **rejects** with an `UnknownSignalError`.
 
 This is different from an error thrown inside a step. A step error belongs to the run: the run pauses or goes to an error step, and `agent.run` still resolves. A mistake in the graph is a bug in the definition, so the promise rejects.
 
 :::note[Current limit]
-`LoopValidationError` and `UnknownSignalError` are not exported from `@noetaris/harness` yet. You cannot use `instanceof` with them. Test `error.name`, as the sample does. [Errors](../../reference/errors/) lists every error class.
+`LoopValidationError` and `UnknownSignalError` are not exported from `@noetaris/harness` yet. You cannot use `instanceof` with them. Test `error.name`, as `reportBrokenLoop` does above. [Errors](../../reference/errors/) lists every error class.
 :::
 
 ## Signals with a `$`
@@ -127,3 +137,11 @@ You could write an agent as a `while` loop in plain code. The harness asks you t
 - **It can be read.** The loop definition is a short text that shows every path. The step functions hold the detail.
 
 The tutorial builds a loop step by step, from one step in [chapter 1](../../tutorial/ch-01/) to a fork in [chapter 9](../../tutorial/ch-09/).
+
+## Related pages
+
+- [State](../state/)
+- [Providers & ctx](../providers-and-ctx/)
+- [Error handling](../error-handling/)
+- [Fork / Join](../fork-join/)
+- [Errors](../../reference/errors/)
