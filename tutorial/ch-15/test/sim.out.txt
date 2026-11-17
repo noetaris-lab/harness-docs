@@ -1,0 +1,20 @@
+1. A user opens an issue.
+   webhook delivery-1 -> worker: 200 asked for permission (3ba8dc)
+   the agent comments:
+      I want to use `edit_file` with `{"path":"src/cart.ts","old_text":"sum += item.price;","new_text":"sum += item.price * item.quantity;"}`.
+      Reply `/approve 3ba8dc` to allow it, or `/deny 3ba8dc`.
+2. GitHub delivers the same webhook again.
+   webhook delivery-1 -> worker: 200 duplicate delivery, nothing to do
+   comments on the issue: 1
+   (the worker is restarted here)
+3. The user approves: /approve 3ba8dc
+   webhook delivery-3 -> worker: 200 opened pull request #1
+   the agent comments:
+      Fixed. `total` in src/cart.ts now multiplies each price by `item.quantity`.
+      
+      Opened pull request #1.
+4. GitHub delivers the approval again.
+   webhook delivery-3 -> worker: 200 no open question with this code, nothing to do
+Result: 1 pull request, 3 comments on the issue.
+   #1 "Fix #1" changes src/cart.ts
+   new line in src/cart.ts: sum += item.price * item.quantity;

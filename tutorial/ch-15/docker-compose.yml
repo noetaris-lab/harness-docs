@@ -1,0 +1,50 @@
+# The coding agent as a headless worker, with everything it talks to.
+#   docker compose up --build
+name: coding-agent-ch15
+
+services:
+  # #region postgres
+  # Sessions live here, so a worker can stop and another can continue.
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: agent
+      POSTGRES_DB: agent
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U agent']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  # #endregion postgres
+
+  # #region fake-github
+  # A stand-in for GitHub: issues, comments, pull requests, webhooks.
+  fake-github:
+    build: .
+    command: ['pnpm', 'fake-github']
+    environment:
+      PORT: 4010
+      WEBHOOK_URL: http://worker:4020/webhook
+    ports:
+      - '14010:4010'
+  # #endregion fake-github
+
+  # #region worker
+  worker:
+    build: .
+    command: ['pnpm', 'worker']
+    environment:
+      PORT: 4020
+      WORKSPACE: /workspace
+      DATABASE_URL: postgres://agent:agent@postgres:5432/agent
+      GITHUB_URL: http://fake-github:4010
+      # "scripted" is a built-in stand-in model. Set a real provider and its key to use one.
+      HARNESS_PROVIDER: ${HARNESS_PROVIDER:-scripted}
+      HARNESS_MODEL: ${HARNESS_MODEL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '14020:4020'
+  # #endregion worker

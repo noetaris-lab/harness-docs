@@ -1,0 +1,10 @@
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -52,5 +52,5 @@
+     "typescript": "^6.0.3",
+     "vitest": "^4.1.7"
+   },
+-  "dependencies": null
++  "dependencies": {}
+ }

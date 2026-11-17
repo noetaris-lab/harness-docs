@@ -1,0 +1,171 @@
+---
+title: 15. Running headless
+description: Run the coding agent as a worker that answers GitHub issues - webhooks, idempotent requests, approval by comment, and a session store in PostgreSQL.
+sidebar:
+  label: 15. Running headless
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+Part IV takes the agent out of your terminal. In this chapter it becomes a worker: a server with no person in front of it. An issue comes in, the agent works on it, asks for approval in a comment, and opens a pull request.
+
+**You will learn** how a webhook becomes a turn, how a request id makes repeated deliveries harmless, how a comment resumes a paused run in another process, and how to keep sessions in PostgreSQL.
+
+Everything runs on your machine with Docker. A small stand-in plays GitHub, so you need no account and no token.
+
+## What you build
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant G as GitHub (fake)
+  participant W as Worker
+  participant P as PostgreSQL
+  U->>G: opens an issue
+  G->>W: webhook issues, delivery-1
+  W->>P: run saved, paused on a question
+  W->>G: comment: reply /approve 3ba8dc
+  U->>G: comment: /approve 3ba8dc
+  G->>W: webhook issue_comment
+  W->>P: load the paused run, resume, save
+  W->>G: pull request + comment
+```
+
+The worker keeps nothing in memory between two webhooks. Between the question and the approval there can be minutes or days, and a restart. Everything the run needs is in the store.
+
+The agent itself does not change. Its loop, tools, helpers and permission questions are the ones from Parts I to III. Only the outside is new:
+
+| On the command line | In the worker |
+|---|---|
+| You type a line. | A webhook arrives. |
+| `chat.ts` asks you yes or no. | The worker posts a comment and ends the request. |
+| You answer at once. | A later webhook carries the answer. |
+| Sessions in files. | Sessions in PostgreSQL. |
+
+## Step 1: Keep sessions in PostgreSQL
+
+<Snippet file="tutorial/ch-15/commands.sh" region="install" title="" />
+
+Create `src/postgres.ts`:
+
+<Snippet file="tutorial/ch-15/src/postgres.ts" region="postgres" title="src/postgres.ts" />
+
+`PostgresSessionStore` takes a connection pool. `migrate()` creates its tables if they are missing. This store has everything the file store has, and what a server with several processes needs. Chapter 16 uses that.
+
+`createCodingAgent` already takes any session store, so nothing else changes.
+
+## Step 2: Turn an issue into a turn
+
+Create `src/worker.ts`. The first handler starts a session for a new issue:
+
+<Snippet file="tutorial/ch-15/src/worker.ts" region="issue-opened" title="src/worker.ts" />
+
+Two ids do the work:
+
+| Id | Value | Why |
+|---|---|---|
+| `sessionId` | `issue-<number>` | One issue is one conversation. Every later event of the issue finds the same session. |
+| `requestId` | The delivery id of the webhook | One delivery is one request. |
+
+### Why the request id matters
+
+A sender of webhooks repeats a delivery when it gets no answer in time, and it cannot know whether the first one arrived. Without care, the agent would work on the same issue twice and comment twice.
+
+With a `requestId`, `agent.run` first looks in the store. If the session already ran this request, it runs nothing and returns the outcome of the first time. A request that can be repeated without a second effect is called **idempotent**.
+
+The agent is then safe, but the worker's own actions are not: posting the comment again would be a second effect. The worker must know whether the run was real or a repeat. A repeat calls no observer hook, so a small observer answers the question: `onRunStart` sets `ran`. If it is still `false`, the worker does nothing more.
+
+## Step 3: Publish how the run ended
+
+A run can end with a question, with an answer, or with a failure. On the command line `chat.ts` printed these. The worker writes them to GitHub:
+
+<Snippet file="tutorial/ch-15/src/worker.ts" region="publish" title="src/worker.ts" />
+
+For a question, the worker reads the open interrupt from `agent.status`, as `chat.ts` does since chapter 9. It posts the question with a short code made from the interrupt id. Then the webhook request ends. No process waits for the answer.
+
+## Step 4: Resume from a comment
+
+The answer arrives as a new webhook, maybe in another process:
+
+<Snippet file="tutorial/ch-15/src/worker.ts" region="comment" title="src/worker.ts" />
+
+`agent.resume(answer, sessionId, interruptId)` loads the paused run from the store and continues it. This is the call you used in chapter 5 after a restart of the program. Here it is the normal path.
+
+The code in the comment makes this handler idempotent too. When the delivery is repeated, the question with that code is no longer open, so the handler finds nothing to do.
+
+This is why the model is a `required()` provider since chapter 5: a resumed run gets no resources from an `agent.run` call, so everything it needs must come from the agent.
+
+## Step 5: Receive webhooks
+
+The rest of `src/worker.ts` is a plain HTTP server:
+
+<Snippet file="tutorial/ch-15/src/worker.ts" region="handle" title="src/worker.ts" />
+
+<Snippet file="tutorial/ch-15/src/worker.ts" region="server" title="src/worker.ts" />
+
+The server answers after the work is done. An error answer makes the sender deliver again later, and the request id makes that safe.
+
+`src/worker-main.ts` reads the settings from the environment and starts the server:
+
+<Snippet file="tutorial/ch-15/src/worker-main.ts" title="src/worker-main.ts" />
+
+## Step 6: Describe the services
+
+The chapter folder has three more parts that you can read there:
+
+| Part | What it is |
+|---|---|
+| `fake-github/` | The stand-in for GitHub: issues, comments, pull requests, and webhooks with a delivery id that can be sent again. |
+| `src/scripted-model.ts` | A stand-in model that fixes the sample bug in three calls. It needs no key, and it gives the same answers every time. |
+| `sim.ts` | A script that plays the user: it opens an issue, repeats a delivery, approves, and repeats again. |
+
+`docker-compose.yml` starts PostgreSQL, the stand-in and the worker:
+
+<Snippet file="tutorial/ch-15/docker-compose.yml" region="worker" title="docker-compose.yml" />
+
+The worker's image contains a copy of the sample project as `/workspace`. That is the repository the agent works on.
+
+## Run it
+
+<Snippet file="tutorial/ch-15/commands.sh" region="up" title="" />
+
+Then play the user:
+
+<Snippet file="tutorial/ch-15/commands.sh" region="sim" title="" />
+
+This output comes from the chapter's test, which runs the same simulation with the worker and the stand-in in one process and restarts the worker before the approval. With Docker you get the same lines:
+
+<Output file="tutorial/ch-15/test/sim.out.txt" title="pnpm sim" />
+
+Read the four steps:
+
+1. The issue's webhook started a turn. The agent read the file, wanted to edit it, and asked.
+2. The same delivery again: `duplicate delivery, nothing to do`. Still one comment.
+3. The approval resumed the run in a new worker process. The agent edited the file and answered, and the worker opened a pull request.
+4. The approval again: the question is closed, nothing happens.
+
+Four webhooks and a restart, and the model was called three times: read, edit, answer. The test checks that number.
+
+You can restart the worker at any time. The sessions are in PostgreSQL, so a paused issue is still paused afterwards:
+
+<Snippet file="tutorial/ch-15/commands.sh" region="restart" title="" />
+
+To use a real model, set `HARNESS_PROVIDER`, `HARNESS_MODEL` and the provider's key for the worker in `docker-compose.yml`. When you are done:
+
+<Snippet file="tutorial/ch-15/commands.sh" region="down" title="" />
+
+## What happened
+
+- **A turn does not need a process that waits.** The run paused, the request ended, and the session sat in PostgreSQL until the answer came.
+- **`requestId` makes a turn idempotent.** A repeated delivery returns the first outcome and runs nothing.
+- **Your own side effects need the same care.** The agent did not run twice, and the worker made sure it did not comment twice.
+- **The agent did not change.** The same loop serves a terminal and a server, because it never knew about either.
+
+One worker handles one webhook at a time here. Two deliveries for the same issue at the same moment, or a worker that dies in the middle of a turn, are the subject of the last chapter.
+
+The finished code of this chapter is the folder `tutorial/ch-15` of the docs repository.
+
+## What's next
+
+In chapter 16 you run several workers, and you stop one while it works.
