@@ -1,0 +1,4 @@
+without a reducer: MissingReducerError
+  fork "both": state key "notes" was touched by multiple branches (a, b) but has no reducer declared — add field({ reduce }) for "notes"
+with a reducer, empty before the fork: ["from a","from b"]
+with a reducer, one note before the fork: ["before the fork","before the fork","from a","before the fork","from b"]

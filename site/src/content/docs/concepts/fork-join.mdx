@@ -1,0 +1,109 @@
+---
+title: Fork / Join
+description: How a loop runs branches in parallel - forks, branches and joins, how branch results are merged, and what happens when a branch pauses, fails or is stopped.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains how a loop does several things at the same time. Read it when parts of your agent's work do not depend on each other, such as several searches or several sub agents.
+
+## Fork, branch, join
+
+A **fork** is a node of the loop that has **branches**. When the run reaches the fork, all branches start together. When all of them have ended, the run continues with the **join**, the step declared after the fork.
+
+```mermaid
+flowchart TD
+  B([before]) --> F{{fork search}}
+  F --> A1[branch flights: findFlight]
+  F --> A2[branch hotels: findHotel]
+  A1 --> J[join combine]
+  A2 --> J
+  J --> E([after])
+```
+
+A branch is a small loop of its own. It has a start, one or more steps, signals and transitions. Inside a branch, `.end()` ends the branch, not the run.
+
+<Snippet file="examples/concepts/fork-join/trip.ts" region="fork" title="trip.ts" />
+
+`.join(name, …)` declares a normal step. The name makes it clear where the branches meet.
+
+## State in a fork
+
+Each branch starts with its own copy of the state. Its steps return updates, as always, and those updates stay inside the branch while it runs. Branches do not see each other's work.
+
+At the join, the harness merges what the branches wrote into the main state. The join step then sees all of it.
+
+The rule for the merge is about fields that more than one branch wrote:
+
+<Snippet file="examples/concepts/fork-join/conflicts.ts" region="conflicts" title="conflicts.ts" />
+
+<Output file="examples/concepts/fork-join/conflicts.out.txt" />
+
+- **A field written by one branch** is simply taken over.
+- **A field written by several branches, without a reducer,** is a conflict. The harness cannot choose a winner, so the run rejects with a `MissingReducerError`. This is a mistake in the definition, like an unknown signal.
+- **A field written by several branches, with a reducer,** is merged with that reducer.
+
+:::caution[Current limit]
+Look at the last line of the output. The note from before the fork appears three times. When branches write a field that has a reducer, the value the field had before the fork is merged in more than once.
+
+Until this is fixed, do not let branches write a reducer field that may already hold a value. Give each branch a field of its own, without a reducer, and let the join step put the results together. The sample at the top of this page does that.
+:::
+
+## What a fork does when…
+
+<Snippet file="examples/concepts/fork-join/trip.ts" region="run" title="trip.ts" />
+
+<Output file="examples/concepts/fork-join/trip.out.txt" />
+
+### …a branch pauses
+
+Each branch is saved on its own. In the sample, `flights` finished while `hotels` asked a question. The run paused with `$interrupt`.
+
+After the answer, **only the paused branch ran again**. `findFlight` ran once, `findHotel` twice: its first attempt and its replay. The result of the finished branch went straight to the join.
+
+A fork can pause with several open questions, one for each paused branch. The outcome's `state.$interrupt` cannot hold more than one, so for a fork it is empty. `agent.status(sessionId).pendingInterrupts` lists them all, each with the path of its step, such as `search/hotels/findHotel`. The session stays paused until every one of them is answered.
+
+When you answer one question, every branch that is still paused runs again. A branch whose own question is still open reaches it again and pauses again.
+
+### …a branch fails
+
+A fork fails fast. When a step in one branch throws and nothing in that branch handles it, the other branches are stopped, paused branches are dropped, and the fork counts as one failed step. The loop's error step takes over, or the run pauses with `$error`.
+
+### …the run is stopped
+
+A stop reaches each branch at its next step boundary.
+
+| At the stop | The run ends with | To continue |
+|---|---|---|
+| No branch waits for an answer | `signal: null` | `agent.run` on the session. Finished branches are not run again. |
+| A branch waits for an answer | `signal: '$interrupt'` | `resume` with the answer. Stopped branches run again too. |
+
+### …the process dies
+
+With `checkpoint: 'step'`, a fork is saved as a whole: once before it and once after it. There is no checkpoint inside. A crash in the middle of a fork runs the whole fork again.
+
+## Fork or `Promise.all`
+
+Inside one step you can start several promises and wait for all of them. For quick calls that never pause, that is fine and simpler.
+
+| | `Promise.all` in one step | A fork |
+|---|---|---|
+| Runs things at the same time | yes | yes |
+| One part pauses | The whole step pauses, and all parts run again later. | Only the paused branch runs again. |
+| Parts have several steps | no | yes |
+| Visible to observers | as one step | as branches, each with its steps |
+
+Use a fork when a part can pause, when it has steps of its own, or when you want to see it in a trace. Sub agents are the usual case.
+
+## How many branches
+
+The branches of a fork are part of the loop definition. Their number is fixed when you write the loop, not chosen at run time.
+
+When the amount of parallel work depends on the data, declare a fixed number of branches and share the work between them. The tutorial does this for helper agents in [chapter 9](../../tutorial/ch-09/).
+
+## Why forks are part of the graph
+
+- **The harness can save each branch.** That is what makes "only the paused branch runs again" possible.
+- **The merge is declared, not improvised.** A conflict between branches is an error with a clear message, not a lost update.
+- **Parallel work stays visible.** Each branch has a name, and observers report its steps under it.

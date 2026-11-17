@@ -1,0 +1,4 @@
+first run: signal $interrupt, both branches took about 60 ms together
+open question: "How many stars?" at search/hotels/findHotel
+after the answer: signal planned, plan "flight to Lisbon + 4-star hotel in Lisbon"
+findFlight ran 1x, findHotel ran 2x
