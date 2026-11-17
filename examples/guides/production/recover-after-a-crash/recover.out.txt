@@ -1,0 +1,4 @@
+at once:         still owned by a live process
+after the claim: continued, ended with done
+again:           nothing to do (completed)
+steps: ["fetch by process-1","process by process-2","store by process-2"]

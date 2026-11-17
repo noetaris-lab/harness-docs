@@ -1,0 +1,75 @@
+---
+title: Recover runs after a crash
+description: Continue turns that were cut short because a process died - what is left in the store, how to continue one session, and how to find all of them.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to finish turns whose process died while it was working. The harness saves what is needed to continue. It does not start the continuation: nothing in it looks for dead runs. That part is yours.
+
+## What a crash leaves behind
+
+| Setting | In the store after a crash | A later `agent.run` on the session |
+|---|---|---|
+| `checkpoint: 'off'` (the default) | Nothing of the turn. The session looks as it did before. | Starts the turn from its first step. |
+| `checkpoint: 'step'` | A checkpoint after each finished step. The phase is `running`. | Continues at the step that was running. |
+
+So turn checkpoints on for any agent whose turns are worth saving. The rest of this guide assumes them.
+
+With a store that has claims, the dead process also leaves a claim on the session. It ends by itself after the claim TTL. Until then, the session cannot be taken.
+
+## The simple case: the request comes again
+
+If the request that started the turn is delivered again, with the same `requestId`, you are done. The repeat continues the turn at the last checkpoint, and does not add the request's input a second time.
+
+This covers queues that redeliver, webhook senders that retry, and clients that retry. Check that yours do, and that your service answers a busy session with "try again later" and not with a failure.
+
+## When nothing comes again
+
+Some requests are sent once: a call from a browser tab that was closed, a job that was triggered by hand. For those, continue the session yourself:
+
+<Snippet file="examples/guides/production/recover-after-a-crash/recover.ts" region="recover" title="recover.ts" />
+
+The function is safe to call for any session at any time:
+
+- A session that completed, or that waits for a person, is left alone.
+- A session whose owner is still alive is still claimed. The run gets `SessionBusyError`, and nothing happens.
+- A session whose owner died is continued, once the claim has run out.
+
+It passes an empty input, so the state gets nothing new. It does not need the original request.
+
+<Output file="examples/guides/production/recover-after-a-crash/recover.out.txt" />
+
+In this run, the first process fetched and then died in the second step. Called at once, the function found the session still claimed. After the claim's lifetime, it continued the session. The last line shows who did which step: the second process began at the step that was running.
+
+The function also continues sessions that ended on an unhandled error or were stopped. If you do not want that, check only for the phase `running`.
+
+## Find the sessions to recover
+
+`agent.status` answers for one session. To find all unfinished ones, you need a list of session ids. The session store interface has no "list sessions" method, so there are two ways.
+
+**Keep your own list.** Write the session id of each turn you start into a table or a queue of your own, and remove it when the turn ends. A job walks the list and calls `recoverSession` for each entry. This works with every store.
+
+**Ask the database.** With the PostgreSQL store, the sessions are rows that you can query:
+
+<Snippet file="examples/guides/production/recover-after-a-crash/recover.ts" region="find" title="recover.ts" />
+
+The query takes the newest row of each session and keeps those that are checkpoints older than a given age. Use an age that is longer than your claim TTL and longer than your slowest step. A young checkpoint usually belongs to a run that is simply still working.
+
+The query reads the stored run as JSON. The table layout belongs to the store package and can change with a new version, so keep such queries in one place and test them after an upgrade.
+
+## Run it as a job
+
+A recovery job is a loop: find candidates, call `recoverSession` for each, wait, repeat. Some advice:
+
+- **Run it in every instance, or in one.** Both work. Claims keep two jobs from continuing the same session.
+- **Do not run it too often.** Once per claim TTL is enough. A continued turn calls models, so a job that loops fast costs money.
+- **Limit how often one session is retried.** A turn that fails on every attempt will fail again. Count the attempts in your own list, and give up after a few.
+- **Log what it does.** A session that needed recovery is a sign that an instance died. You want to know how often that happens.
+
+## What is still repeated
+
+The step that was running when the process died runs again from its first line. Everything it did before the crash, it does again.
+
+That is the same rule as for a step that is replayed after an interrupt. Make each step with an outside effect safe to repeat, or small enough that the effect is its last action.
