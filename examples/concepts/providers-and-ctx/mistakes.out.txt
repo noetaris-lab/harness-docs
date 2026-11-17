@@ -1,0 +1,8 @@
+run without the runtime slot:
+  MissingRuntimeSlotError: runtime slot "user" was not provided in agent.run() resources
+run with the required slot:
+  RequiredSlotInRunError: slot "greeting" is a required() slot — provide it in createAgent(), not agent.run()
+run with an unknown key:
+  UnknownRunSlotError: slot "colour" is not a runtime() slot — do not pass it in agent.run() resources
+agent without the required slot:
+  MissingSlotError: required slot "greeting" was not provided in createAgent slots

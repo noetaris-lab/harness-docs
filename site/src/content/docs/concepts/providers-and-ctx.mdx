@@ -1,0 +1,121 @@
+---
+title: Providers & ctx
+description: How steps get what they need - the ctx object, the three kinds of providers, the values the harness adds, and the reserved keys of a run.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains `ctx`, the second argument of every step, and how values get onto it. Read it when a step needs something from outside: a model, tools, a database, a user.
+
+## State and ctx are different things
+
+A step gets two arguments, `run(state, ctx)`.
+
+| | State | Ctx |
+|---|---|---|
+| Holds | Data the run produces: messages, results, counters | Things the run uses: a model, tools, clients, the current user |
+| Changes | With every step update | Never during a run |
+| Is saved | Yes, in the session store | No |
+| Comes from | The input and the steps | You, through providers |
+
+A database client is not data, and it cannot be saved. It belongs on `ctx`. The rule of thumb: if it can be written as JSON and the next turn needs it, it is state. Otherwise it is ctx.
+
+## Declare what the steps need
+
+You describe `ctx` with a type, and you give that type to `createHarness`:
+
+<Snippet file="examples/concepts/providers-and-ctx/slots.ts" region="ctx" title="slots.ts" />
+
+Each key of `Ctx` is a **slot**. A **provider** says where the value of a slot comes from.
+
+## Three kinds of providers
+
+<Snippet file="examples/concepts/providers-and-ctx/slots.ts" region="harness" title="slots.ts" />
+
+| `provide(key, …)` | The value is given | Use it for |
+|---|---|---|
+| a value | Here, in the harness | Things every agent on this harness shares. |
+| `required()` | In `createAgent(id, harness, slots)` | Things that are fixed for one agent: its model, its tools, its prompt. |
+| `runtime()` | In `agent.run(input, resources)` | Things that differ for each run: the current user, a request-scoped client. |
+
+```mermaid
+flowchart TD
+  H["harness.provide('clock', value)"] --> C[ctx of every step]
+  A["createAgent(id, harness, { greeting })"] --> C
+  R["agent.run(input, { user })"] --> C
+  F[The harness itself: agentId, sessionId, signal, ...] --> C
+```
+
+A step does not know which of these gave it a value. It reads `ctx.greeting` and `ctx.user`. That is the point: you can move a slot from one kind to another without touching a step.
+
+### One harness, several agents
+
+`required()` is what lets one harness serve several agents:
+
+<Snippet file="examples/concepts/providers-and-ctx/slots.ts" region="agents" title="slots.ts" />
+
+<Snippet file="examples/concepts/providers-and-ctx/slots.ts" region="run" title="slots.ts" />
+
+<Output file="examples/concepts/providers-and-ctx/slots.out.txt" />
+
+The loop and the steps are the same. The agents differ in one value.
+
+### Which kind for the model
+
+Both `required()` and `runtime()` work for a model. `runtime()` is flexible: each call can choose its model. `required()` is safer for agents that pause.
+
+:::note[Current limit]
+A run that is resumed in another process with `agent.resume` does not receive `runtime()` values. Its steps see `undefined` for them. If your agent pauses on interrupts and may be resumed after a restart, give it its model, and everything else its steps need, with `required()`.
+:::
+
+## A slot in the wrong place
+
+Each slot has exactly one place. The harness checks it:
+
+<Snippet file="examples/concepts/providers-and-ctx/slots.ts" region="mistakes" title="slots.ts" />
+
+<Output file="examples/concepts/providers-and-ctx/mistakes.out.txt" />
+
+The last case never gets that far in practice. `createAgent` is typed, so a missing required slot is already a compile error. The resources of `agent.run` are not typed yet, so those three mistakes are found when the run starts.
+
+## What the harness adds
+
+Besides your slots, `ctx` always has these:
+
+| Key | What it is |
+|---|---|
+| `ctx.agentId` | The id of the agent, from `createAgent`. |
+| `ctx.sessionId` | The session of this run. From the resources, or a new id. |
+| `ctx.runId` | The id of this run. A resumed run has a new one. |
+| `ctx.signal` | An `AbortSignal` that aborts when the run is stopped. Pass it to model calls and to `fetch`. |
+| `ctx.interrupt(prompt, id?)` | Pauses the run with a question, or returns the answer after a resume. |
+| `ctx.emit(name, payload?)` | Sends an event to listeners and observers. It does not change the state. |
+| `ctx.within(type, payload, fn)` | Runs `fn` inside a scope that observers can see, for example as a span. |
+| `ctx.keepAlive()` | Extends the claim on the session during a long step. |
+
+A route gets none of this. It has only the state.
+
+## Reserved keys of a run
+
+The second argument of `agent.run` carries your `runtime()` values. It also carries options for the run itself, under names you cannot use for a slot:
+
+| Key | Purpose |
+|---|---|
+| `sessionId` | Which session to run. |
+| `requestId` | Makes the turn safe to deliver twice. |
+| `signal` | An `AbortSignal` that stops the run. |
+| `listeners` | Functions called for events from `ctx.emit`, by event name. |
+| `events` | Callbacks for points of the run: before and after a step, on completion, error, interrupt and store errors. |
+| `observer`, `onObserverError` | An observer for this run, and where its own errors go. |
+| `claimOptions` | How long this run's claim on the session lives. |
+| `checkpoint` | `'off'` or `'step'`: save after every step or not. |
+| `parentRunId` | The run that started this one, for a sub agent. |
+
+None of these reach `ctx` under their own name. The session id and the signal do reach it, as `ctx.sessionId` and `ctx.signal`.
+
+## Why providers
+
+- **Steps stay honest.** Everything a step uses from outside is in its `Ctx` type. There is no global to import and nothing hidden.
+- **Tests are simple.** A test gives the step a `ctx` with fakes. No module needs to be mocked.
+- **Agents are cheap.** A new agent is a new set of values for the same harness, as the tutorial shows with helper agents in [chapter 8](../../tutorial/ch-08/).
