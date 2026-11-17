@@ -1,0 +1,67 @@
+---
+title: Environment variables
+description: Every environment variable that the Noetaris Harness packages read, those their dependencies read, and those that only the samples of this site use.
+---
+
+The packages read very few environment variables. Most settings are options in code. This page lists all of them, found by searching every package's source for `process.env`.
+
+## Read by the packages
+
+| Variable | Read by | Meaning | Default | A wrong value |
+|---|---|---|---|---|
+| `HARNESS_CLAIM_TTL_MS` | `@noetaris/harness` | The lifetime of a session claim in milliseconds, when neither the run nor the agent sets `claimOptions`. Read on every run. | `30000` | is ignored: the default applies |
+| `HARNESS_RECORDER_MAX_BUFFERED` | `@noetaris/harness-recorder` | The most records the recorder holds in memory at once, when the `maxBuffered` option is not set. | `10000` | is ignored: the default applies |
+| `GEMINI_API_KEY` | `@noetaris/harness-google` | The API key, when the `apiKey` option is not set. | none | the provider refuses the request |
+
+A valid value for the first two is a number above 0. The recorder also needs a whole number.
+
+## Read by the provider SDKs
+
+The Anthropic and OpenAI adapters do not read the environment themselves. They pass your `apiKey` option to the provider's SDK, and without one the SDK looks for its own variable.
+
+| Variable | Read by | Used for |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | the Anthropic SDK | The key of the `Claude` adapter, when `apiKey` is not set. |
+| `OPENAI_API_KEY` | the OpenAI SDK | The key of the `OpenAI` adapter, when `apiKey` is not set. |
+
+The SDKs read more variables of their own, such as a base URL. Those are theirs to document.
+
+The Ollama adapter reads no variable. Its server address is the `baseUrl` option, with the default `http://localhost:11434`.
+
+## Read by OpenTelemetry
+
+The bridge reads nothing. It uses the tracer and the meter provider you give it. The OpenTelemetry SDK and its exporters read the standard `OTEL_*` variables, for example `OTEL_EXPORTER_OTLP_ENDPOINT` for where to send data.
+
+## The CLI
+
+`harness` reads no variable of its own. It can load variables for your config file:
+
+- `--env-path <file>` loads a file before the config is read. It can be given several times.
+- A later file wins over an earlier one.
+- A variable that is already set in the shell wins over every file.
+- Without the flag, no `.env` file is loaded.
+
+## MCP servers
+
+`@noetaris/harness-mcp` reads no variable. A server entry in the MCP config has an `env` field, and the variables in it are given to the process of that server.
+
+## Stores
+
+The store packages read no variable. You make the `pg` pool or the `ioredis` client yourself, from whatever address you choose, and hand it to the store.
+
+## Used only by the samples of this site
+
+These names are conventions of the tutorial and the samples. No package knows them.
+
+| Variable | Used by | Meaning |
+|---|---|---|
+| `HARNESS_PROVIDER`, `HARNESS_MODEL` | `pickModel` in the samples | Which adapter and model a sample runs on. |
+| `PG_URL` | tests of the PostgreSQL samples | A database to test against. Without it, those tests are skipped. |
+| `REDIS_URL` | tests of the Redis samples | A Redis server to test against. Without it, those tests are skipped. |
+| `ORDERS_DATA_DIR` | the config of the CLI guide | Where that sample keeps its sessions and traces. |
+
+## Secrets
+
+- Keep keys out of code and out of the state. The state is saved by the session store.
+- An adapter's `captureIO` and a recorder at level `record` store prompts and answers. A key that is pasted into a prompt ends up there.
+- Give each process only the variables it needs. An MCP server gets only what its `env` field names, plus what the MCP SDK passes by default.
