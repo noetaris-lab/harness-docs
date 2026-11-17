@@ -1,0 +1,106 @@
+---
+title: Store schemas
+description: How each session store lays out its data - the stored run, the files of the local file store, the tables of the PostgreSQL store, and the keys of the Redis store.
+---
+
+This page shows where each store puts its data, so that you can back it up, look into it, and clean it. The layouts belong to the store packages. They hold for `@noetaris/harness-store` 0.6, `@noetaris/harness-store-postgres` 0.4 and `@noetaris/harness-store-redis` 0.2, and can change with a new version.
+
+Read the data as you like. Write it only through the store.
+
+## The stored run
+
+Every store saves the same object, a `StoredRun`. One is written when a run settles, and with `checkpoint: 'step'` one more after each finished step.
+
+| Field | Type | Is |
+|---|---|---|
+| `agentId` | string | The agent's id. |
+| `sessionId` | string | The session. |
+| `runId` | string | The run that wrote this record. Checkpoints and the final record of one run share it. |
+| `version` | number | 0 for the first record of a session, then one higher with each save. |
+| `phase` | `running` \| `paused` \| `completed` | `running` is a checkpoint. |
+| `startedAt`, `settledAt` | string | ISO times. |
+| `initialState` | object | The state the run started with. |
+| `finalState` | object | The state at this record. |
+| `signal` | string | The signal the run ended or paused with. |
+| `step` | cursor | Where a paused or checkpointed run continues. A step name, or a fork with its branches. |
+| `requestId` | string | The request this run belongs to, when one was given. |
+| `metadata` | object | `instanceId`, when the agent has one. |
+| `carrier` | `{ [key]: string }` | What the observer asked to keep, such as the trace position of the run. |
+| `branchedFrom` | `{ sessionId, runId }` | On the first record of a branched session: its source. |
+
+The state objects hold your users' data. Treat stored runs like the data they came from.
+
+## Local files
+
+```text
+<dir>/<agentId>/<sessionId>.jsonl
+```
+
+- One file for each session. Each line is one stored run as JSON, oldest first.
+- A save appends a line. Nothing is rewritten.
+- Ids are encoded, so that any id gives a valid file name.
+- The folders are created on the first save.
+
+To delete a session, delete its file. To delete all sessions of an agent, delete its folder.
+
+## PostgreSQL
+
+`migrate()` creates two tables, if they do not exist.
+
+### `session_runs`
+
+| Column | Type | Is |
+|---|---|---|
+| `agent_id` | `text`, not null | |
+| `session_id` | `text`, not null | |
+| `version` | `integer`, not null | The version of the stored run. |
+| `run_id` | `text`, not null | |
+| `run` | `text`, not null | The stored run as JSON text. |
+| `request_id` | `text` | The run's `requestId`, or null. |
+
+- Primary key: `(agent_id, session_id, version)`. It is what makes the version check safe: two saves of the same version cannot both succeed.
+- Index `session_runs_request_id_idx` on `(agent_id, session_id, request_id)`, for `findRequest`.
+- One row for each save. The newest run of a session is the row with the highest version.
+
+### `session_claims`
+
+| Column | Type | Is |
+|---|---|---|
+| `agent_id` | `text`, not null | |
+| `session_id` | `text`, not null | |
+| `nonce` | `text`, not null | A random value that names this claim. |
+| `instance_id` | `text` | The `instanceId` of the owner, when it has one. |
+| `expires_at` | `bigint`, not null | When the claim ends, in milliseconds since 1970. |
+
+- Primary key: `(agent_id, session_id)`. A session has one claim at most.
+- A row whose `expires_at` has passed counts as no claim. It is replaced by the next claim.
+
+The table names are fixed. To keep several environments apart, use a schema or a database for each.
+
+`run` is text, not `jsonb`. To query into it, cast it: `run::json->>'phase'`.
+
+To delete old sessions, delete their rows from `session_runs`. Delete whole sessions, not single versions.
+
+:::note[Current limit]
+`migrate()` is not safe when two processes call it at the same moment on a new database. Run it once per deployment, before the instances start.
+:::
+
+## Redis
+
+Two keys for each session. The default prefix is `harness`.
+
+| Key | Type | Holds | Expires |
+|---|---|---|---|
+| `<prefix>:{<agentId>:<sessionId>}:runs` | string | JSON: `{ "version": N, "run": { the stored run } }`. The newest run only. | never |
+| `<prefix>:{<agentId>:<sessionId>}:claims` | string | JSON: the claim, with its random value. | with the claim's lifetime |
+
+- A save replaces the value of the `runs` key. Earlier runs are gone.
+- The `claims` key exists only while a run holds the session.
+- The braces are a Redis Cluster hash tag. They keep the two keys of a session in one slot.
+- On a Cluster, a prefix that contains `{}` or an agent id that starts with `}` breaks the tag, and saves fail.
+
+The `runs` keys never expire. To remove old sessions, delete their keys yourself, or set an expiry on them from your own code.
+
+## In memory
+
+The in-memory store keeps the stored runs in the store object, as copies. Nothing is written anywhere. The data is gone with the object.
