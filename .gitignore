@@ -8,3 +8,4 @@ dist/
 *.log
 # scratch output of `pnpm diagrams`
 .diagrams/
+site/src/content/docs/api/

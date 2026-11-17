@@ -3,7 +3,31 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import mermaid from 'astro-mermaid';
 import starlightThemeNord from 'starlight-theme-nord';
+import { createStarlightTypeDocPlugin } from 'starlight-typedoc';
 import { sidebar } from './sidebar.mjs';
+import { apiPackages, declarationsOf } from './api-packages.mjs';
+
+// One TypeDoc run for each package. The pages are written to src/content/docs/api/<package>/
+// on every build, from the type declarations of the installed packages.
+const apiGroups = [];
+const apiPlugins = apiPackages.map(({ name, dir }) => {
+  const [typeDoc, sidebarGroup] = createStarlightTypeDocPlugin();
+  apiGroups.push(sidebarGroup);
+  return typeDoc({
+    entryPoints: [declarationsOf(name)],
+    tsconfig: './tsconfig.api.json',
+    output: `api/${dir}`,
+    sidebar: { label: name, collapsed: true },
+    typeDoc: { name, readme: 'none', disableSources: true },
+  });
+});
+
+// The generated pages go into the Reference group, right after the "API" page.
+const reference = sidebar.find((item) => item.label === 'Reference');
+if (reference) {
+  const at = reference.items.findIndex((item) => item.slug === 'reference/api');
+  reference.items.splice(at + 1, 0, { label: 'API by package', collapsed: true, items: apiGroups });
+}
 import { defaultLocale, locales } from './locales.mjs';
 
 export default defineConfig({
@@ -19,7 +43,7 @@ export default defineConfig({
     starlight({
       title: 'Noetaris Harness',
       description: 'The TypeScript agent framework. agent = llm + harness.',
-      plugins: [starlightThemeNord()],
+      plugins: [starlightThemeNord(), ...apiPlugins],
       defaultLocale,
       locales,
       // Wider layout + Mermaid zoom lightbox styles.

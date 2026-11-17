@@ -2,7 +2,7 @@
 // Prints the paragraphs that break the rule and exits 1 when there are any.
 //   node scripts/check-style.mjs [folder under site/src/content/docs]
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -44,6 +44,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dir = join(docs, process.argv[2] ?? '');
   let count = 0;
   for (const file of walk(dir).sort()) {
+    // The API pages are generated from the packages' own comments. They are not ours to restyle.
+    if (relative(docs, file).startsWith(`api${sep}`)) continue;
     if (relative(docs, file).startsWith('dev/')) continue;
     for (const problem of longParagraphs(readFileSync(file, 'utf8'))) {
       count += 1;

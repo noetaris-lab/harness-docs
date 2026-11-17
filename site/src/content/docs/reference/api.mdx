@@ -1,0 +1,34 @@
+---
+title: API
+description: The exported functions, classes and types of every Noetaris Harness package, generated from the packages' own type declarations.
+---
+
+These pages list everything each package exports: functions, classes, interfaces and types, with the comments from the source. They are generated from the type declarations of the published packages on every build of this site.
+
+Use them to look up a name. To learn how the parts fit, start with [Architecture](../../concepts/architecture/).
+
+| Package | Has |
+|---|---|
+| [`@noetaris/harness`](../../api/harness/readme/) | The engine: harness, loop, agent, runs, observers, errors. |
+| [`@noetaris/harness-types`](../../api/harness-types/readme/) | The model contract: LLM, messages, tools, events, runTool. |
+| [`@noetaris/harness-anthropic`](../../api/harness-anthropic/readme/) | The Claude adapter and its mock. |
+| [`@noetaris/harness-openai`](../../api/harness-openai/readme/) | The OpenAI adapter and its mock. |
+| [`@noetaris/harness-openai-models`](../../api/harness-openai-models/readme/) | Facts about OpenAI models. |
+| [`@noetaris/harness-google`](../../api/harness-google/readme/) | The Gemini adapter and its mock. |
+| [`@noetaris/harness-ollama`](../../api/harness-ollama/readme/) | The Ollama adapter and its mock. |
+| [`@noetaris/harness-mcp`](../../api/harness-mcp/readme/) | Tools from MCP servers. |
+| [`@noetaris/harness-store`](../../api/harness-store/readme/) | The in-memory and local file session stores. |
+| [`@noetaris/harness-store-postgres`](../../api/harness-store-postgres/readme/) | The PostgreSQL session store. |
+| [`@noetaris/harness-store-redis`](../../api/harness-store-redis/readme/) | The Redis session store. |
+| [`@noetaris/harness-otel`](../../api/harness-otel/readme/) | The OpenTelemetry bridge. |
+| [`@noetaris/harness-otel-genai`](../../api/harness-otel-genai/readme/) | The GenAI conventions extension of the bridge. |
+| [`@noetaris/harness-recorder`](../../api/harness-recorder/readme/) | The recorder, trace stores and playback. |
+| [`@noetaris/harness-testing`](../../api/harness-testing/readme/) | runStep, runRoute and MockObserver. |
+| [`@noetaris/harness-cli`](../../api/harness-cli/readme/) | defineConfig for the harness command. |
+
+## How to read the pages
+
+- Each package has a page that lists its exports by kind. Each export has its own page.
+- The text is the documentation comment of the declaration, as its authors wrote it. Its style differs from the rest of this site.
+- A type that a package uses but does not export has no page. Its name is then shown without a link.
+- The pages show what is exported, not what is stable. Names that the guides and concepts never mention are mostly for authors of adapters, stores and tools.
