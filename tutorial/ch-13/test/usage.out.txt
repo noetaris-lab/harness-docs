@@ -1,0 +1,12 @@
+[session] new session session-1
+> Why is the total wrong?
+[tool] read_file {"path":"src/cart.ts"}
+
+`total` ignores the quantity.
+
+[tokens] 2 calls · input 4,450 (cached 2,000 = 45%, written to cache 2,250) · output 100
+> How do I fix it?
+
+Multiply the price by `item.quantity`.
+
+[tokens] 1 call · input 2,420 (cached 2,350 = 97%, written to cache 70) · output 30

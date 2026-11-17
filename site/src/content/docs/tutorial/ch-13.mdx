@@ -1,0 +1,160 @@
+---
+title: 13. Paying less
+description: Use prompt caching with the coding agent - mark the stable start of each request, set up each provider's cache, and measure what was cached.
+sidebar:
+  label: 13. Paying less
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+An agent sends the same text again and again. Every model call starts with the system prompt, the tool list and the whole conversation so far, and you pay for all of it each time. Providers offer a discount for the part they have seen before: the **prompt cache**. In this chapter you set it up and measure it.
+
+**You will learn** what a prompt cache needs from you, how one mark works on every provider, how to read the token counts of a call, and how an observer of your own can add them up.
+
+## How a prompt cache works
+
+A provider can keep the work it did for the start of a request. When a later request starts with exactly the same text, the provider reuses that work, and it charges much less for those tokens.
+
+| Part of the request | Call 1 | Call 2 |
+|---|---|---|
+| System prompt and tools | sent, written to the cache | the same text: read from the cache |
+| Message 1 | sent, written to the cache | the same text: read from the cache |
+| Tool result | not there yet | new: normal price |
+
+The second call starts with everything the first call sent. Only the tool result at the end is new.
+
+Three facts follow, and they hold for every provider:
+
+| Fact | What it means for your agent |
+|---|---|
+| Only the start of a request can be cached. | Put what never changes first: the system prompt and the tools. |
+| One changed character ends the match. | Do not put the time, a random id or the session name in the system prompt. Only add to the end of the conversation. |
+| A cache entry expires. | Calls close together in time are cheap. A session that waits for an hour starts again. |
+
+The agent already follows the first two. Its prompt is a constant, its tools come in a fixed order, and its conversation only grows.
+
+## Step 1: Mark the end of the stable part
+
+Some providers cache only where you ask. The `LLM` contract has one way to ask: a content block with `cachePoint: true`. It means "everything up to here will come again".
+
+In `src/agent.ts`, send the system prompt as a block with that mark:
+
+<Snippet file="tutorial/ch-13/src/agent.ts" region="cache-point" title="src/agent.ts" />
+
+The `system` option takes a string or a list of text blocks. One block with a mark is enough here. The tools are sent before the system prompt, so the mark covers them too.
+
+Each adapter does the right thing with the mark for its provider:
+
+| Provider | What `cachePoint` does | What you add |
+|---|---|---|
+| Anthropic | Sent as a cache marker. Anthropic caches only where a request has one. At most 4 per request. | `autoCache` to also cache the growing conversation. |
+| OpenAI | Sent as a cache breakpoint on models that accept one (gpt-5.6 and later). Left out for older models. At most 3 per request. | Nothing. OpenAI caches the start of long prompts by itself. |
+| Gemini | Ignored. Gemini caches repeated starts by itself. | Nothing. |
+| Ollama | Ignored. Ollama reuses the start while the model stays loaded. | `keepAlive`, to keep the model loaded. |
+
+Your step did not ask which provider it talks to. One mark, four correct behaviours.
+
+## Step 2: Set each provider's cache options
+
+The remaining options belong to the adapters, so they go where the adapters are made. In `src/pick-model.ts`:
+
+<Snippet file="tutorial/ch-13/src/pick-model.ts" region="cache-options" title="src/pick-model.ts" />
+
+- **Anthropic.** `autoCache` adds one more marker at the end of each request, so the conversation is cached as it grows. `cacheTtl` sets how long entries live: one hour for marked blocks, five minutes for the conversation. A longer life costs more to write, so use it for the part that is reused longest.
+- **OpenAI.** `promptCacheKey` sends requests with the same key to the same cache, which raises the hit rate.
+- **Ollama.** `keepAlive: '30m'` keeps the model loaded for thirty minutes after a call. On a shared server this takes memory from other models.
+
+## Step 3: Read the token counts
+
+Every response has `usage`. The contract defines it the same way for every provider:
+
+| Field | Meaning |
+|---|---|
+| `inputTokens` | All input tokens of the call. The cached ones are included. |
+| `outputTokens` | The tokens the model wrote. |
+| `cacheReadTokens` | The part of the input that was read from the cache. |
+| `cacheWriteTokens` | The part of the input that was written to the cache. |
+
+The two cache fields are parts of `inputTokens`, not extra tokens. They can be absent. Absent means the provider does not report the number. It does not mean zero: `0` is a real count.
+
+| Provider | `cacheReadTokens` | `cacheWriteTokens` |
+|---|---|---|
+| Anthropic | always | always |
+| OpenAI | always | only when OpenAI reports it |
+| Gemini | always | never |
+| Ollama | never | never |
+
+## Step 4: Add up the counts with an observer
+
+You could read `usage` in the step `think`. But the helper agents call models too, in their own runs. An observer sees them all. In chapter 12 you used an observer from a package. This time write one. Create `src/usage.ts`:
+
+<Snippet file="tutorial/ch-13/src/usage.ts" region="meter" title="src/usage.ts" />
+
+An observer is an object with optional hooks. This one has a single hook, `onEvent`. Each model adapter emits `llm.response` after a call, with the token counts in `tokens`. The meter adds them up, and keeps "unknown" apart from zero.
+
+A second function turns the total into one line:
+
+<Snippet file="tutorial/ch-13/src/usage.ts" region="describe" title="src/usage.ts" />
+
+## Step 5: Use two observers at once
+
+The agent may already have the tracing observer from chapter 12. `composeObservers` makes one observer out of several. In `src/chat.ts`:
+
+<Snippet file="tutorial/ch-13/src/chat.ts" region="meter" title="src/chat.ts" />
+
+Then print the total when a turn ends, in `finishTurn`:
+
+<Snippet file="tutorial/ch-13/src/chat.ts" region="print-usage" title="src/chat.ts" />
+
+## Run it
+
+Use a provider that reports cache counts, so you can see the effect:
+
+<Snippet file="tutorial/ch-13/commands.sh" region="start" title="" />
+
+This session comes from the chapter's test. The scripted model reports token counts the way a provider with a cache does:
+
+<Output file="tutorial/ch-13/test/usage.out.txt" title="Session" />
+
+Read the two `[tokens]` lines:
+
+- **First turn, two calls.** The first call found nothing in the cache and wrote 2,000 tokens to it. The second call read those 2,000 tokens and wrote the new part.
+- **Second turn, one call.** Almost the whole input, 97%, came from the cache.
+
+With Ollama the line says `cache not reported`. Ollama reuses the start of the prompt, and you notice it as speed, but it gives no numbers.
+
+## What it saves
+
+The price of the input follows one formula. The uncached part costs the normal price, a read costs less, a write costs more:
+
+<Snippet file="tutorial/ch-13/src/usage.ts" region="cost" title="src/usage.ts" />
+
+With Anthropic's factors for a five-minute cache, a read costs a tenth of the normal price and a write costs a quarter more. So:
+
+| Call | Input price compared with no cache |
+|---|---|
+| Nothing cached | 1.00 |
+| Everything written, nothing read (a first call) | 1.25 |
+| 90% read, 5% written, 5% new | 0.20 |
+
+The first call costs a little more. Every later call costs much less. An agent makes many calls in a row, so the cache pays for itself in the first tool round.
+
+## Find it in a trace
+
+The GenAI extension from chapter 12 puts the same counts on each `chat` span, as `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.cache_write.input_tokens`. In Jaeger, select a `chat` span to see how much of that call was cached.
+
+## What happened
+
+- **One mark, every provider.** `cachePoint` is part of the contract, and each adapter knows what its provider needs.
+- **Order is everything.** A cache rewards requests that start the same. Keep the stable part first and only add to the end.
+- **`usage` means the same everywhere.** `inputTokens` is the total, the cache counts are parts of it, and absent is not zero.
+- **An observer is a few lines.** You wrote one that counts tokens across the agent and its helpers, and ran it next to the tracing observer.
+
+The cache counts on this page come from a scripted model. The author of this tutorial ran the chapter live with Ollama only, which reports no cache counts.
+
+The finished code of this chapter is the folder `tutorial/ch-13` of the docs repository.
+
+## What's next
+
+Sometimes a turn goes wrong and you want to know exactly what the model saw. In chapter 14 you record runs and play them back.
