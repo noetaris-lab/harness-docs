@@ -1,0 +1,17 @@
+without claims:
+  A: signal done, log ["A worked"]
+  B: signal done, log ["B worked"]
+  store errors: B: ConcurrentModificationError (persist)
+  saved: ["A worked"]
+with claims:
+  B, while A works: signal $error (SessionBusyError), log []
+  A: signal done, log ["A worked"]
+  B, after A: signal done, log ["A worked","B worked"]
+a long step without keepAlive:
+  B, after A's claim time: signal done, log ["B worked"]
+  A: signal $error (LeaseExpiredError), log []
+  saved: ["B worked"]
+a long step with keepAlive:
+  B, after A's claim time: signal $error (SessionBusyError), log []
+  A: signal done, log ["A worked"]
+  saved: ["A worked"]

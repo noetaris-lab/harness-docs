@@ -1,0 +1,145 @@
+---
+title: Concurrency
+description: How the harness keeps a session correct when several processes use it - version checks, claims, keep-alive, fencing, and instance identity.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains what happens when more than one process works with the same session, and what the harness and the store do about it. Read it before you run more than one instance of an agent service.
+
+## The problem
+
+One process and one session is simple: load, run, save. With several processes, two of them can get the same session at the same time. A webhook is delivered twice, a queue redelivers, a user clicks twice.
+
+Two things can then go wrong:
+
+| Problem | What you would see |
+|---|---|
+| **Lost update.** Both load the same state, both run, both save. | The second save overwrites the first. One turn's work is gone. |
+| **Double work.** Both run the turn. | The agent calls models twice, runs tools twice, answers twice. |
+
+The harness has one protection that every store must give, and a stronger one that stores can add.
+
+| Protection | Stops | Needs |
+|---|---|---|
+| Version check | Lost updates | Any session store |
+| Claims | Double work | A store with claims: PostgreSQL, Redis |
+| Fencing | A stale process saving over a new owner | A store with claims |
+
+## The sample
+
+All outputs on this page come from one small setup. Each call of `instance` makes the agent object of one "process", with a name:
+
+<Snippet file="examples/concepts/concurrency/two-instances.ts" region="agent" title="two-instances.ts" />
+
+<Output file="examples/concepts/concurrency/two-instances.out.txt" />
+
+The next sections walk through the four parts of this output.
+
+## Version checks
+
+Every stored run has a `version`: 0, 1, 2, and so on. A save says "this is version N", and the store accepts it only if the newest version it has is N−1. This is called **optimistic locking**: nobody is locked out in advance, and a conflict is found at the moment of the save.
+
+<Snippet file="examples/concepts/concurrency/two-instances.ts" region="no-claims" title="two-instances.ts" />
+
+In the first part of the output, A and B both ran. A saved first. B's save was refused with a `ConcurrentModificationError`, reported to `events.onStoreError` with the phase `persist`.
+
+The session is correct: it holds A's work and nothing half-written. But B did all its work for nothing, its caller still got an outcome that says `done`, and that outcome was never saved.
+
+So the version check keeps the store consistent. It does not keep two processes from doing the same work. For that you need claims.
+
+## Claims
+
+A **claim** is a note in the store: "this session is held by this process until this time". The harness asks for one before a run starts and gives it back when the run ends.
+
+<Snippet file="examples/concepts/concurrency/two-instances.ts" region="claims" title="two-instances.ts" />
+
+In the second part of the output, B asked while A was working. B did not run at all. Its outcome is `$error` with a `SessionBusyError`, which means "try again later". When B tried again after A, it ran on top of A's result.
+
+You write no code for this. A store that has claims is enough.
+
+### How long a claim lives
+
+A claim has a lifetime, the claim TTL. It exists because processes die. A dead process cannot give its claim back, so the claim must end by itself.
+
+The TTL is chosen in this order: `claimOptions` of the call, `claimOptions` of the agent, the environment variable `HARNESS_CLAIM_TTL_MS`, and 30 seconds if none is set.
+
+| A short TTL | A long TTL |
+|---|---|
+| A dead process is replaced sooner. | A dead process blocks its session longer. |
+| Slow steps lose their claim more easily. | Slow steps are safe without extra code. |
+
+## Keep-alive
+
+The harness extends a claim by itself after each checkpoint. A single step that runs longer than the TTL must do it on its own, with `ctx.keepAlive`:
+
+| Call | Effect |
+|---|---|
+| `await ctx.keepAlive()` | Extends the claim once, now. |
+| `const stop = ctx.keepAlive({ every: ms })` | Extends it every `ms` milliseconds until you call `stop()`. Call `stop` in a `finally` block. |
+
+<Snippet file="examples/concepts/concurrency/two-instances.ts" region="takeover" title="two-instances.ts" />
+
+The last part of the output is the step with `keepAlive`. A's step ran three times longer than its claim's lifetime, and B was still refused.
+
+Model calls are the usual long step. Choose an interval well below the TTL.
+
+## Fencing
+
+Now the third part of the output: the same long step without `keepAlive`.
+
+A's claim ran out while A was still working. B asked, got the session, ran and saved. Then A finished and tried to save. A is now **stale**: it works on a session that belongs to someone else.
+
+```mermaid
+sequenceDiagram
+  participant A as Instance A
+  participant S as Store
+  participant B as Instance B
+  A->>S: claim (lives 50 ms)
+  Note over A: works for 150 ms, no keep-alive
+  Note over S: A's claim runs out
+  B->>S: claim: granted
+  B->>S: save with B's lease: accepted
+  A->>S: save with A's lease: refused
+  Note over A: run ends with LeaseExpiredError
+```
+
+**Fencing** is what refuses A. Every save a run makes while it holds a claim carries its lease. A store that fences checks, in the same step as the version check, that the session's claim is still that lease. If not, it writes nothing.
+
+A's run ended with `$error` and a `LeaseExpiredError`. The session holds B's work only.
+
+Fencing protects the session store. It cannot undo what A's step did elsewhere before the save was refused: a file it wrote, a mail it sent. A step with effects outside the store should keep its claim alive, so it does not become stale in the first place.
+
+## Instance identity
+
+`instanceId` is a name for one process: a host name, a pod name, anything that tells your processes apart. You choose it and give it to `createAgent`. The harness does not make one up.
+
+It is not used for any decision. It is written down in three places, so that you can find out who did what:
+
+- on each stored run, in `metadata.instanceId`;
+- in `agent.status()`, for a session whose newest save is a checkpoint;
+- in the context that observers get, so traces and recordings carry it.
+
+## Inside one process
+
+Claims work between processes. Inside one process there is a simpler guard: an agent object refuses to run a session that it is already running. The second `agent.run` throws a `SessionInFlightError` at once.
+
+## What the caller does
+
+| The caller gets | Meaning | Do |
+|---|---|---|
+| `$error` with `SessionBusyError` | Another process holds the session. | Try again later. With a request id, the repeat is safe. |
+| `$error` with `LeaseExpiredError` | This process lost the session. Its work was not saved. | Nothing more here. Deliver the request again, and the owner's result comes back. |
+| `SessionInFlightError`, thrown | This agent object already runs the session. | Wait for the first call. |
+| `onStoreError` with phase `persist` | The final save failed, for example on a version conflict. | Treat the outcome as not saved. |
+
+A request id turns "try again" into a safe operation: a repeat of a request that already ran returns its outcome and runs nothing.
+
+## Why claims expire and saves are checked
+
+- **Nothing must be cleaned up after a crash.** A claim that ends by itself needs no supervisor and no manual unlock.
+- **An expiring lock alone is not safe.** A process can be slower than its own claim. Fencing closes that gap at the store, where it can be checked in one step.
+- **The cheap protection is always on.** The version check costs one comparison and works with every store, so even the simplest setup cannot lose an update without an error.
+
+The tutorial runs two workers and kills one of them in [chapter 16](../../tutorial/ch-16/).
