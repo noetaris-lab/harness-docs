@@ -1,0 +1,6 @@
+hello (no requestId)                         signal: replied    step ran: 1x  messages: 2
+hello again (no requestId)                   signal: replied    step ran: 1x  messages: 4
+order status, request m-1                    signal: replied    step ran: 1x  messages: 2
+the same request m-1 again                   signal: replied    step ran: 0x  messages: 2
+a new request m-2                            signal: replied    step ran: 1x  messages: 4
+a late repeat of m-1                         signal: replied    step ran: 0x  messages: 2

@@ -1,0 +1,100 @@
+---
+title: Turns & requestId
+description: How a session is divided into turns, and how a request id makes a turn safe to deliver more than once.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page explains turns, the unit of work on a session, and `requestId`, the key that makes a turn safe to repeat. Read it when requests reach your agent through a network, a queue or a webhook, where the same request can arrive twice.
+
+## A turn
+
+With a session store, a session is a thread, and each `agent.run` on it is one **turn**: one request and everything the agent does to answer it.
+
+A turn is not always one run. A turn that asks a question is a run, a pause, and one more run for each answer. All of them belong to the same turn.
+
+```mermaid
+flowchart TD
+  T1[Turn 1: run] --> T2[Turn 2: run, pauses on a question]
+  T2 --> T2b[Turn 2: resume with the answer]
+  T2b --> T3[Turn 3: run]
+```
+
+One session with three turns and four runs. The session's state carries over from each turn to the next.
+
+### What a new turn starts with
+
+A new turn starts from the state the last turn left. The input of `agent.run` is merged into it, with the reducers of your fields, and the loop begins again at its first step.
+
+The fields that the harness owns, `$error`, `$interrupt` and the interrupt answers, start fresh in each turn.
+
+## The same request, twice
+
+Networks repeat things. A client that gets no answer in time sends the request again. A queue delivers a message again when a worker did not confirm it. A webhook sender does the same.
+
+Without protection, every repeat is a new turn: the agent answers twice, and anything it did, it does twice. The first two lines of this sample show it.
+
+<Snippet file="examples/concepts/turns-and-request-id/requests.ts" region="agent" title="requests.ts" />
+
+<Snippet file="examples/concepts/turns-and-request-id/requests.ts" region="turns" title="requests.ts" />
+
+<Output file="examples/concepts/turns-and-request-id/turns.out.txt" />
+
+`requestId` is the fix. It is an **idempotency key**: a name for the request, chosen by whoever sends it. A request that can be repeated without a second effect is called idempotent.
+
+Read the lines for `chat-2`:
+
+- The first `m-1` ran the step and added two messages.
+- The second `m-1` ran nothing and returned the same outcome.
+- `m-2` is a new request, so it is a new turn.
+- The late `m-1` arrived after `m-2`. The harness found it in the session's history and returned the outcome it had then: two messages, not four.
+
+## What a repeat does
+
+A call with a `requestId` first asks: has this session seen this request? The answer depends on the session's newest run.
+
+| The newest run is | A new request | A repeat of that run's request |
+|---|---|---|
+| nothing yet | runs from the first step | — |
+| completed | a new turn | returns its outcome, runs nothing |
+| paused on a question | fails with `SessionPendingInterruptError` | returns the pause again (`$interrupt`), runs nothing |
+| paused by a stop or an error | merges its input and continues | continues, **without** merging the input again |
+| a checkpoint of a run whose process died | merges its input and continues | continues, without merging the input again |
+
+The second sample shows the rows about pauses and errors:
+
+<Snippet file="examples/concepts/turns-and-request-id/requests.ts" region="paused" title="requests.ts" />
+
+<Output file="examples/concepts/turns-and-request-id/paused.out.txt" />
+
+Three things are worth a closer look.
+
+**A repeat returns the request's current outcome.** `r-1` first returned the pause. After the answer, the same `r-1` returned the finished turn. A client that polls with the same request id sees the turn make progress.
+
+**A paused session accepts only its answer.** `r-2` did not run. It got `SessionPendingInterruptError`, because the session was waiting for the answer to `r-1`.
+
+**A repeat of a failed request tries again, once.** `q-1` failed. Its repeat ran the step again, which is what you want from a retry. The message was not added a second time: the session has two messages, the question and the reply.
+
+## What you still have to do
+
+`requestId` protects the turn. It does not protect what your own code does after `agent.run` returns.
+
+- **Your side effects.** If you send an email or post a comment after the run, a repeat would send it again. A repeated request fires no observer hook, so an observer that sets a flag in `onRunStart` tells you whether the run was real. The tutorial uses this in [chapter 15](../../tutorial/ch-15/).
+- **Choosing the id.** Use something the sender controls and repeats exactly: a message id, a delivery id, a job id. A new random id for each attempt protects nothing.
+- **Two at the same moment.** Two identical requests that arrive together are safe only with a store that has claims. One of them runs, and the other gets `SessionBusyError` and can try again. Without claims, both may run.
+
+## Limits
+
+| Situation | What happens |
+|---|---|
+| No session store | `requestId` is ignored. |
+| A store without `findRequest` | Only a repeat of the **newest** request is recognised. A late repeat of an older one runs as a new turn. |
+| A repeated request | Saves nothing and fires no observer hook. The run id on its handle has no stored run and no trace. |
+| An empty `sessionId` or `requestId` | `agent.run` throws `InvalidRunResourceError`. |
+
+For a session that serves exactly one request, pass the session id as the request id. Every call after the first then returns the result.
+
+## Why the session owns this
+
+A cache of handled request ids next to your agent would also work, until the cache and the session disagree. Here the request id is saved with the run, in the same write as the state. A request is either part of the session or it is not. There is no moment where one store says "done" and the other does not.

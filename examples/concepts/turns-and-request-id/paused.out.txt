@@ -1,0 +1,7 @@
+refund, request r-1                          signal: $interrupt step ran: 1x  messages: 1
+the same request r-1 again                   signal: $interrupt step ran: 0x  messages: 1
+another request r-2 meanwhile                signal: $error     step ran: 0x  messages: 1
+  -> SessionPendingInterruptError
+r-1 again, after the answer                  signal: replied    step ran: 0x  messages: 2
+question, request q-1 (fails)                signal: $error     step ran: 1x  messages: 1
+the same request q-1 again                   signal: replied    step ran: 1x  messages: 2
