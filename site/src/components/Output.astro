@@ -1,0 +1,18 @@
+---
+// Shows console output captured from a real run. The file is written by a
+// test, never by hand. A missing or empty file fails the build.
+import { Code } from '@astrojs/starlight/components';
+import { loadOutput } from '../lib/snippet';
+
+interface Props {
+  /** Path relative to the docs repo root, e.g. `examples/concepts/loop/basic.out.txt`. */
+  file: string;
+  /** Frame title. Default: "Output". */
+  title?: string;
+}
+
+const { file, title = 'Output' } = Astro.props;
+const text = loadOutput(file);
+---
+
+<Code code={text} lang="ansi" frame="terminal" title={title} />

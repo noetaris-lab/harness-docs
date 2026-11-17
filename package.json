@@ -10,10 +10,12 @@
     "typecheck": "node scripts/typecheck.mjs",
     "test": "vitest run",
     "build": "pnpm --filter ./site build",
-    "verify": "pnpm typecheck && pnpm test && pnpm build"
+    "verify": "pnpm typecheck && pnpm test && pnpm build",
+    "diagrams": "node scripts/diagrams.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "playwright": "^1.65.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"

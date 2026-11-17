@@ -1,0 +1,27 @@
+---
+// Shows a region of a real, tested sample file. A missing file or region
+// throws, which fails the build.
+import { Code } from '@astrojs/starlight/components';
+import { langOf, loadSnippet } from '../lib/snippet';
+
+interface Props {
+  /** Path relative to the docs repo root, e.g. `examples/concepts/loop/basic.ts`. */
+  file: string;
+  /** Name of a `// #region <name>` block. Omit to show the whole file. */
+  region?: string;
+  /** Highlight language. Default: from the file extension. */
+  lang?: string;
+  /** Frame title. Default: the file name. Pass `""` for no title. */
+  title?: string;
+  /** Expressive Code line markers, e.g. `{ ins: [3], del: [2] }` or `[4, 5]`. */
+  mark?: any;
+  ins?: any;
+  del?: any;
+}
+
+const { file, region, lang, title, mark, ins, del } = Astro.props;
+const code = loadSnippet(file, region);
+const shownTitle = title ?? file.split('/').pop();
+---
+
+<Code code={code} lang={lang ?? langOf(file)} title={shownTitle || undefined} mark={mark} ins={ins} del={del} />

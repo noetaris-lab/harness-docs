@@ -1,0 +1,21 @@
+---
+title: Components Preview
+description: Test page for the Snippet and Output components. Not part of the product documentation.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This page checks that code samples and captured output are embedded at build time.
+
+## A region of a file
+
+<Snippet file="site/test/fixtures/sample.ts" region="outer" />
+
+## A whole file
+
+<Snippet file="site/test/fixtures/sample.ts" title="" />
+
+## Captured output
+
+<Output file="site/test/fixtures/sample.out.txt" />
