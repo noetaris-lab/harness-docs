@@ -1,0 +1,130 @@
+---
+title: 12. Looking inside
+description: Trace the coding agent with OpenTelemetry and look at a turn in Jaeger - every step, model call and tool call, with timing.
+sidebar:
+  label: 12. Looking inside
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+A turn can take thirty seconds. Where does the time go? Which step ran, how often was the model called, which tool was slow? In this chapter the agent reports all of that to a tracing tool, and you look at a turn as a picture.
+
+**You will learn** what an observer is, how the OpenTelemetry bridge turns a run into a trace, what the GenAI extension adds, and how the runs of helper agents end up in the same trace.
+
+## What you build
+
+![The Jaeger trace view of one turn: a root span for the agent, a span for each step, one for each model call and one for the tool call, with their durations.](../../../../../tutorial/ch-12/jaeger-trace.png)
+
+This is one turn of the agent in Jaeger, a free tracing tool. Each bar is a **span**: a piece of work with a start and an end. The spans of one turn form one **trace**. The two long bars are the two model calls. Everything else took a few milliseconds.
+
+```mermaid
+flowchart TD
+  H[Harness] -->|run, step and event hooks| O[Observer]
+  M[Model adapter] -->|llm.request, llm.response| O
+  T[runTool] -->|tool.call, tool.result| O
+  O -->|spans| X[OTLP exporter]
+  X --> J[Jaeger]
+```
+
+The harness calls an **observer** at each point of a run: run start and end, step start and end, each event. An observer only watches. It cannot change the run. The package `@noetaris/harness-otel` is an observer that turns those calls into spans.
+
+## Step 1: Install the packages
+
+<Snippet file="tutorial/ch-12/commands.sh" region="install" title="" />
+
+| Package | Job |
+|---|---|
+| `@noetaris/harness-otel` | The bridge: an observer that makes spans for runs, fork branches and steps. |
+| `@noetaris/harness-otel-genai` | An extension of the bridge: spans for model calls and tool calls, named after the OpenTelemetry GenAI conventions. |
+| `@opentelemetry/*` | The OpenTelemetry SDK for Node.js and an exporter that sends spans over OTLP, the OpenTelemetry protocol. |
+
+## Step 2: Set up tracing
+
+Create `src/tracing.ts`:
+
+<Snippet file="tutorial/ch-12/src/tracing.ts" region="tracing" title="src/tracing.ts" />
+
+The first half is plain OpenTelemetry: a provider with a service name and a processor that sends spans to an exporter. The second half is the bridge. `createOtelObserver` takes a tracer and returns an observer. With `genai()` it also makes a span for each model call and each tool call.
+
+You did not change the steps to get those spans. The model adapter already emits `llm.request` and `llm.response`, and `runTool` already emits `tool.call` and `tool.result`. You saw these events in chapter 11. The extension listens to them.
+
+## Step 3: Give the observer to the agents
+
+An agent can take options as the fourth argument of `createAgent`. An observer given there sees every run of the agent: `agent.run`, `handle.resume` and `agent.resume`. In `src/agent.ts`:
+
+<Snippet file="tutorial/ch-12/src/agent.ts" region="agent" title="src/agent.ts" />
+
+Pass the same observer to the helper agents in `src/specialists.ts`, as the options of their `createAgent` calls. One observer serves all agents.
+
+In `src/main.ts`, start tracing when an endpoint is set, pass `tracing?.observer` through `chat`, and send the last spans before the program ends:
+
+<Snippet file="tutorial/ch-12/src/main.ts" region="tracing" title="src/main.ts" />
+
+Without the environment variable, nothing is traced and nothing changes.
+
+## Run it
+
+Start Jaeger. One container has the collector, the storage and the web page:
+
+<Snippet file="tutorial/ch-12/commands.sh" region="jaeger" title="" />
+
+Start the agent with the endpoint, and ask it something:
+
+<Snippet file="tutorial/ch-12/commands.sh" region="start" title="" />
+
+Type `/exit`, then open `http://localhost:16686`. Choose the service `coding-agent` and select **Find Traces**. Each turn is one trace.
+
+When you are done:
+
+<Snippet file="tutorial/ch-12/commands.sh" region="stop" title="" />
+
+## Read a trace
+
+The chapter's tests keep the spans in memory and print them as a tree. This is one turn that reads a file and answers:
+
+<Output file="tutorial/ch-12/test/trace.out.txt" title="Spans of one turn" />
+
+| Span | Made by | Meaning |
+|---|---|---|
+| `invoke_agent coding-agent` | bridge, named by the extension | One run of the agent. |
+| `harness.step think` | bridge | One step. |
+| `harness.branch helper1` | bridge | One branch of a fork. |
+| `chat mock` | extension | One model call. The name has the model id: here the mock, `chat qwen3:4b` in the picture above. |
+| `execute_tool read_file` | extension | One tool call made with `runTool`. |
+
+The loop is visible in the tree: `think`, `action`, the fork, the join, and `think` again.
+
+Spans also carry attributes. These are the attributes of three spans from a short turn:
+
+<Output file="tutorial/ch-12/test/attributes.out.txt" title="Attributes" />
+
+- The root span has the session id, so you can find all turns of one session.
+- A step span says how the step ended and where the run went next.
+- A `chat` span has the token counts of the call. Chapter 13 uses them.
+
+By default no span contains your prompts, the model's answers or tool inputs. Those can be private. Durations, names and counts are recorded. Content is not.
+
+## Helper agents in the same trace
+
+A helper agent is a separate agent with its own run. Still, its spans appear inside the trace of the agent that called it, under the step that made the call:
+
+<Output file="tutorial/ch-12/test/trace-helper.out.txt" title="A turn that asks the explorer" />
+
+This works because of two things you already did. All agents share one observer. And `provider.register()` installed a context manager, which lets OpenTelemetry know which span is active when the helper starts.
+
+## What happened
+
+- **Observers are the window into a run.** The harness reports each step and event. What you do with the reports is up to the observer.
+- **Events did double duty.** The same `tool.call` event that prints a progress line in the terminal became a span. Emitting events from steps keeps them visible to every tool you add later.
+- **The trace follows the loop.** You can read the path of a turn, including forks and helper agents, without a log line.
+
+:::note[Current limit]
+A turn that pauses on a question is several runs, and each run is its own trace. The runs are linked to each other with span links, but they are not one trace by default.
+:::
+
+The finished code of this chapter is the folder `tutorial/ch-12` of the docs repository.
+
+## What's next
+
+The trace shows the token counts of each model call. In chapter 13 you make those calls cheaper with prompt caching.
