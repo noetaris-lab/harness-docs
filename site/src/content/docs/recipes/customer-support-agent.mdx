@@ -1,0 +1,148 @@
+---
+title: Customer support agent
+description: A complete recipe - an agent that answers customers, looks up orders, and asks a member of staff before it refunds, for many customers at once.
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+This recipe builds a support agent for a small shop. It puts together parts that the guides show one at a time: a tool loop, approval by a person, sessions, safe repeats, and several instances.
+
+What makes it more than a chat bot:
+
+- **Two kinds of people.** The customer writes messages. A member of staff approves refunds. They use different screens and never talk to each other.
+- **Many customers at once.** Each has their own conversation, and several server instances share the work.
+- **Money moves.** A refund must happen once, and only after a yes.
+
+## The design
+
+```mermaid
+sequenceDiagram
+  participant C as Customer
+  participant D as Desk (your service)
+  participant A as Agent
+  participant S as Staff
+
+  C->>D: "My teapot arrived broken"
+  D->>A: run (ticket, message id)
+  A->>A: find_order, then refund_order
+  A-->>D: paused: approve refund?
+  D-->>C: "waiting for staff"
+  S->>D: open approvals?
+  D-->>S: refund of A-17
+  S->>D: approve
+  D->>A: resume (ticket, question id)
+  A->>A: refund, then answer
+  A-->>D: answered
+  D-->>C: "Your refund is on its way"
+```
+
+| Decision | Choice | Why |
+|---|---|---|
+| Session | One for each ticket | A ticket is one conversation. Customers never share state. |
+| Request id | The id of the customer's message | A message that is delivered twice is handled once. |
+| Approval | An interrupt in the tool step | The run ends while staff decides. Nothing waits in memory. |
+| Question id | The id of the tool call | One question for each call, and staff answers exactly that one. |
+| Refund key | The id of the tool call | If the step runs twice, the money moves once. |
+| Store | One with claims | Two instances cannot work on the same ticket at once. |
+
+## The tools
+
+<Snippet file="examples/recipes/customer-support/agent.ts" region="tools" title="agent.ts" />
+
+`find_order` only reads. `refund_order` changes something outside, so it is in the set of tools that need a person's yes. The model can ask for a refund. It cannot give one.
+
+## The step that acts
+
+The agent is a [tool loop](../../guides/tools/tool-loop/): `think` asks the model, `act` runs the tools it asked for, and back. The `act` step is where the approval lives:
+
+<Snippet file="examples/recipes/customer-support/agent.ts" region="act" title="agent.ts" />
+
+The order inside the step matters. A step that asks a question runs again from its first line after the answer. So the step asks **every** question first, and runs tools only after that. When it runs again, the questions return their saved answers at once, and no tool has run yet.
+
+Each tool call then runs here:
+
+<Snippet file="examples/recipes/customer-support/agent.ts" region="run-call" title="agent.ts" />
+
+Two details:
+
+- A refund that was not approved is not an error. The tool answers the model with what happened, and the model tells the customer.
+- The shop gets the id of the tool call as a key. A shop system that sees the same key twice refunds once.
+
+The agent saves after every step, and carries the name of its instance:
+
+<Snippet file="examples/recipes/customer-support/agent.ts" region="agent" title="agent.ts" />
+
+## The desk
+
+The desk is your service: the code behind the customer's chat and the staff's screen. It is the only place that calls the agent.
+
+### A customer writes
+
+<Snippet file="examples/recipes/customer-support/desk.ts" region="customer" title="desk.ts" />
+
+The input resets `rounds` to 0, so that each message gets its own budget of model calls.
+
+Every outcome of a run becomes one of four replies:
+
+<Snippet file="examples/recipes/customer-support/desk.ts" region="reply" title="desk.ts" />
+
+| Reply | The chat shows |
+|---|---|
+| `answered` | The agent's text. |
+| `waiting-for-staff` | "A colleague is looking at your request." |
+| `try-again` | Nothing. The client sends the same message again shortly, with the same message id. |
+| `failed` | An apology. The same message can be sent again. |
+
+A customer who writes while the ticket waits for staff gets `waiting-for-staff`. That message is not added to the conversation. If you want to keep such messages, store them yourself and send them after the decision.
+
+### Staff decides
+
+<Snippet file="examples/recipes/customer-support/desk.ts" region="approvals" title="desk.ts" />
+
+The staff screen lists the open questions with what the model asked for. A decision resumes the paused turn. Its reply belongs to the customer, so your service pushes it to the customer's chat.
+
+The desk checks that the question is still open before it resumes. Two members of staff who click at the same moment cannot both decide.
+
+A session store cannot list its sessions. So the desk keeps its own list of tickets with an unfinished turn. The sample keeps it in memory. Use a table of your own in production.
+
+## One conversation
+
+<Output file="examples/recipes/customer-support/refund.out.txt" title="A test run with a scripted model" />
+
+Read the lines in order. The first message pauses the turn. The second message finds the ticket waiting. Staff sees one open request, and nothing was refunded yet.
+
+After the yes, the turn goes on, the shop refunds, and the customer gets the answer.
+
+The tests of the sample also cover what the output does not show:
+
+| Case | Result |
+|---|---|
+| Staff says no | Nothing is refunded. The model is told, and tells the customer. |
+| A decision arrives twice | The second one is refused. One refund. |
+| A message is delivered twice | The same answer, and the agent runs once. |
+| Twenty customers at once | Twenty answers, each for its own ticket. |
+| Two instances get the same message | One works. The other says `try-again`, and then gets the first one's result. |
+
+## Taking it to production
+
+| Part of the sample | In production |
+|---|---|
+| A store in memory with claims | [PostgreSQL store](../../guides/persistence/postgres/) |
+| A fake shop | Your order system, with an idempotency key on every write |
+| A list of open tickets in memory | A table of your own, also used by a job that [recovers unfinished turns](../../guides/production/recover-after-a-crash/) |
+| Function calls | An HTTP API, as in [Serving over HTTP](../../guides/production/serving-over-http/) |
+| A scripted model | A real model. Give `think` a retry and a time limit, as in [Retry & recovery](../../guides/production/retry-and-recovery/) |
+| Nothing | [OpenTelemetry](../../guides/observability/opentelemetry-setup/), and a recorder for tickets that went wrong |
+
+Three more things a real desk needs:
+
+- **Who may decide.** Check that the person who approves is staff, and write their name next to the decision.
+- **A limit on refunds.** Let the code refuse amounts above a limit, whatever the model and the staff say.
+- **A way out.** A customer must be able to reach a person. Add a tool that hands the ticket over.
+
+## What the model can and cannot do
+
+This is the point of the design. The model reads orders and writes text. It can **ask** for a refund. Whether money moves is decided by a person, checked by your code, and done once by your shop system.
+
+A wrong or tricked model can waste a member of staff's minute. It cannot pay anyone.
