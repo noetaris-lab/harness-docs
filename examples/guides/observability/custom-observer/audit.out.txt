@@ -1,0 +1,6 @@
+{"at":"2026-01-01T09:00:00.000Z","sessionId":"chat-1","what":"run started","agent":"tool-agent"}
+{"at":"2026-01-01T09:00:00.000Z","sessionId":"chat-1","what":"step","step":"think","outcome":"ok"}
+{"at":"2026-01-01T09:00:00.000Z","sessionId":"chat-1","what":"tool called","tool":"get_weather"}
+{"at":"2026-01-01T09:00:00.000Z","sessionId":"chat-1","what":"step","step":"act","outcome":"ok"}
+{"at":"2026-01-01T09:00:00.000Z","sessionId":"chat-1","what":"step","step":"think","outcome":"ok"}
+{"at":"2026-01-01T09:00:00.000Z","sessionId":"chat-1","what":"run ended","signal":"answer"}

@@ -1,0 +1,80 @@
+---
+title: Write a custom observer
+description: Watch your agent's runs with code of your own - the hooks an observer has, an audit log as an example, slow work, several observers, and errors.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+An observer is an object with hooks. The harness calls them while a run works: when it starts, around each step, on each event, when it ends. This guide shows how to write one. For the order of the hooks, read [Observers, events & lifecycle](../../../concepts/observers-events-lifecycle/).
+
+Write an observer when you need something the OpenTelemetry bridge does not give you: an audit log, a usage counter, a progress display, a test probe.
+
+## The hooks
+
+Every hook is optional. Implement the ones you need.
+
+| Hook | Called |
+|---|---|
+| `onRunStart(ctx)` | once, before the first step |
+| `onStepStart(ctx)` | before each step's `run` |
+| `onStepEnd(ctx, { durationMs })` | after a step that succeeded |
+| `onStepError(ctx, { error, durationMs })` | after a step that threw |
+| `onInterrupt(ctx, { prompt, interruptId })` | when a step asks a question |
+| `onEvent(ctx, type, payload)` | for each event: from adapters, from `runTool`, from `ctx.emit` |
+| `onStepSettled(ctx, event)` | once for every step, on every path, when its outcome and next step are final |
+| `onCheckpoint(ctx, { step, version, durationMs })` | after a checkpoint was saved |
+| `onRunEnd(ctx, { signal, durationMs, error? })` | once, when the run settles |
+
+The run hooks get the agent id, the session id and the run id. The step hooks also get the step's name, and inside a fork the branch path.
+
+Two more hooks, `wrap` and `carry`, are for tracing bridges. Most observers do not need them.
+
+## An example: an audit log
+
+<Snippet file="examples/guides/observability/custom-observer/audit-log.ts" region="observer" title="audit-log.ts" />
+
+`onStepSettled` is the hook to use when you want one record for each step. It is called on every path: success, error, question, stop. Its event tells the `outcome`, which is `ok`, `error`, `interrupt` or `stopped`.
+
+Give the observer to a run:
+
+<Snippet file="examples/guides/observability/custom-observer/audit-log.test.ts" region="use" title="app.ts" />
+
+<Output file="examples/guides/observability/custom-observer/audit.out.txt" title="The records of one run" />
+
+The times are the same because the sample uses a fixed clock.
+
+## Hooks are not awaited
+
+A hook returns nothing, and the harness does not wait for it. A hook that returns a promise works, but the run goes on before the promise settles, and a rejection is not caught for you.
+
+So keep hooks fast, and do slow work outside them. Collect in the hook, send later:
+
+<Snippet file="examples/guides/observability/custom-observer/audit-log.ts" region="buffered" title="audit-log.ts" />
+
+Call `flush()` after the run, on a timer, and before the process ends.
+
+## A hook that throws
+
+An observer cannot break a run. When a hook throws, the harness catches the error and goes on.
+
+The error is not lost. By default it is written with `console.error`, with the name of the hook. To handle it yourself, pass `onObserverError` with the run:
+
+<Snippet file="examples/guides/observability/custom-observer/audit-log.test.ts" region="errors" title="app.ts" />
+
+## Several observers
+
+A run takes one observer. To use several, combine them:
+
+<Snippet file="examples/guides/observability/custom-observer/audit-log.ts" region="compose" title="audit-log.ts" />
+
+Each hook is passed to every observer, in the order of the list. This is how you run your own observer next to the OpenTelemetry one.
+
+## Things to know
+
+- **An observer only watches.** It cannot change the state, the route or the result. For that, use a step.
+- **A repeated request calls no hooks.** A run with a `requestId` that already finished returns its stored outcome, and no observer hears of it.
+- **Test for `error` in `onRunEnd`.** A route may return `$error` as an ordinary signal. Only an ending that carries `error` is a failure.
+- **Fork branches call the step hooks too**, with `ctx.branchPath` set. Branches run at the same time, so do not keep "the current step" in one variable.
+- **One observer object can serve many runs at once.** Keep state per run in a map by `ctx.runId`, and remove it in `onRunEnd`.
+- **Events can carry content.** With an adapter's `captureIO` on, `llm.request` and `llm.response` hold prompts and answers. Think before you write payloads to a log.
