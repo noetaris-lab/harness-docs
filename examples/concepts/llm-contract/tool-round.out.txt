@@ -1,0 +1,4 @@
+call 1: stopReason=tool_use toolCalls=[{"id":"call-1","name":"get_weather","input":{"city":"Hanoi"}}]
+call 2: stopReason=end text="Yes, take an umbrella: it is raining in Hanoi."
+usage of call 2: {"inputTokens":112,"outputTokens":14}
+roles sent in call 2: user, assistant, tool
