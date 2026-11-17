@@ -1,0 +1,85 @@
+---
+title: Ollama
+description: Use local models in a harness agent with the Ollama adapter - setup, options, keeping the model loaded, images, common errors, and the mock for tests.
+---
+
+import Snippet from '../../../../components/Snippet.astro';
+import Output from '../../../../components/Output.astro';
+
+This guide shows how to use a model that runs on your own machine with [Ollama](https://ollama.com). It needs no API key and costs nothing, which makes it a good choice for learning and for development.
+
+## Install
+
+<Snippet file="examples/getting-started/install.sh" region="ollama" title="" />
+
+The first command installs the adapter. The second downloads a model. The Ollama server itself must be installed and running.
+
+## Create the model
+
+<Snippet file="examples/guides/providers/ollama/setup.ts" region="create" title="setup.ts" />
+
+## Use it in an agent
+
+Nothing in the agent names the provider. The model is one value:
+
+<Snippet file="examples/guides/providers/assistant.ts" region="agent" title="assistant.ts" />
+
+Pass `createModel('qwen3:4b')` to `createAssistant`.
+
+## Options
+
+<Snippet file="examples/guides/providers/ollama/setup.ts" region="options" title="setup.ts" />
+
+| Option | Meaning | Default |
+|---|---|---|
+| `baseUrl` | Where the Ollama server is. | `http://localhost:11434` |
+| `temperature` | Sampling temperature. | The model's default |
+| `maxTokens` | The most tokens the model may write in one call. | The model's default |
+| `topP`, `topK` | Top-p and top-k sampling. | The model's default |
+| `numCtx` | The size of the context window. Reported in `usage.contextWindowSize`. | none |
+| `keepAlive` | How long the server keeps the model loaded after a call: `'10m'`, `'1h'`, or a number of seconds. | The server's setting |
+| `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. | `false` |
+
+## Choose a model that fits the job
+
+Local models differ a lot in what they can do. Three things matter for an agent:
+
+| The agent | Needs a model that |
+|---|---|
+| uses tools | supports tool calling. A model without it makes Ollama answer with an error, HTTP 400. |
+| asks for several tools in one message | is strong enough to do that. Small models often ask for one at a time, or write the calls as text. |
+| reads images | has vision. A text-only model ignores the image and does not report an error. Its answer may be invented. |
+
+The tutorial of these docs was run with `qwen3:4b` for text and tools, and with `gemma4:e4b` where images or several tool calls in one message were needed.
+
+## Keep the model loaded
+
+Ollama reuses the start of a prompt it has just processed, as long as the model stays loaded. When the model is unloaded, that cache is gone, and the next call is slow again.
+
+`keepAlive` sets how long the model stays loaded after a call. For an agent that is used now and then, a value like `'30m'` avoids reloading between turns.
+
+The setting acts on the whole server. A long value keeps the model's memory from other models, and another program that uses the same model can change it.
+
+Ollama reports no cache counts. `usage.cacheReadTokens` and `usage.cacheWriteTokens` are never set, which means "unknown". You notice the reuse as speed.
+
+## Images
+
+Ollama accepts `image/jpeg`, `image/png`, `image/webp` and `image/bmp`. Any other type is refused before the request is sent.
+
+Ollama takes the text of a message and its images as two separate lists. The position of an image between pieces of text is not kept.
+
+## Common errors
+
+The adapter throws `OllamaApiError` when the server answers with an error. Its `status` is the HTTP status. When the server cannot be reached at all, the error comes from the network call.
+
+<Snippet file="examples/guides/providers/ollama/setup.ts" region="errors" title="setup.ts" />
+
+## Cancel a call
+
+Pass a signal with the call: `ctx.model.invoke(messages, { signal: ctx.signal })`. When the signal aborts, `invoke` rejects with the signal's reason.
+
+## Test with the mock
+
+<Snippet file="examples/guides/providers/ollama/setup.ts" region="mock" title="setup.ts" />
+
+<Output file="examples/guides/providers/ollama/mock.out.txt" />
