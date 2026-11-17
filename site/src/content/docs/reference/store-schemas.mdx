@@ -69,7 +69,7 @@ To delete a session, delete its file. To delete all sessions of an agent, delete
 | `agent_id` | `text`, not null | |
 | `session_id` | `text`, not null | |
 | `nonce` | `text`, not null | A random value that names this claim. |
-| `instance_id` | `text` | The `instanceId` of the owner, when it has one. |
+| `instance_id` | `text` | Meant for the `instanceId` of the owner. Always `NULL` today: see [Limitations](../limitations/#a-claim-does-not-say-who-holds-it). |
 | `expires_at` | `bigint`, not null | When the claim ends, in milliseconds since 1970. |
 
 - Primary key: `(agent_id, session_id)`. A session has one claim at most.

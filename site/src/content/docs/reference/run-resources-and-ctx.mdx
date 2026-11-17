@@ -26,13 +26,13 @@ The second argument of `agent.run(input, resources)` and `agent.debug(input, res
 
 **Your own keys** are the values of the slots that the harness declared with `runtime()`. A key that the harness does not know is an error, and so is a missing `runtime()` value.
 
-**Reserved keys** are read by the framework. They never appear on `ctx`:
+**Reserved keys** are read by the framework. Steps do not get them under their own name, except `sessionId` and `signal`, which steps read as `ctx.sessionId` and `ctx.signal`:
 
 | Key | Type | Meaning |
 |---|---|---|
 | `sessionId` | string | The conversation. A random id when absent. Also given to steps as `ctx.sessionId`. |
 | `requestId` | string | This turn, and its idempotency key. Needs a session store. |
-| `signal` | `AbortSignal` | Aborting it stops the run. |
+| `signal` | `AbortSignal` | Aborting it stops the run. Also given to steps as `ctx.signal`. |
 | `listeners` | `{ [event]: (payload) => void }` | Functions for events that steps emit with `ctx.emit`, by event name. |
 | `events` | object | Callbacks of the framework. See below. |
 | `observer` | `Observer` | An observer for this run. Composed on top of the agent's observer, never in place of it. |
@@ -44,6 +44,8 @@ The second argument of `agent.run(input, resources)` and `agent.debug(input, res
 `sessionId` and `requestId` must be non-empty strings when given. Otherwise `run` throws `InvalidRunResourceError`. The same error is thrown for a `checkpoint` that is neither `'off'` nor `'step'`.
 
 The claim lifetime is resolved in this order: the run's `claimOptions`, the agent's `claimOptions`, the environment variable `HARNESS_CLAIM_TTL_MS`, then 30 000 ms.
+
+The run's `claimOptions` is not checked. A value without a numeric `ttlMs` is ignored, and the next one in the order is used.
 
 ### `events`
 
@@ -83,17 +85,25 @@ The fourth argument of `agent.resume(response, sessionId, interruptId, resources
 | `await handle` | Resolves with the outcome: `{ state, signal }`. |
 | `handle.stop()` | Stops the run. It settles at the next step boundary, or sooner when the step listens to `ctx.signal`. |
 | `handle.resume(response, interruptId)` | Answers a question of the run in the same process. Returns a handle for the continued run. |
+| `handle.sessionId` | The session of the run. Available at once, also when the harness made the id. |
+| `handle.runId` | The id of this run. |
+| `handle.currentStep` | The step that runs now in this process. `null` before the first step and after the run settled. |
 
 `signal` in the outcome is the signal of the loop's end, `$interrupt`, `$error`, or `null` for a run that was stopped between two steps.
 
-The promise rejects only for a mistake in the loop definition or in a callback, such as a signal with no route. A step that throws does not reject it.
+The promise rejects for a mistake in the loop definition or in a callback, such as a signal with no route. A step that throws does not reject it.
+
+A `resume` with no matching question fails in two ways:
+
+- The handle of `agent.resume` rejects with `NoInterruptError` when the session does not wait on that question.
+- `handle.resume()` throws `NoInterruptError` at once when its run did not end with `$interrupt`.
 
 ## Other agent methods
 
 | Method | Returns |
 |---|---|
 | `agent.id` | The id given to `createAgent`. |
-| `agent.status(sessionId)` | Where the session stands: `fresh`, `running`, `paused` (with the step and the open questions) or `completed` (with the signal). |
+| `agent.status(sessionId)` | A promise of where the session stands: `fresh`, `running`, `paused` (with the step and the open questions) or `completed` (with the signal). Without a session store it is always `fresh`. |
 | `agent.debug(input, resources)` | A debug session: the run is held before its first step. |
 
 ## ctx

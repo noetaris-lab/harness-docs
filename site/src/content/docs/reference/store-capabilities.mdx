@@ -50,14 +50,14 @@ The harness looks at which methods exist, and adapts. It never calls a method th
 
 ## Behaviour that differs
 
-| | In memory | Local files | PostgreSQL | Redis |
+| Behaviour | In memory | Local files | PostgreSQL | Redis |
 |---|---|---|---|---|
 | Keeps | every run | every run | every run | the newest run only |
 | Values that JSON cannot hold | kept as they are | changed by JSON | changed by JSON | changed by JSON |
 | Version check | yes | yes | yes | yes |
 | Safe for several processes | no | no | yes | yes |
 | Removes old data by itself | no | no | no | no |
-| A claim ends by itself | | | yes, by its expiry time | yes, by the key's expiry |
+| A claim ends by itself | no claims | no claims | yes, by its expiry time | yes, by the key's expiry |
 
 "Changed by JSON" means: a `Date` comes back as a string, an `Error` as an empty object, and `undefined` keys are gone.
 

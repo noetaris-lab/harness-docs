@@ -86,7 +86,7 @@ The agent runs inside the CLI's process. The CLI records nothing by itself.
 | `clear <step>` | | Remove the breakpoint on a step. |
 | `breaks` | | List the breakpoints. |
 | `show [--stack]` | | Show the stop and the last step: its update, error and fork branches. |
-| `state [before\|after\|diff] [key]` | | Show the state after (default) or before the last step, or what it changed. With a key, its full value. |
+| `state [before\|after\|diff] [key]` | | Show the state after (default) or before the last step, or what it changed. With a key (not with `diff`), its full value. |
 | `update [key]` | | Print the last step's update in full. |
 | `set <key> <json>` | | Set a state key of the focused frame. |
 | `frames` | | List the frames. |
@@ -122,7 +122,7 @@ The agent runs inside the CLI's process. The CLI records nothing by itself.
 
 ## `harness playback`
 
-Needs from the config: `sessionStore` with `loadHistory`, `traceStore`, an agent id, and `schema`.
+Needs from the config: `sessionStore` with `loadHistory`, `traceStore`, and an agent id. Give `schema` too when the state has reducers: without it, playback cannot merge updates the way the run did.
 
 ### Commands
 
@@ -133,7 +133,7 @@ Needs from the config: `sessionStore` with `loadHistory`, `traceStore`, an agent
 | `show [i] [--stack]` | Show a step (default: the current one) and move there. |
 | `next` / `prev` | Move to the next or the previous step. |
 | `goto <i\|name>` | Move to step `i`, or to the next step with that name. |
-| `state [before\|after\|diff] [i] [key]` | Show the state after (default) or before a step, or what it changed. With a key, its full value. |
+| `state [before\|after\|diff] [i] [key]` | Show the state after (default) or before a step, or what it changed. With a key (not with `diff`), its full value. |
 | `update [i]` | Print a step's update in full. |
 | `warnings [i]` | List the warnings, or those of step `i`. |
 | `help` | List the commands. |
@@ -166,7 +166,7 @@ With `--json`, every command prints exactly one JSON object on one line. Every o
 | `session` | Opening. `debug` adds the first `stop`. |
 | `stop` | `debug`: `next`, `into`, `continue`, `continue all`, `answer`, `stop`, `focus`, `show` |
 | `step`, `steps`, `runs`, `warnings` | `playback`: `show`, `next`, `prev`, `goto`; `steps`; `runs`; `warnings` |
-| `state`, `diff`, `value`, `update` | `state`, `state diff`, `state … <key>`, `update` |
+| `state`, `diff`, `value`, `update` | In this order: `state`, `state diff`, a command with a key (`state … <key>`, and `update <key>` in debug), `update` without a key |
 | `set`, `frames`, `interrupts`, `breakpoints` | `debug`: `set`, `frames`, `interrupts`, and `break`, `clear`, `breaks` |
 | `help` | `help` |
 | `error` | Any command that failed: `command`, `message`, and `reason` when the debug API refused it. |

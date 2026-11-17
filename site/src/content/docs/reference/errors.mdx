@@ -14,7 +14,7 @@ An error reaches you in one of three ways:
 | Way | Means |
 |---|---|
 | **Thrown** by the call | A mistake in how you called. Nothing ran. |
-| The run's promise **rejects** | A mistake in the loop definition, found while running. |
+| The run's promise **rejects** | A mistake in the loop definition, found while running, or a `resume` with no matching open question. |
 | The run **resolves** with `signal: '$error'` | Something failed during the run. The error is in `state.$error`, and the session is saved. |
 
 <Output file="examples/reference/errors/errors.out.txt" title="A real run of each case" />
@@ -33,7 +33,7 @@ Every class sets `name` to its class name.
 
 ### Setting up an agent
 
-Thrown by `createAgent`, or by `h.definition()`.
+Thrown by `.loop()`, by `createAgent`, or by `h.definition()`.
 
 | Error | When | Exported |
 |---|---|---|
@@ -46,11 +46,11 @@ Thrown by `createAgent`, or by `h.definition()`.
 | `InvalidAgentOptionError` | `observer` is not an object, `onObserverError` is not a function, or `checkpoint` is not `'off'` or `'step'`. Has `key` and `value`. | yes |
 | `InvalidClaimOptionsError` | `claimOptions.ttlMs` is not a finite number above 0. | yes |
 | `LoopNotDefinedError` | `h.definition()` was called before `.loop()`. | yes |
-| `LoopValidationError` | The loop breaks a rule of its structure. `violations` lists every broken rule. | no |
+| `LoopValidationError` | Thrown by `.loop()` when the loop breaks a rule of its structure. `violations` lists every broken rule. | no |
 
 ### Starting a run
 
-Thrown by `agent.run`, `agent.resume` or `agent.debug`.
+Thrown by `agent.run`, `agent.resume` or `agent.debug`, before a handle is returned. `NoInterruptError` is the exception: its row says how it arrives.
 
 | Error | When | Exported |
 |---|---|---|
@@ -60,7 +60,7 @@ Thrown by `agent.run`, `agent.resume` or `agent.debug`.
 | `InvalidRunResourceError` | `sessionId` or `requestId` is not a non-empty string, or `checkpoint` is not `'off'` or `'step'`. Has `key` and `value`. | yes |
 | `SessionInFlightError` | This process already runs the session. Has `sessionId`. | yes |
 | `SessionInDebugError` | The session is being debugged in this process. | yes |
-| `NoInterruptError` | `resume` was called, but the session does not wait on that interrupt. | yes |
+| `NoInterruptError` | `resume` was called, but the session does not wait on that interrupt. `agent.resume`: the returned handle rejects with it. `handle.resume()`: thrown at once. A debug session's `answer` also rejects with it. | yes |
 
 ### During a run
 
@@ -68,12 +68,16 @@ In `state.$error` of a run that resolved with `$error`.
 
 | Error | When | Exported |
 |---|---|---|
-| `SessionBusyError` | Another instance holds the claim of the session. Nothing ran. Has `sessionId` and `retryAfter`. | yes |
+| `SessionBusyError` | Another instance holds the claim of the session. Nothing ran. Has `sessionId`. | yes |
 | `LeaseExpiredError` | The run lost its claim: it expired, or the store refused a save. The run's work since the last save is not stored. Has `sessionId`, and `cause` when the store gave an error. | yes |
 | `SessionPendingInterruptError` | `agent.run` on a session that waits for an answer. Use `agent.resume`. Without a session store, `agent.run` throws it instead. | yes |
-| `StoreLoadError` | The session store failed to load the session. `cause` has the store's error. | yes |
+| `StoreLoadError` | The session store failed before the run could start: `load`, `claim`, or the save of an answer on resume threw. `cause` has the store's error. | yes |
 | Any error of your own | A step's `run` or `route` threw, and no `onError` step handled it. | |
 | `AbortError` | The run was stopped while a step waited on `ctx.signal`. | |
+
+:::note[Current limit]
+The class `SessionBusyError` has an optional `retryAfter`, but the harness does not set it in this version. It is always `undefined`. Choose your own retry delay.
+:::
 
 ### Mistakes in the loop
 
@@ -141,8 +145,8 @@ Thrown by the test helpers for a mistake in the test.
 | `StepNotFoundError` | The step name is not in the loop. |
 | `NoRunFunctionError` | `runStep` on a step that has no `run`. |
 | `NoRouteFunctionError` | `runRoute` on a step that has no `route`. |
-| `BranchNotFoundError` | The branch name is not in that fork. |
-| `NotAForkCursorError` | The value given is not the cursor of a paused or settled fork. |
+| `BranchNotFoundError` | `findBranch`: the branch name is not in that fork. Not the store error of the same name. |
+| `NotAForkCursorError` | `findBranch`: the value given is not the cursor of a paused or settled fork. |
 
 ## `@noetaris/harness-cli`
 

@@ -114,6 +114,42 @@ Two processes that call `migrate()` at the same moment on a new database can col
 
 **Today:** run it once per deployment, before the instances start. Or catch the error and try again.
 
+### `handle.stop()` does not cut a model call when you pass `signal`
+
+`handle.stop()` normally aborts `ctx.signal`, so a model call in flight ends at once. When `agent.run` gets a `signal` resource, `ctx.signal` is that signal, and `stop()` does not abort it. The run then stops only at the next step boundary.
+
+**Today:** when you pass `signal`, stop the run by aborting your own signal. [Cancellation](../../concepts/cancellation/) has the details.
+
+### With claims and no checkpoints, a run must fit in the claim TTL
+
+A claim is extended only after a checkpoint, and checkpoints are off by default. Without them, a run that takes longer than the claim TTL (30 seconds by default) ends with `LeaseExpiredError` and saves nothing, also when no other process wanted the session.
+
+**Today:** set `checkpoint: 'step'`, or raise the TTL with `claimOptions`, or call `ctx.keepAlive()` in long steps. See [Concurrency](../../concepts/concurrency/).
+
+### A claim does not say who holds it
+
+`instanceId` is saved with every stored run, but not with a claim. The PostgreSQL store writes `NULL` to `session_claims.instance_id`, and the Redis claim record has no such field. You cannot read from the store which process holds a session.
+
+**Today:** find the holder through the newest stored run or checkpoint of the session, or through your traces.
+
+### `SessionBusyError` has no `retryAfter`
+
+The error class has an optional field `retryAfter`, but the harness never sets it. It is always `undefined`.
+
+**Today:** choose your own wait time when you answer a busy session, for example a few seconds.
+
+### A per-run `claimOptions` is not checked
+
+`createAgent` rejects a claim TTL that is not a number above 0. The same option given to one run, as the `claimOptions` resource, is used as it is.
+
+**Today:** check the value yourself before you pass it.
+
+### `numCtx` of the Ollama adapter is not sent to Ollama
+
+The option `numCtx` only sets `usage.contextWindowSize` in the response. The adapter does not send it as Ollama's `num_ctx`, so it does not change the context window the model runs with. The package README says so, but the name suggests otherwise.
+
+**Today:** set the context window on the Ollama side, for example in a Modelfile, and give the same number as `numCtx`.
+
 ### MCP tools
 
 - `MCPManager` lists the tools of several servers, but cannot call one. You keep the clients yourself and find the right one for each call.

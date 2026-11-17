@@ -9,7 +9,7 @@ The cloud rows are taken from the adapters' source and tests. They were not chec
 
 ## The adapters
 
-| | Anthropic | OpenAI | Gemini | Ollama |
+| Adapter | Anthropic | OpenAI | Gemini | Ollama |
 |---|---|---|---|---|
 | Package | `@noetaris/harness-anthropic` | `@noetaris/harness-openai` | `@noetaris/harness-google` | `@noetaris/harness-ollama` |
 | Class | `Claude` | `OpenAI` | `Gemini` | `Ollama` |
@@ -22,7 +22,7 @@ Every adapter is created with `new Adapter(model, options?)`. The mocks report t
 
 ## What a call can do
 
-| | Anthropic | OpenAI | Gemini | Ollama |
+| Feature | Anthropic | OpenAI | Gemini | Ollama |
 |---|---|---|---|---|
 | Tool calls | yes | yes | yes | depends on the model |
 | `system` option | yes | yes | yes | yes |
@@ -34,12 +34,12 @@ Every adapter is created with `new Adapter(model, options?)`. The mocks report t
 
 ## Prompt caching
 
-| | Anthropic | OpenAI | Gemini | Ollama |
+| Feature | Anthropic | OpenAI | Gemini | Ollama |
 |---|---|---|---|---|
 | How it caches | at marked points | by itself, and at marked points on newer models | by itself | the loaded model reuses the start of the prompt |
 | `cachePoint` on a block | used | used on gpt-5.6 and later, left out for older models | ignored | ignored |
-| Most cache points in a request | 4 | 3 | | |
-| More than that | throws before the request | throws before the request | | |
+| Most cache points in a request | 4 (3 with `autoCache`, which uses one) | 3 | not used | not used |
+| More than that | throws before the request | throws before the request | not checked | not checked |
 | Adapter options | `autoCache`, `cacheTtl` | `promptCacheKey`, `promptCacheRetention` | none | `keepAlive` |
 
 ## Token counts
@@ -62,12 +62,12 @@ Options of the constructor, next to the model name.
 | Option | Anthropic | OpenAI | Gemini | Ollama |
 |---|---|---|---|---|
 | `temperature`, `maxTokens`, `topP` | yes | yes | yes | yes |
-| `topK` | | | yes | yes |
-| `seed` | | yes | | |
-| Thinking | `thinking` | | `thinkingConfig` | |
+| `topK` | no | no | yes | yes |
+| `seed` | no | yes | no | no |
+| Thinking | `thinking` | no | `thinkingConfig` | no |
 | `captureIO` | yes | yes | yes | yes |
-| Caching | `autoCache`, `cacheTtl` | `promptCacheKey`, `promptCacheRetention` | | `keepAlive` |
-| Context window | | | | `numCtx` |
+| Caching | `autoCache`, `cacheTtl` | `promptCacheKey`, `promptCacheRetention` | none | `keepAlive` |
+| Context window | no | no | no | `numCtx` |
 | Connection | `apiKey` | `apiKey` | `apiKey` | `baseUrl` |
 
 The generated [API](../api/) pages have the type and the comment of each option.

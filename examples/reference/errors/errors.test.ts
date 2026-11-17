@@ -30,13 +30,20 @@ test('where each kind of error shows up', async () => {
   lines.push(`createAgent with an unknown slot:      throws ${nameOf(() => createAgent('a', harness, { model: 'm', other: 1 } as never))}`);
   lines.push(`createAgent with a runtime slot:       throws ${nameOf(() => createAgent('a', harness, { model: 'm', user: 'u' } as never))}`);
 
-  // Mistakes in the resources of a run.
+  // Mistakes in the resources of a run. The call is not awaited inside the first `try`, so
+  // an error caught there was thrown by `agent.run` itself, before a handle existed.
   const how = async (resources: Record<string, unknown>) => {
+    let handle;
     try {
-      const outcome = await agent.run({}, resources);
+      handle = agent.run({}, resources);
+    } catch (error) {
+      return `throws ${(error as Error).name}`;
+    }
+    try {
+      const outcome = await handle;
       return outcome.signal === '$error' ? `resolves with $error: ${(outcome.state.$error as Error).name}` : `resolves with ${outcome.signal}`;
     } catch (error) {
-      return `throws or rejects ${(error as Error).name}`;
+      return `rejects ${(error as Error).name}`;
     }
   };
   lines.push(`run without a runtime slot:            ${await how({})}`);

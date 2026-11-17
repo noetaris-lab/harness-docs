@@ -38,7 +38,7 @@ A sub agent's run span is a child of the span that was active when it was called
 | Attribute | Present | Value |
 |---|---|---|
 | `harness.step.name` | always | |
-| `harness.step.outcome` | at the end | `ok`, `error`, `interrupt` or `stopped` |
+| `harness.step.outcome` | at the end | `ok`, `error`, `interrupt` or `stopped`. See [Step outcomes](../signals-and-framework-state/#step-outcomes). |
 | `harness.step.next.kind` | at the end | `step`, `end`, `pause` or `throw` |
 | `harness.step.next.name` | when the next kind is `step` | the next step |
 | `harness.step.signal` | when the step's `route` ran | the signal it returned |
@@ -65,7 +65,7 @@ If the same run starts again without having ended, its old spans are ended first
 
 ## Span links
 
-The run span has one link to the run span of the run before it, when that run was observed by the bridge and the session has a store.
+The run span has one link to the run span of the run before it, when that run was observed by the bridge. Across processes this needs a session store, which keeps the position with the stored run.
 
 | `harness.link.type` | The run is |
 |---|---|

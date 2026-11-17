@@ -53,16 +53,16 @@ Three keys are always in the state. Only the harness writes them. A step can rea
 
 ## Session phases
 
-`agent.status(sessionId)` returns one of these:
+`agent.status(sessionId)` returns a promise of one of these. Without a session store it is always `fresh`.
 
 | `phase` | Other fields | Means |
 |---|---|---|
 | `fresh` | | The store has nothing for the session. |
-| `running` | `step` | The newest record is a checkpoint. A run is working, or its process died. Only with `checkpoint: 'step'`. |
+| `running` | `step`, `checkpointedAt`, `instanceId` (when the agent has one) | The newest record is a checkpoint. A run is working, or its process died. Only with `checkpoint: 'step'`. |
 | `paused` | `step`, `signal`, `pendingInterrupts` | The last run did not reach an end: a question, an error, or a stop. |
 | `completed` | `signal` | The last run reached an end of the loop. |
 
-`pendingInterrupts` lists every open question with its `interruptId` and `prompt`. It is empty for a session that paused on an error or a stop. A fork can have several.
+`pendingInterrupts` lists every open question with its `interruptId`, `prompt` and `step`. For a question inside a fork, `step` is `fork/branch/step`. It is empty for a session that paused on an error or a stop. A fork can have several.
 
 A stored run has the phases `running`, `paused` and `completed`. `fresh` is the answer when there is no stored run.
 
@@ -79,7 +79,9 @@ Observers (`onStepSettled`), the recorder and debug sessions describe each step 
 | `ok` | returned an update |
 | `error` | threw |
 | `interrupt` | asked a question and paused |
-| `stopped` | was cut by a stop |
+| `stopped` | is a fork whose branches were stopped |
+
+A plain step never has the outcome `stopped`. It finishes (`ok`), or it throws the abort (`error`).
 
 ## What `agent.run` does on each phase
 
@@ -92,7 +94,10 @@ Observers (`onStepSettled`), the recorder and debug sessions describe each step 
 | `running`, and the claim is free | continues at the checkpoint |
 | claimed by another instance | resolves with `$error` and `SessionBusyError` |
 
-With a `requestId` that the session already ran, `agent.run` returns that request's outcome and runs nothing.
+With a `requestId` that the session already ran, `agent.run` does not start a new turn:
+
+- The request completed, or waits on a question, or is an older request: `agent.run` returns its outcome and runs nothing.
+- It is the newest request, and it stopped, failed or left a checkpoint: `agent.run` continues it. The input is not merged a second time.
 
 `agent.resume` works only on a session that is paused on the question you name. On any other session it rejects with `NoInterruptError`.
 
