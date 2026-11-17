@@ -1,0 +1,147 @@
+---
+title: 10. When things break
+description: Make the coding agent survive failures - time limits, retries and a fallback provider for model calls, and an error step for everything else.
+sidebar:
+  label: 10. When things break
+---
+
+import Snippet from '../../../components/Snippet.astro';
+import Output from '../../../components/Output.astro';
+
+Models time out, networks drop, providers return errors, and code has bugs. In this chapter the agent learns to deal with each of these. Part III starts here: it makes the agent from Parts I and II reliable.
+
+**You will learn** where each kind of failure should be handled, how to wrap a model so calls are retried, how the loop catches an error that no step handled, and how a run tells a stop from a failure.
+
+## What you build
+
+| Failure | Where it is handled | What happens |
+|---|---|---|
+| A tool fails | In the step `action` (since chapter 2) | The model gets the error as the tool result. |
+| A model call is slow or fails | Around the model, before the step sees it | Time limit, then retries, then a second provider. |
+| Anything else throws in a step | In the loop, by an error step | The turn ends with the signal `failed`. The session stays usable. |
+| You press Ctrl+C | In the step `think` | The turn ends with the signal `stopped`. Not a failure. |
+
+The rule behind the table: handle a failure at the closest place that can do something useful about it.
+
+## Step 1: Wrap the model
+
+Your steps call `ctx.model.invoke`. They do not care what `ctx.model` is, as long as it has `invoke`. So reliability can live in a wrapper: an object with `invoke` that calls another model and adds something.
+
+Create `src/resilient.ts`. Start with a helper that builds such wrappers:
+
+<Snippet file="tutorial/ch-10/src/resilient.ts" region="wrap" title="src/resilient.ts" />
+
+The helper has one extra job. Model adapters report each call to observers, which you will use in chapter 12. They do that through a method called `withTelemetry`. The helper passes it on, so a wrapped model reports its calls like a bare one.
+
+### A time limit
+
+<Snippet file="tutorial/ch-10/src/resilient.ts" region="timeout" title="src/resilient.ts" />
+
+A model call takes a `signal`, and the adapter cuts the call when the signal aborts. `AbortSignal.timeout(ms)` is a signal that aborts by itself. `AbortSignal.any` joins it with the run's own signal, so the call ends on a timeout or on Ctrl+C, whichever comes first.
+
+A call cut by the timeout fails with a `TimeoutError`.
+
+### Retries
+
+Not every error is worth a second try. A wrong API key gives the same error every time:
+
+<Snippet file="tutorial/ch-10/src/resilient.ts" region="retryable" title="src/resilient.ts" />
+
+<Snippet file="tutorial/ch-10/src/resilient.ts" region="retry" title="src/resilient.ts" />
+
+The wait doubles after each try: 0.5 s, then 1 s. If the run is stopped during a wait, the wait ends at once.
+
+### A second provider
+
+<Snippet file="tutorial/ch-10/src/resilient.ts" region="fallback" title="src/resilient.ts" />
+
+This is where the `LLM` interface pays off. The backup can be a different provider, and no step changes.
+
+### Put them together
+
+In `src/main.ts`, build the model from the three wrappers:
+
+<Snippet file="tutorial/ch-10/src/main.ts" region="resilient" title="src/main.ts" />
+
+Read it from the inside out: a time limit for each call, retries around that, and a fallback around everything. The helper agents get the same protection.
+
+## Step 2: Tell a stop from a failure
+
+In chapter 5 a Ctrl+C during a model call ended the run with `$error` and an `AbortError`. The next steps add an error step to the loop, and that step must not treat a stop as a failure. So handle the stop where it happens. In `src/agent.ts`, catch it in `think`:
+
+<Snippet file="tutorial/ch-10/src/agent.ts" region="think-stop" title="src/agent.ts" />
+
+`ctx.signal.aborted` is true only when the run itself was stopped. A timeout does not set it, because the timeout lives in its own signal.
+
+The step returns no update, so the last message is still not from the assistant. Let the route name that:
+
+<Snippet file="tutorial/ch-10/src/agent.ts" region="route" title="src/agent.ts" />
+
+Add `.on('stopped').end()` to the transitions of `think`.
+
+## Step 3: Catch everything else in the loop
+
+When a step throws and nothing handles it, the run pauses with the signal `$error`. That is safe, but the session is then stuck in the middle of a turn. A loop can name one step that takes over when any step throws. Add a field for the reason:
+
+<Snippet file="tutorial/ch-10/src/agent.ts" region="failure" title="src/agent.ts" />
+
+Then add the error step at the end of the loop:
+
+<Snippet file="tutorial/ch-10/src/agent.ts" region="give-up" title="src/agent.ts" />
+
+`.onError('give_up')` says: when a step throws, go to `give_up`. Inside it, `state.$error` is what was thrown. The step writes the message into `failure`, and the turn ends in the normal way, with the signal `failed`.
+
+```mermaid
+flowchart TD
+  think -->|answer| E([end])
+  think -->|stopped| E
+  think -.->|throws| G[give_up]
+  action -.->|throws| G
+  delegate -.->|throws| G
+  G -->|failed| E
+```
+
+The dotted lines are the error path. Every step has one, and you wrote it once.
+
+:::note[Current limit]
+Copy the message out of `state.$error` in the error step, as the code does. Do not read `$error` later from a saved session: a store that saves JSON keeps an `Error` object as `{}`, without its message.
+:::
+
+## Step 4: Report a failed turn
+
+In `src/chat.ts`, send `failure: null` with each turn, next to `rounds: 0`. Then handle the two new signals in `report`:
+
+<Snippet file="tutorial/ch-10/src/chat.ts" region="report" title="src/chat.ts" />
+
+A helper agent uses the same loop, so it can now fail cleanly too. In `src/specialists.ts`, the function that reads a helper's result turns `failed` into a tool result for the coding agent:
+
+<Snippet file="tutorial/ch-10/src/specialists.ts" region="report" title="src/specialists.ts" />
+
+## Run it
+
+<Snippet file="tutorial/ch-10/commands.sh" region="start" title="" />
+
+To add a second provider:
+
+<Snippet file="tutorial/ch-10/commands.sh" region="fallback" title="" />
+
+These sessions come from the chapter's tests. A model that fails twice with HTTP 503 and then answers:
+
+<Output file="tutorial/ch-10/test/retry.out.txt" title="Retries" />
+
+A model that fails on every try. The turn ends as failed, and the next message works:
+
+<Output file="tutorial/ch-10/test/failed.out.txt" title="A failed turn" />
+
+## What happened
+
+- **Reliability is a property of the model you provide.** The wrappers changed no step. You can add, remove or reorder them in one place.
+- **The loop has an error path.** `onError` names one step for every unhandled throw. Without it, the run pauses with `$error`.
+- **Signals keep endings apart.** `answer`, `too_many_rounds`, `stopped` and `failed` are four different endings of the same loop, and the caller reacts to each.
+- **A failed turn does not break the session.** It ends like any other turn. Your message stays in the conversation, and the next turn continues from it.
+
+The finished code of this chapter is the folder `tutorial/ch-10` of the docs repository.
+
+## What's next
+
+The agent has grown, and every chapter came with tests you have not looked at yet. Chapter 11 shows how they work.

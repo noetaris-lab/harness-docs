@@ -455,6 +455,52 @@ importers:
         specifier: ^5.1.0
         version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  tutorial/ch-10:
+    dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(zod@4.6.7)
+      '@noetaris/harness':
+        specifier: ^0.13.0
+        version: 0.13.0
+      '@noetaris/harness-anthropic':
+        specifier: ^0.9.0
+        version: 0.9.0(@noetaris/harness-types@0.10.0)(@noetaris/harness@0.13.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.11.0
+        version: 0.11.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.10.0)(@noetaris/harness@0.13.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.3.0
+        version: 0.3.0(patch_hash=f422fb85b2e80fa4be9c67d843da0d6537cb529004a0fe4355c52425c13aee71)(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.10.0
+        version: 0.10.0(@noetaris/harness-types@0.10.0)(@noetaris/harness@0.13.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.11.0
+        version: 0.11.0(@noetaris/harness-openai-models@0.2.0)(@noetaris/harness-types@0.10.0)(@noetaris/harness@0.13.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+      '@noetaris/harness-openai-models':
+        specifier: ^0.2.0
+        version: 0.2.0
+      '@noetaris/harness-store':
+        specifier: ^0.6.0
+        version: 0.6.0(patch_hash=d2b8d71d6eb1ba456ef58b007c64953c3b6d63f2198e06bbb1f7e274aa5d5293)
+      '@noetaris/harness-types':
+        specifier: ^0.10.0
+        version: 0.10.0
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
 packages:
 
   '@antfu/install-pkg@2.1.0':

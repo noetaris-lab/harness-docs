@@ -1,0 +1,9 @@
+[session] new session session-1
+> What is this project?
+
+The turn failed: HTTP 503
+Your message is saved. Send another message to try again.
+
+> Are you there now?
+
+Back again. The project is a small shopping cart.
