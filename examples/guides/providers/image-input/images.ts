@@ -1,8 +1,8 @@
+// #region block
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import type { ImageBlock, LLM, Message } from '@noetaris/harness-types';
 
-// #region block
 const MEDIA_TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',

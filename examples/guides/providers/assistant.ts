@@ -1,7 +1,7 @@
+// #region agent
 import { createAgent, createHarness, field, required } from '@noetaris/harness';
 import type { LLM, Message } from '@noetaris/harness-types';
 
-// #region agent
 interface Ctx {
   model: LLM;
 }
@@ -33,6 +33,7 @@ export function createAssistant(model: LLM) {
 }
 // #endregion agent
 
+// #region ask
 /** Asks one question and prints the answer. */
 export async function ask(model: LLM, question: string): Promise<void> {
   const outcome = await createAssistant(model).run({ messages: [{ role: 'user', content: question }] }, {});
@@ -41,3 +42,4 @@ export async function ask(model: LLM, question: string): Promise<void> {
   const last = messages.at(-1);
   console.log(last?.role === 'assistant' ? last.content : '');
 }
+// #endregion ask

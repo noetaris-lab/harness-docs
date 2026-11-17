@@ -9,20 +9,28 @@ A step is a function of the state and its resources. A route is a function of th
 
 <Snippet file="examples/guides/testing/commands.sh" region="install-testing" title="" />
 
+The samples use [vitest](https://vitest.dev/) as the test runner. The mock model comes from an adapter package, here `MockOllama` of `@noetaris/harness-ollama`. Every adapter package has one.
+
 ## The agent under test
 
-The samples test a support agent with four steps. Note two things that make it easy to test:
-
-<Snippet file="examples/guides/testing/triage.ts" region="harness" title="triage.ts" />
+The samples test a support agent with four steps: `classify`, `approve`, `write` and `send`. Two things make it easy to test:
 
 - **The harness is exported**, not only the agent. `runStep` and `runRoute` take the harness.
 - **Everything with an effect is a resource.** The model and `sendMail` come through `ctx`, so a test can give other ones.
 
+<Snippet file="examples/guides/testing/triage.ts" title="triage.ts" />
+
 ## Test a step
+
+The test file starts with its imports, the harness, and two small helpers of its own. `text` builds the full response object that a mock model takes:
+
+<Snippet file="examples/guides/testing/steps-and-routes.test.ts" region="header" title="triage.test.ts" />
 
 `runStep` runs one step by name. You give the resources as `slots` and the state the step should see:
 
 <Snippet file="examples/guides/testing/steps-and-routes.test.ts" region="step" title="triage.test.ts" />
+
+`new MockOllama([...])` is a model that answers with the given responses, one for each call. Its `lastMessages` holds what the step sent to it. [Mock providers & observers](../mock-providers-and-observers/) has more on the mock.
 
 You pass only the state keys the step reads. The result holds what the step returned, as `state`. It is the step's **update**, not the whole state after it.
 

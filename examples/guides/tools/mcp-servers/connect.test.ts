@@ -2,10 +2,9 @@ import { fileURLToPath } from 'node:url';
 import type { MCPClient } from '@noetaris/harness-mcp';
 import type { Message } from '@noetaris/harness-types';
 import { afterEach, expect, test } from 'vitest';
-import { saveOutput } from '../../../_shared/capture.ts';
+import { captureOutput, saveOutput } from '../../../_shared/capture.ts';
 import { callTools, say, scripted } from '../../../_shared/scripted.ts';
-import { createToolAgent, weatherTools } from '../tool-loop/tool-loop.ts';
-import { callMcpTool, connectStdio, mcpTools } from './connect.ts';
+import { askWithNotes, callMcpTool, connectStdio } from './connect.ts';
 
 // The sample server, started with Node and tsx as a child process.
 const server = fileURLToPath(new URL('./notes-server.ts', import.meta.url));
@@ -39,24 +38,21 @@ test('a tool is called by its own name, and an error result becomes a thrown err
 });
 
 test('MCP tools work in the tool loop next to local tools', async () => {
-  client = await start();
-  const tools = { ...weatherTools, ...mcpTools('notes', client) };
   const model = scripted([
     callTools([{ name: 'get_weather', input: { city: 'Hanoi' } }]),
     callTools([{ name: 'notes__add', input: { text: 'Hanoi: rain, 24°C' } }]),
     say('I saved the weather as a note.'),
   ]);
 
-  const outcome = await createToolAgent(model, tools).run(
-    { messages: [{ role: 'user', content: 'Note down the weather in Hanoi.' }] },
-    {},
-  );
+  let outcome: Awaited<ReturnType<typeof askWithNotes>> | undefined;
+  const output = await captureOutput(async () => {
+    outcome = await askWithNotes(model, 'Note down the weather in Hanoi.', process.execPath, ['--import', 'tsx', server]);
+  });
 
-  expect(Object.keys(tools)).toEqual(['get_weather', 'notes__add', 'notes__list']);
-  const results = (outcome.state.messages as Message[]).filter((message) => message.role === 'tool');
+  expect(output).toBe('get_weather\nnotes__add\nnotes__list\n');
+  const results = (outcome!.state.messages as Message[]).filter((message) => message.role === 'tool');
   expect(results.map((message) => message.content)).toEqual(['Rain, 24°C', 'saved note 1']);
-  expect(await callMcpTool(client, 'list', {})).toBe('Hanoi: rain, 24°C');
-  saveOutput(import.meta.url, 'tools', `${Object.keys(tools).join('\n')}\n`);
+  saveOutput(import.meta.url, 'tools', output);
 });
 
 test('a client that was disconnected refuses further calls', async () => {

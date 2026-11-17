@@ -20,16 +20,26 @@ The OpenAI adapter needs it, so it is a peer dependency. You already installed i
 
 <Snippet file="examples/guides/providers/openai-model-facts/facts.ts" region="lookup" title="facts.ts" />
 
+`describeModels(['gpt-4o', 'gpt-5.5', 'gpt-5.6-terra', 'ft:gpt-4o:acme:x', 'my-deployment'])` prints:
+
 <Output file="examples/guides/providers/openai-model-facts/facts.out.txt" />
 
 | Function | Returns | For an id it does not know |
 |---|---|---|
 | `getContextWindow(modelId)` | The context window in tokens | `undefined`: the size is unknown |
-| `acceptsCacheBreakpoints(modelId)` | Whether the model takes cache breakpoints on content parts | `true` |
+| `acceptsCacheBreakpoints(modelId)` | Whether the model takes cache breakpoints on content parts | `true`, unless the id starts like a family older than gpt-5.6 |
 
 The two functions treat an unknown id in different ways, on purpose. An unknown size is better left out than guessed. But a new model should not lose cache breakpoints only because the table is older than the model.
 
-The match is exact. A dated snapshot such as `gpt-4o-2024-08-06` has its own entry. A fine-tuned model, or the name of an Azure deployment, is unknown.
+For `getContextWindow` the match is exact. A dated snapshot such as `gpt-4o-2024-08-06` has its own entry. A fine-tuned model, or the name of an Azure deployment, has no size.
+
+`acceptsCacheBreakpoints` does not use the table. It looks at the start of the id:
+
+| The id | Result |
+|---|---|
+| starts like a family older than gpt-5.6, such as `gpt-4…`, `o3…` or `gpt-5.5…` | `false`, also for a snapshot the table does not list |
+| is a fine-tune, `ft:<base>:…` | judged by its base model, so `ft:gpt-4o:acme:x` gives `false` |
+| is anything else | `true` |
 
 ## What the adapter does with it
 
@@ -60,5 +70,5 @@ The table is a snapshot of OpenAI's model pages. A model that came out after the
 ## Related pages
 
 - [OpenAI](../openai/)
-- [Prompt caching](../prompt-caching/)
+- [Prompt caching (guide)](../prompt-caching/)
 - [Provider capabilities](../../../reference/provider-capabilities/)

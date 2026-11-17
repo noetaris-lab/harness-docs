@@ -20,13 +20,21 @@ Start at the top. The closer to the failure you retry, the less work is repeated
 
 ## Retry a model call
 
-Most failures of an agent are failed model calls, and most of those pass in a second. Wrap the model, so that every step gets retries without knowing it:
+Most failures of an agent are failed model calls, and most of those pass in a second. Wrap the model, so that every step gets retries without knowing it.
 
-<Snippet file="tutorial/ch-10/src/resilient.ts" region="retry" title="resilient.ts" />
+A model is any object with an `invoke` method: the type `LLM` from `@noetaris/harness-types`. A wrapper is a model that calls another model. The sample file starts with a small helper for that:
+
+<Snippet file="examples/guides/production/retry-and-recovery/retry-model.ts" region="wrap" title="retry-model.ts" />
+
+`wrapModel` does one more thing than calling `build`. Model adapters report each call to observers through a method `withTelemetry`, which is the interface `ObserverAware`. The helper passes it on. A wrapper without it would hide the model calls from tracing and from token counting.
+
+The retry is a loop around the call:
+
+<Snippet file="examples/guides/production/retry-and-recovery/retry-model.ts" region="retry" title="retry-model.ts" />
 
 Not every error is worth a second try:
 
-<Snippet file="tutorial/ch-10/src/resilient.ts" region="retryable" title="resilient.ts" />
+<Snippet file="examples/guides/production/retry-and-recovery/retry-model.ts" region="retryable" title="retry-model.ts" />
 
 | Error | Retry? |
 |---|---|
@@ -37,15 +45,23 @@ Not every error is worth a second try:
 
 Give each call a time limit as well. Without one, a call that hangs is never retried, because it never fails:
 
-<Snippet file="tutorial/ch-10/src/resilient.ts" region="timeout" title="resilient.ts" />
+<Snippet file="examples/guides/production/retry-and-recovery/retry-model.ts" region="timeout" title="retry-model.ts" />
 
-Put the time limit inside the retry: `withRetry(withTimeout(model, ms))`. Each attempt then gets its own limit.
+Put the time limit inside the retry: `withRetry(withTimeout(model, ms))`. Each attempt then gets its own limit. Give the wrapped model to the agent in place of the plain one.
+
+The tutorial builds these wrappers, and one that falls back to a second model, in [chapter 10](../../../tutorial/ch-10/).
 
 ## Retry a step in the loop
 
-A step can decide for itself what a failure means. With `optin: '$error'` its route also runs when the step threw, and can send the run around again:
+A step can decide for itself what a failure means. With `optin: '$error'` its route also runs when the step threw, and can send the run around again.
+
+The sample is from [Error handling](../../../concepts/error-handling/), where it is the second of several ways to handle an error. It uses a function `flaky(2)` that throws on its first two calls, and a state with the fields `result` and `tries`:
+
+<Snippet file="examples/concepts/error-handling/levels.ts" region="shared" title="levels.ts" />
 
 <Snippet file="examples/concepts/error-handling/levels.ts" region="route" title="levels.ts" />
+
+<Output file="examples/concepts/error-handling/route.out.txt" />
 
 Use this when the retry needs logic: a limit that depends on the state, a different path after the second failure, a cheaper model for the last try.
 
@@ -55,13 +71,17 @@ Remember that the failed attempt's update is not applied. Count attempts in a st
 
 When a step throws and nothing in the loop handles it, the run ends with `$error`. With a session store, nothing is lost: the session is saved as paused at the step that failed. Running the session again runs that step again.
 
-So the caller can retry the turn:
+So the caller can retry the turn. The sample starts with the options of the function, and two sets of error names. `Agent` is the type of what `createAgent` returns.
+
+<Snippet file="examples/guides/production/retry-and-recovery/retry-turn.ts" region="setup" title="retry-turn.ts" />
 
 <Snippet file="examples/guides/production/retry-and-recovery/retry-turn.ts" region="retry-turn" title="retry-turn.ts" />
 
+The output below comes from a test agent with two steps, `prepare` and `send`, on a session store. `send` fails twice with "the mail server is down". The turn was run with `runTurn(agent, { log: ['request received'] }, { sessionId: 's1', requestId: 'mail-1', onRetry })`, where `onRetry` prints the "attempt" lines:
+
 <Output file="examples/guides/production/retry-and-recovery/retry-turn.out.txt" />
 
-The sample agent has two steps, and the second failed twice. Read the last line: `prepare` ran once. Each retry continued at `send`, the step that had failed.
+Read the last line: `prepare` ran once. Each retry continued at `send`, the step that had failed.
 
 Two things make this safe.
 
@@ -81,15 +101,22 @@ A retried step runs again from its first line. If the step sent a mail and then 
 
 Make such a step small, so that its one effect is the last thing it does. Or give the outside system an idempotency key that you keep in the state.
 
-### What not to retry
+### What not to retry, and what to wait for
+
+Do not retry:
 
 - **`SessionPendingInterruptError`.** The session waits for a person. Answer the question.
 - **A rejected run.** A promise that rejects means a mistake in the loop definition, such as an unknown signal. Fix the code.
-- **`SessionBusyError`.** This is worth a retry, but it is not a failure of the turn: another process is working on the session. Wait and ask again. With the same `requestId` you then get that process's result.
+
+Wait, then try again. These are not failures of the turn:
+
+- **`SessionBusyError`.** Another process is working on the session. With the same `requestId` you then get that process's result.
+- **`LeaseExpiredError`.** This process was too slow and lost the session to another one. Its work was not saved.
+- **`SessionInFlightError`.** This process already runs the session. `agent.run` throws this error; it is not in the outcome, so `runTurn` lets it through to its caller.
 
 ## After a crash
 
-A retry needs something that is still alive to do it. When the process itself dies, that is the sender of the request, a queue, or a job of your own. With `checkpoint: 'step'` the turn then continues at the step that was running, not at the start.
+A retry needs something that is still alive to do it. When the process itself dies, that is the sender of the request, a queue, or a job of your own. With `checkpoint: 'step'` in the options of `createAgent`, the turn then continues at the step that was running, not at the start. See [Recover runs after a crash](../recover-after-a-crash/).
 
 ## A checklist
 
@@ -101,6 +128,7 @@ A retry needs something that is still alive to do it. When the process itself di
 ## Related pages
 
 - [Error handling](../../../concepts/error-handling/)
+- [Switching & fallback providers](../../providers/switching-and-fallback/)
 - [Idempotent requests](../idempotent-requests/)
 - [Recover runs after a crash](../recover-after-a-crash/)
 - [Cancel & time out LLM calls](../../providers/cancel-and-timeout/)

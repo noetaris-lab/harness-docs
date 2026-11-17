@@ -1,9 +1,10 @@
+// #region config
 import { defineConfig } from '@noetaris/harness-cli';
-import { createOrders, schema } from '../record-and-playback/recording.ts';
 import { LocalFileTraceStore } from '@noetaris/harness-recorder';
 import { LocalFileSessionStore } from '@noetaris/harness-store';
+// Your agent's file.
+import { createOrders, schema } from '../record-and-playback/recording.ts';
 
-// #region config
 // A function, so that it can read the environment when a command starts.
 export default defineConfig(() => {
   const dir = process.env.ORDERS_DATA_DIR;

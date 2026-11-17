@@ -1,3 +1,4 @@
+// #region header
 import { MockOllama } from '@noetaris/harness-ollama';
 import { MockObserver } from '@noetaris/harness-testing';
 import type { LLM, LLMResponse } from '@noetaris/harness-types';
@@ -6,6 +7,7 @@ import { createTriageAgent } from './triage.ts';
 
 const noMail = async () => {};
 const input = { email: 'an@example.com', message: 'When do you open?' };
+// #endregion header
 
 // #region response
 /** A complete model response with the given text. */

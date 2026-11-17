@@ -4,7 +4,7 @@ import { InMemorySessionStore } from '@noetaris/harness-store';
 import { afterEach, expect, test } from 'vitest';
 import { saveOutput } from '../../../_shared/capture.ts';
 import { say, scripted } from '../../../_shared/scripted.ts';
-import { createHttpServer } from './server.ts';
+import { createHttpServer, serve } from './server.ts';
 
 let server: (Server & { stopRuns(): void }) | undefined;
 afterEach(() => new Promise<void>((done) => (server ? (server.closeAllConnections(), server.close(() => done())) : done())));
@@ -114,4 +114,48 @@ test('stopRuns stops a turn in progress, and the next request continues it', asy
   expect((await call('GET', '/sessions/s6')).body.phase).toBe('paused');
   const retried = await call('POST', '/sessions/s6/messages', { text: 'When do you open?' }, { 'idempotency-key': 'msg-1' });
   expect(retried.body).toEqual({ status: 'answered', answer: 'We open at nine.' });
+});
+
+test('a second request for a session that this process already runs gets 409 busy', async () => {
+  const { base, call } = await start(scripted([say('We open at nine.')], { latencyMs: 200 }));
+
+  const first = call('POST', '/sessions/s7/messages', { text: 'When do you open?' });
+  await new Promise((done) => setTimeout(done, 50));
+  const second = await call('POST', '/sessions/s7/messages', { text: 'Hello?' });
+  const stream = await fetch(`${base}/sessions/s7/stream`, { method: 'POST', body: JSON.stringify({ text: 'Hello?' }) });
+
+  expect(second).toEqual({ status: 409, body: { status: 'busy' } });
+  // The stream endpoint answers with a status code too: no event stream was started.
+  expect(stream.status).toBe(409);
+  expect(await stream.json()).toEqual({ status: 'busy' });
+  expect((await first).status).toBe(200);
+});
+
+test('a repeated stream request with the same idempotency key runs once', async () => {
+  const { base, model } = await start();
+  const post = () =>
+    fetch(`${base}/sessions/s8/stream`, { method: 'POST', headers: { 'idempotency-key': 'msg-1' }, body: JSON.stringify({ text: 'When do you open?' }) }).then((response) => response.text());
+
+  await post();
+  const repeat = await post();
+
+  expect(repeat).toBe('event: result\ndata: {"status":"answered","answer":"We open at nine."}\n\n');
+  expect(model.lastMessages).toHaveLength(1);
+});
+
+test('serve listens on a port, and stops the runs on SIGTERM', async () => {
+  const before = process.listeners('SIGTERM');
+  server = serve(scripted([say('We open at nine.')], { latencyMs: 300 }), new InMemorySessionStore(), 0);
+  await new Promise<void>((done) => server!.once('listening', done));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const onSigterm = process.listeners('SIGTERM').find((listener) => !before.includes(listener))!;
+  process.removeListener('SIGTERM', onSigterm);
+
+  const slow = fetch(`${base}/sessions/s9/messages`, { method: 'POST', body: JSON.stringify({ text: 'When do you open?' }) });
+  await new Promise((done) => setTimeout(done, 50));
+  // What the process does when it gets the signal.
+  (onSigterm as () => void)();
+
+  expect((await slow).status).toBe(503);
+  expect(server.listening).toBe(false);
 });

@@ -10,7 +10,11 @@ This guide shows how to use Anthropic's Claude models as the model of an agent. 
 
 ## Install
 
+<Snippet file="examples/getting-started/install.sh" region="core" title="" />
+
 <Snippet file="examples/getting-started/install.sh" region="anthropic" title="" />
+
+The first command installs the harness and the shared types, `@noetaris/harness` and `@noetaris/harness-types`. Skip it when you have them already. The second installs the adapter.
 
 The adapter reads the key from the environment variable `ANTHROPIC_API_KEY`.
 
@@ -26,7 +30,13 @@ Nothing in the agent names the provider. The model is one value:
 
 <Snippet file="examples/guides/providers/assistant.ts" region="agent" title="assistant.ts" />
 
-Pass `createModel('<model name>')` to `createAssistant`. To switch providers later, you change that one call.
+The agent has one step, and that step calls `ctx.model.invoke`. `createAssistant` takes any `LLM`.
+
+To run it, start a run with one user message and read the last message of the final state:
+
+<Snippet file="examples/guides/providers/assistant.ts" region="ask" title="assistant.ts" />
+
+Call `ask(createModel('<model name>'), 'What is a harness?')`. To switch providers later, you change only `createModel`.
 
 ## Options
 
@@ -47,6 +57,8 @@ The second argument of `new Claude` sets how the adapter calls the API:
 
 ### Extended thinking
 
+With `thinking`, a model that supports it reasons before it answers. `budgetTokens` is how many tokens it may use to think. The budget counts toward `maxTokens`, so set `maxTokens` higher than the budget:
+
 <Snippet file="examples/guides/providers/anthropic/setup.ts" region="thinking" title="setup.ts" />
 
 ## Prompt caching
@@ -56,37 +68,38 @@ Anthropic caches only where a request asks for it. You have two ways to ask, and
 - **`cachePoint: true`** on a content block, in the system prompt or in a user message. Use it at the end of the part that never changes.
 - **`autoCache: true`** on the adapter. It marks the end of every request, so a growing conversation is cached as it grows.
 
-Three rules of Anthropic apply. The adapter checks them before it sends anything, and throws a clear error:
+Four rules of Anthropic apply. The adapter checks the first three before it sends anything, and throws a clear error:
 
 | Rule | If you break it |
 |---|---|
 | At most 4 cache marks in one request. `autoCache` uses one of them. | `Too many cache points for Anthropic: …` from `invoke` |
-| A longer lifetime must come before a shorter one. `autoCache` is always last. | `Invalid cacheTtl for Anthropic: …` from the constructor, for `points: '5m'` with `auto: '1h'` |
+| A longer lifetime must come before a shorter one. `autoCache` is always last. | `Invalid cacheTtl for Anthropic: …` from the constructor, for `autoCache: true` with `points: '5m'` and `auto: '1h'` |
+| With `autoCache` and two different lifetimes, no `cachePoint` on the last block of the request. `autoCache` marks that block itself. | `Cache point on the last block conflicts with autoCache for Anthropic: …` from `invoke` |
 | A mark finds an older entry only within the 20 blocks before it. | No error. The cache is missed. Add a `cachePoint` part-way through a long turn. |
 
-A good setting for an agent is `{ autoCache: true, cacheTtl: { points: '1h', auto: '5m' } }`, with one `cachePoint` at the end of the system prompt.
+A good setting for an agent is `{ autoCache: true, cacheTtl: { points: '1h', auto: '5m' } }`, with one `cachePoint` at the end of the system prompt. With this setting, do not also mark the block that ends the request, for example the end of the newest user message: the third rule applies. `autoCache` already caches up to there.
 
 The response's `usage` always has `cacheReadTokens` and `cacheWriteTokens`, and `cacheWriteTokensByTtl` splits the written part into `'5m'` and `'1h'`.
 
 ## Images
 
-A user message can carry images as content blocks. Anthropic accepts `image/jpeg`, `image/png`, `image/gif` and `image/webp`. Any other type is refused before the request is sent:
+A user message can carry images as content blocks. [Image input](../image-input/) shows the block format. Anthropic accepts `image/jpeg`, `image/png`, `image/gif` and `image/webp`. Any other type is refused before the request is sent:
 
 `Unsupported image media type "image/bmp" for Anthropic. Supported: image/jpeg, image/png, image/gif, image/webp.`
 
 ## Cancel a call
 
-Pass a signal with the call: `ctx.model.invoke(messages, { signal: ctx.signal })`. When the signal aborts, the adapter closes the request and `invoke` rejects with the signal's reason.
+Pass a signal with the call: `ctx.model.invoke(messages, { signal: ctx.signal })`. When the signal aborts, the adapter closes the request and `invoke` rejects with the signal's reason. [Cancel & time out LLM calls](../cancel-and-timeout/) shows time limits and how to stop a run.
 
 ## Test with the mock
 
-`MockClaude` takes the place of `Claude` in tests. It returns the responses you give it, in order, and needs no key:
+`MockClaude` takes the place of `Claude` in tests. It returns the responses you give it, in order, and needs no key. `ask` is the helper from "Use it in an agent":
 
 <Snippet file="examples/guides/providers/anthropic/setup.ts" region="mock" title="setup.ts" />
 
 <Output file="examples/guides/providers/anthropic/mock.out.txt" />
 
-The mock also records `lastMessages` and `lastOptions`, so a test can check what a step sent.
+The mock also records `lastMessages` and `lastOptions`, so a test can check what a step sent. [Mock providers & observers](../../testing/mock-providers-and-observers/) shows more.
 
 :::note
 The cache behaviour on this page comes from the adapter's source and its own tests. The samples of these docs were not run against Anthropic's API.
@@ -94,6 +107,9 @@ The cache behaviour on this page comes from the adapter's source and its own tes
 
 ## Related pages
 
-- [Prompt caching](../prompt-caching/)
+- [Prompt caching (guide)](../prompt-caching/)
+- [Image input](../image-input/)
+- [Cancel & time out LLM calls](../cancel-and-timeout/)
 - [Switching & fallback providers](../switching-and-fallback/)
+- [Mock providers & observers](../../testing/mock-providers-and-observers/)
 - [Provider capabilities](../../../reference/provider-capabilities/)

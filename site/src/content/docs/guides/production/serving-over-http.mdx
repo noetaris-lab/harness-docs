@@ -17,7 +17,29 @@ This guide shows how to offer an agent as an HTTP service. The sample uses Node'
 | `GET /sessions/:id` | Tells where the session stands | `agent.status` |
 | `POST /sessions/:id/stream` | A turn with progress events | `agent.run` with `listeners` |
 
-The session id is in the URL. The client chooses it, or your API hands one out. Use a session store, so that a session lives longer than one request.
+The session id is in the URL. The client chooses it, or your API hands one out. Use a [session store](../../persistence/choosing-a-store/), so that a session lives longer than one request.
+
+## The agent
+
+The service is two files. The first one is the agent: a small support agent with one step. A message that mentions a refund needs a person's approval, asked with `ctx.interrupt` under the id `refund`. The step emits a `progress` event, and the loop ends with the signal `answered`.
+
+<Snippet file="examples/guides/production/serving-over-http/agent.ts" title="agent.ts" />
+
+## The frame of the server
+
+The second file is the server. It starts with the imports, two types, and two helpers to read and write JSON:
+
+<Snippet file="examples/guides/production/serving-over-http/server.ts" region="setup" title="server.ts" />
+
+`createHttpServer` creates the agent and the server. It takes the session id and the action from the URL. `settle` waits for a run and keeps it in `running` meanwhile, which the [shutdown](#shut-down-cleanly) needs.
+
+<Snippet file="examples/guides/production/serving-over-http/server.ts" region="frame-start" title="server.ts" />
+
+After the handlers, the function ends like this:
+
+<Snippet file="examples/guides/production/serving-over-http/server.ts" region="frame-end" title="server.ts" />
+
+The sections below fill in the handlers, and explain `toResponse`, the `catch` and `stopRuns`.
 
 ## One turn per request
 
@@ -27,11 +49,13 @@ The handler sends only the new message. The store has the rest of the conversati
 
 The header `Idempotency-Key` becomes the `requestId`. A client that sends the same request again, after a timeout for example, gets the answer of the first time, and the agent does not work twice.
 
+Two requests and their answers, as status code and body:
+
 <Output file="examples/guides/production/serving-over-http/turn.out.txt" />
 
 ## A status code for each outcome
 
-`agent.run` resolves also when something went wrong, so the handler reads the outcome and chooses the answer:
+`agent.run` resolves also when a step or the store failed, so the handler reads the outcome and chooses the answer. `toResponse` stands above `createHttpServer` in the file:
 
 <Snippet file="examples/guides/production/serving-over-http/server.ts" region="outcome" title="server.ts" />
 
@@ -40,9 +64,12 @@ The header `Idempotency-Key` becomes the `requestId`. A client that sends the sa
 | The loop's own end signal | `200` | Show the answer. |
 | `$interrupt` | `202` | Show the questions, and post an answer. |
 | `$error` with `SessionPendingInterruptError` | `409` | Answer the open question first. |
-| `$error` with `SessionBusyError` | `409` | Try again shortly. |
+| `$error` with `SessionBusyError` or `LeaseExpiredError` | `409` | Try again shortly. |
+| `SessionInFlightError`, thrown by `agent.run` or `agent.resume` | `409` | Try again shortly. |
 | `$error` from a step | `502` | Try again. The session is saved. |
-| A stop | `503` | Try again. The turn continues. |
+| A stop: the signal is `null`, or `$error` with `AbortError` | `503` | Try again. The turn continues. |
+
+One case does not come as an outcome. When this process already runs a turn on the session, `agent.run` and `agent.resume` throw `SessionInFlightError` at once. A double click or a client retry during a slow turn does this. The `catch` at the end of the server turns it into `409`, the same answer as for a session that is busy in another process.
 
 Send a `requestId` with every request you may repeat. Then "try again" is always safe.
 
@@ -76,17 +103,21 @@ A turn can take a while. Server-sent events let the client show what happens. Th
 
 <Output file="examples/guides/production/serving-over-http/stream.out.txt" title="Response body" />
 
-When the client closes the connection, the handler stops the run. A stopped run is saved, so nothing is lost if the client comes back.
+The handler starts the run before it sends the header. So a session that is busy in this process still gets a plain `409`, not a broken stream.
+
+When the client closes the connection, the handler stops the run. A stopped run is saved, so nothing is lost if the client comes back. It sends the same `Idempotency-Key` again, and the turn continues without adding the message a second time.
 
 ## Shut down cleanly
 
-When the service is asked to stop, do not kill runs in the middle. Keep track of the runs in progress, and stop them:
+When the service is asked to stop, do not kill runs in the middle. `settle` keeps track of the runs in progress, and `stopRuns` stops them. Both are in the frame above.
 
-<Snippet file="examples/guides/production/serving-over-http/server.ts" region="track" title="server.ts" />
+Call `stopRuns()` when the process gets `SIGTERM`, then close the server:
 
-<Snippet file="examples/guides/production/serving-over-http/server.ts" region="shutdown" title="server.ts" />
+<Snippet file="examples/guides/production/serving-over-http/server.ts" region="serve" title="server.ts" />
 
-Call `stopRuns()` when the process gets `SIGTERM`, then close the server. Each stopped run is saved as paused. The client gets `503`, sends the request again, and another instance continues the turn.
+Each stopped run is saved as paused. The client gets `503`, sends the request again, and another instance continues the turn.
+
+Start the service with a model and a store, for example `serve(model, new LocalFileSessionStore({ dir: './sessions' }), 3000)`. The model is an object of a provider package; see the provider guides, such as [Anthropic](../../providers/anthropic/) or [Ollama](../../providers/ollama/).
 
 ## Before production
 
@@ -97,6 +128,7 @@ Call `stopRuns()` when the process gets `SIGTERM`, then close the server. Each s
 
 ## Related pages
 
+- [Choosing a store](../../persistence/choosing-a-store/)
 - [Interrupts & replay](../../../concepts/interrupts-and-replay/)
 - [Idempotent requests](../idempotent-requests/)
 - [Running in a cluster](../running-in-a-cluster/)

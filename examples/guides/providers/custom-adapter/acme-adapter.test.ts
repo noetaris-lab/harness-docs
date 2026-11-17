@@ -1,3 +1,4 @@
+// #region server
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { MockObserver } from '@noetaris/harness-testing';
@@ -28,6 +29,7 @@ beforeAll(async () => {
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 afterAll(() => new Promise((done) => (server.closeAllConnections(), server.close(done))));
+// #endregion server
 
 // #region contract-tests
 test('translates the request and the response', async () => {

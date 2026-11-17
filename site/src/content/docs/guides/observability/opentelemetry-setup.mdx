@@ -22,7 +22,9 @@ For what an observer is, read [Observers, events & lifecycle](../../../concepts/
 
 ## 2. Set up telemetry once
 
-<Snippet file="examples/guides/observability/opentelemetry-setup/telemetry.ts" region="setup" title="telemetry.ts" />
+This is the whole file. The imports show which package each name comes from:
+
+<Snippet file="examples/guides/observability/opentelemetry-setup/telemetry.ts" title="telemetry.ts" />
 
 The function does three things:
 
@@ -30,15 +32,17 @@ The function does three things:
 - **Metrics.** A meter provider with a reader that sends metrics every 60 seconds.
 - **The observer.** `createOtelObserver` takes your tracer. With `meterProvider` it also records metrics. With the `genai()` extension it also describes model calls and tool calls.
 
-The exporters send to `http://localhost:4318` by default. Set the standard environment variable `OTEL_EXPORTER_OTLP_ENDPOINT` to send somewhere else.
+The exporters send to `http://localhost:4318` by default. So you need something that receives OTLP over HTTP on that address, for example an OpenTelemetry Collector or Jaeger. Set the standard environment variable `OTEL_EXPORTER_OTLP_ENDPOINT` to send somewhere else.
 
-Call `startTelemetry` once, when the process starts. Call `shutdown()` before the process ends, or the last spans are lost.
+No endpoint yet? Pass `spanProcessor: new SimpleSpanProcessor(new ConsoleSpanExporter())` to `startTelemetry`. Both classes are exports of `@opentelemetry/sdk-trace-node`, and the spans are then printed to the console.
 
 ## 3. Give the observer to your runs
 
-<Snippet file="examples/guides/observability/opentelemetry-setup/telemetry.test.ts" region="use" title="app.ts" />
+Call `startTelemetry` once, when the process starts. Pass `telemetry.observer` with each run. Call `shutdown()` before the process ends, or the last spans are lost.
 
-One observer serves every run of every agent. A run without the observer is not recorded, and works the same.
+<Snippet file="examples/guides/observability/opentelemetry-setup/app.ts" title="app.ts" />
+
+`agent` is any agent you made with `createAgent`, and `input` is its input. One observer serves every run of every agent. A run without the observer is not recorded, and works the same.
 
 ## What you get
 
@@ -91,3 +95,10 @@ Prompts, answers, tool arguments and tool results are **not** recorded by defaul
 | No `execute_tool` spans | Are the tools run with `runTool`? |
 | No metrics | Is `meterProvider` given to `createOtelObserver`? Metrics arrive once per interval, not at once. |
 | A sub agent in a trace of its own | Is a context manager registered? |
+
+## Related pages
+
+- [Telemetry reference](../../../reference/telemetry/): every span, attribute and metric name.
+- [GenAI semantic conventions](../genai-conventions/): what the extension records, and how to record content.
+- [Traces across pauses & sub agents](../traces-across-pauses/)
+- [Measuring cache hits & cost](../cache-hits-and-cost/)

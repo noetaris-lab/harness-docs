@@ -7,9 +7,6 @@ import { cacheHitRate, cost, createUsageMeter, type Prices } from './usage-meter
 
 const telemetry = startTestTelemetry('support');
 
-// Prices made up for this sample. Use your provider's real price list.
-const EXAMPLE_PRICES: Prices = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 };
-
 /** Three calls with a long shared prefix: the first writes the cache, the next two read it. */
 const threeCalls = () =>
   scripted([
@@ -19,16 +16,22 @@ const threeCalls = () =>
   ]);
 
 test('the meter adds up tokens, and gives the hit rate and the cost', async () => {
-  const meter = createUsageMeter();
   const assistant = createAssistant(threeCalls());
 
   // #region use
+  const meter = createUsageMeter();
   for (const question of ['first', 'second', 'third']) {
     await assistant.run({ messages: [{ role: 'user', content: question }] }, { observer: meter.observer });
   }
+  // The key is the model id. The sample uses a mock model, whose id is "mock".
   const usage = meter.usage().get('mock')!;
-  const money = cost(usage, EXAMPLE_PRICES);
   // #endregion use
+
+  // #region cost-use
+  // Prices for one million tokens, made up for this sample. Use your provider's real price list.
+  const EXAMPLE_PRICES: Prices = { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 };
+  const money = cost(usage, EXAMPLE_PRICES);
+  // #endregion cost-use
 
   const lines = [
     `calls:        ${usage.calls}`,

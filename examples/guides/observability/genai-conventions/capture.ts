@@ -1,8 +1,10 @@
 import { createAgent, createHarness, field, required } from '@noetaris/harness';
+import { runTool, type LLM, type Message, type Tool } from '@noetaris/harness-types';
+// #region observer-imports
 import { createOtelObserver } from '@noetaris/harness-otel';
 import { genai } from '@noetaris/harness-otel-genai';
-import { runTool, type LLM, type Message, type Tool } from '@noetaris/harness-types';
 import type { Tracer } from '@opentelemetry/api';
+// #endregion observer-imports
 
 const lookUpOrder: Tool = {
   name: 'look_up_order',
@@ -10,13 +12,15 @@ const lookUpOrder: Tool = {
   inputSchema: { type: 'object', properties: { orderId: { type: 'string' } }, required: ['orderId'] },
 };
 
-function lookUp(failure?: Error) {
-  if (failure) throw failure;
-  return { orderId: 'A-17', state: 'shipped' };
-}
-
 /** A one-step agent: it asks the model, and runs the tool calls the model asks for. */
 export function createOrderAgent(model: LLM, options: { captureToolIO: boolean; failTool?: Error }) {
+  // The tool's own function.
+  const lookUp = async () => {
+    if (options.failTool) throw options.failTool;
+    return { orderId: 'A-17', state: 'shipped' };
+  };
+  const captureToolIO = options.captureToolIO;
+
   const harness = createHarness<{ model: LLM }>()({
     messages: field<Message[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }),
     results: field<string[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }),
@@ -32,9 +36,7 @@ export function createOrderAgent(model: LLM, options: { captureToolIO: boolean; 
             for (const call of response.toolCalls) {
               // #region tool-capture
               // The tool's side of the switch: put the arguments and the result on its events.
-              const result = await runTool(ctx, call, async () => lookUp(options.failTool), {
-                captureIO: options.captureToolIO,
-              });
+              const result = await runTool(ctx, call, lookUp, { captureIO: captureToolIO });
               // #endregion tool-capture
               results.push(JSON.stringify(result));
             }

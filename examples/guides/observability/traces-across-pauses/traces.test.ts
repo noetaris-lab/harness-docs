@@ -25,11 +25,11 @@ function describeRoot(span: ReadableSpan, name: (traceId: string) => string): st
 const roots = (spans: ReadableSpan[]) => spans.filter((span) => span.name.startsWith('invoke_agent'));
 
 test('each run of a session is its own trace, linked to the run before it', async () => {
+  // #region session
   const store = new InMemorySessionStore();
   const writer = createWriter(store);
   const observer = telemetry.observer;
 
-  // #region session
   // Run 1 pauses on the question. Run 2 answers it. Run 3 is a new turn.
   await writer.run({ topic: 'tea' }, { sessionId: 'article-1', requestId: 'req-1', observer });
   await writer.resume(true, 'article-1', 'publish', { observer });

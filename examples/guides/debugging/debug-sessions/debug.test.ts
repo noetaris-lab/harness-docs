@@ -1,7 +1,8 @@
-import { InMemorySessionStore } from '@noetaris/harness-store';
-import type { DebugStop } from '@noetaris/harness';
 import { expect, test } from 'vitest';
 import { saveOutput } from '../../../_shared/capture.ts';
+// #region helpers
+import type { DebugStop } from '@noetaris/harness';
+import { InMemorySessionStore } from '@noetaris/harness-store';
 import { createReviewAgent } from './review-agent.ts';
 
 /** The state as text, without the framework's own keys, which start with $. */
@@ -15,12 +16,13 @@ function show(stop: DebugStop): string {
   if (stop.kind === 'interrupt') return `interrupt  ${JSON.stringify(stop.prompt)}`;
   return `step       reason=${stop.reason} last=${stop.last?.name ?? '-'} next=${stop.next} state=${state}`;
 }
+// #endregion helpers
 
 test('step through a run, one step at a time', async () => {
+  // #region step
   const agent = createReviewAgent(new InMemorySessionStore());
   const lines: string[] = [];
 
-  // #region step
   const dbg = agent.debug({ income: 80_000 }, { sessionId: 'app-1' });
 
   let stop = await dbg.current; // held before the first step

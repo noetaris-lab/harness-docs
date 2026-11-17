@@ -7,7 +7,17 @@ import Snippet from '../../../../components/Snippet.astro';
 
 Tests of an agent should be fast, free and the same on every run. A real model is none of these. This guide shows the two test doubles that replace it: a mock model that answers from a script, and a mock observer that records what a run did.
 
-The samples use the support agent from [Unit-test steps & routes](../unit-test-steps-and-routes/).
+The mock models are part of the adapter packages. The mock observer needs one more package:
+
+<Snippet file="examples/guides/testing/commands.sh" region="install-testing" title="" />
+
+The samples use the support agent from [Unit-test steps & routes](../unit-test-steps-and-routes/), where its whole file is shown. `createTriageAgent` takes the model, a function that sends mail, and a session store if you want one:
+
+<Snippet file="examples/guides/testing/triage.ts" region="agent" title="triage.ts" />
+
+The test file starts with its imports, a mail function that does nothing, and the input of the runs:
+
+<Snippet file="examples/guides/testing/mocks-and-observers.test.ts" region="header" title="triage.test.ts" />
 
 ## A mock model
 
@@ -28,7 +38,7 @@ A mock takes the responses it should give. A response is the full object a real 
 
 Because the mock reports events, an observer sees a mocked run as it sees a real one. Token counts come from the `usage` you put in each response.
 
-To make the model ask for a tool, give a response with `toolCalls` and the stop reason `tool_use`.
+To make the model ask for a tool, give a response with `toolCalls` and the stop reason `tool_use`. `LLM` and `LLMResponse` are types of `@noetaris/harness-types`.
 
 ### A model that fails
 
@@ -66,7 +76,7 @@ Inside a fork, pass the branch path: `settled(['web'])` returns the steps of tha
 
 <Snippet file="examples/guides/testing/mocks-and-observers.test.ts" region="observer-interrupt" title="triage.test.ts" />
 
-`observer.calls` has a list for each hook: `onRunStart`, `onRunEnd`, `onStepStart`, `onStepEnd`, `onStepError`, `onInterrupt`, `onEvent` and `onStepSettled`. Each entry holds the `ctx` and the event of that call. `reset()` empties all lists, when one observer serves several runs in a test.
+`observer.calls` has a list for each hook: `onRunStart`, `onRunEnd`, `onStepStart`, `onStepEnd`, `onStepError`, `onInterrupt`, `onEvent` and `onStepSettled`. Each entry holds the `ctx` and, for hooks that have one, the `event` of that call. An `onEvent` entry holds `ctx`, `name` and `payload`. `reset()` empties all lists, when one observer serves several runs in a test.
 
 ## What to assert
 
@@ -76,3 +86,11 @@ Inside a fork, pass the branch path: `settled(['web'])` returns the steps of tha
 - **Do not assert a mock's words as if they were a model's.** A script proves your code handles that answer. It does not prove a model gives it.
 
 For the last point you need a real model now and then. [End-to-end tests](../end-to-end-tests/) shows how to keep such a test out of the normal run.
+
+## Related pages
+
+- [Unit-test steps & routes](../unit-test-steps-and-routes/)
+- [End-to-end tests](../end-to-end-tests/)
+- [Write a custom observer](../../observability/custom-observer/): the hooks that `MockObserver` records.
+- [The tool loop](../../tools/tool-loop/): the agent shape that scripted tool calls drive.
+- [Tutorial: Writing tests](../../../tutorial/ch-11/)

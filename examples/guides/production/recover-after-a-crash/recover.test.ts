@@ -9,7 +9,7 @@ import { findUnfinishedSessions, recoverSession } from './recover.ts';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** A three-step job. With `dies`, the second step never returns: the process "died" there. */
-function jobOn(store: SessionStore, instanceId: string, options: { dies?: boolean; fails?: { left: number } } = {}) {
+function jobOn(store: SessionStore, instanceId: string, options: { dies?: boolean; fails?: { left: number }; slowMs?: number } = {}) {
   const harness = createHarness()({ done: field<string[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }) })
     .store({ session: store })
     .loop((l) =>
@@ -17,8 +17,9 @@ function jobOn(store: SessionStore, instanceId: string, options: { dies?: boolea
         .start()
         .step('fetch', { run: () => ({ done: [`fetch by ${instanceId}`] }) })
         .step('process', {
-          run: () => {
+          run: async () => {
             if (options.dies) return new Promise<never>(() => {});
+            if (options.slowMs) await wait(options.slowMs);
             if (options.fails && options.fails.left-- > 0) throw new Error('disk full');
             return { done: [`process by ${instanceId}`] };
           },
@@ -62,6 +63,27 @@ test('a session that ended on an error is tried again, and one that waits for a 
   expect(await recoverSession(failing, 'job-2')).toBe('failed again: disk full');
   expect(await recoverSession(failing, 'job-2')).toBe('continued, ended with done');
   expect(await recoverSession(failing, 'never-started')).toBe('nothing to do (fresh)');
+});
+
+test('a session that this process itself is running is left alone, without an exception', async () => {
+  const store = new ClaimingMemoryStore();
+  const job = jobOn(store, 'process-1', { dies: true });
+  void job.run({}, { sessionId: 'job-3' });
+  await wait(20);
+
+  // The job runs in the same process, on the same agent: the session has a checkpoint and is in flight.
+  expect(await recoverSession(job, 'job-3')).toBe('still owned by this process');
+});
+
+test('a session that another process takes over during the recovery is not counted as a failure', async () => {
+  const store = new ClaimingMemoryStore();
+  await jobOn(store, 'process-1', { fails: { left: 1 } }).run({}, { sessionId: 'job-4' });
+
+  // The sweeper's step outlives its claim of 60 ms, and another process takes the session.
+  const slow = recoverSession(jobOn(store, 'sweeper', { slowMs: 150 }), 'job-4');
+  await wait(90);
+  expect(await recoverSession(jobOn(store, 'process-2'), 'job-4')).toBe('continued, ended with done');
+  expect(await slow).toBe('taken over by another process');
 });
 
 // Needs a PostgreSQL database: PG_URL=postgres://user:password@host:port/database

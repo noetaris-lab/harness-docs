@@ -1,23 +1,32 @@
+// #region setup
+import { MockOllama } from '@noetaris/harness-ollama';
 import { InMemorySessionStore } from '@noetaris/harness-store';
+import type { LLMResponse } from '@noetaris/harness-types';
 import { expect, test, vi } from 'vitest';
 import { pickModel } from '../../_shared/pick-model.ts';
-import { say, scripted } from '../../_shared/scripted.ts';
 import { createTriageAgent } from './triage.ts';
 
-// #region setup
+/** A complete model response with the given text. */
+const text = (value: string): LLMResponse => ({
+  text: value,
+  toolCalls: [],
+  stopReason: 'end',
+  usage: { inputTokens: 10, outputTokens: 5 },
+});
+
 /** The whole agent with a mock model, a real store, and a mail function that only records. */
-function setup(responses: Parameters<typeof scripted>[0]) {
+function setup(responses: LLMResponse[]) {
   const mails: Array<{ to: string; text: string }> = [];
   const sendMail = vi.fn(async (to: string, text: string) => void mails.push({ to, text }));
   const store = new InMemorySessionStore();
-  const agent = createTriageAgent(scripted(responses), sendMail, store);
+  const agent = createTriageAgent(new MockOllama(responses), sendMail, store);
   return { agent, store, mails, sendMail };
 }
 // #endregion setup
 
 // #region happy
 test('a question is answered and mailed', async () => {
-  const { agent, mails } = setup([say('question'), say('We open at nine.')]);
+  const { agent, mails } = setup([text('question'), text('We open at nine.')]);
 
   const outcome = await agent.run({ email: 'an@example.com', message: 'When do you open?' }, { sessionId: 'ticket-1' });
 
@@ -29,7 +38,7 @@ test('a question is answered and mailed', async () => {
 
 // #region pause
 test('a refund waits for a person, and nothing is mailed until the answer', async () => {
-  const { agent, mails } = setup([say('refund')]);
+  const { agent, mails } = setup([text('refund')]);
 
   const paused = await agent.run({ email: 'an@example.com', message: 'Money back, please.' }, { sessionId: 'ticket-2' });
   expect(paused.signal).toBe('$interrupt');
@@ -44,7 +53,7 @@ test('a refund waits for a person, and nothing is mailed until the answer', asyn
 
 // #region failure
 test('a mail failure pauses the session, and a second try sends once', async () => {
-  const { agent, sendMail, mails } = setup([say('question'), say('We open at nine.')]);
+  const { agent, sendMail, mails } = setup([text('question'), text('We open at nine.')]);
   sendMail.mockRejectedValueOnce(new Error('mail server down'));
   const input = { email: 'an@example.com', message: 'When do you open?' };
 

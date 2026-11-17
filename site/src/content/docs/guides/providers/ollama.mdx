@@ -10,13 +10,19 @@ This guide shows how to use a model that runs on your own machine with [Ollama](
 
 ## Install
 
+<Snippet file="examples/getting-started/install.sh" region="core" title="" />
+
 <Snippet file="examples/getting-started/install.sh" region="ollama" title="" />
 
-The first command installs the adapter. The second downloads a model. The Ollama server itself must be installed and running.
+The first command installs the harness and the shared types, `@noetaris/harness` and `@noetaris/harness-types`. Skip it when you have them already.
+
+The second block installs the adapter and downloads a model. The Ollama server itself must be installed and running.
 
 ## Create the model
 
 <Snippet file="examples/guides/providers/ollama/setup.ts" region="create" title="setup.ts" />
+
+`new Ollama(model)` takes the name of a model that the server has. The result implements `LLM`, the interface your steps use.
 
 ## Use it in an agent
 
@@ -24,9 +30,17 @@ Nothing in the agent names the provider. The model is one value:
 
 <Snippet file="examples/guides/providers/assistant.ts" region="agent" title="assistant.ts" />
 
-Pass `createModel('qwen3:4b')` to `createAssistant`.
+The agent has one step, and that step calls `ctx.model.invoke`. `createAssistant` takes any `LLM`.
+
+To run it, start a run with one user message and read the last message of the final state:
+
+<Snippet file="examples/guides/providers/assistant.ts" region="ask" title="assistant.ts" />
+
+Call `ask(createModel('qwen3:4b'), 'What is a harness?')`. To switch providers later, you change only `createModel`.
 
 ## Options
+
+The second argument of `new Ollama` sets how the adapter calls the server:
 
 <Snippet file="examples/guides/providers/ollama/setup.ts" region="options" title="setup.ts" />
 
@@ -36,8 +50,8 @@ Pass `createModel('qwen3:4b')` to `createAssistant`.
 | `temperature` | Sampling temperature. | The model's default |
 | `maxTokens` | The most tokens the model may write in one call. | The model's default |
 | `topP`, `topK` | Top-p and top-k sampling. | The model's default |
-| `numCtx` | The size of the context window. Reported in `usage.contextWindowSize`. | none |
-| `keepAlive` | How long the server keeps the model loaded after a call: `'10m'`, `'1h'`, or a number of seconds. | The server's setting |
+| `numCtx` | The context window size that you tell the adapter. It is only reported in `usage.contextWindowSize`. It is not sent to Ollama and does not change the model's window, so set it to the value the server really uses. | none |
+| `keepAlive` | How long the server keeps the model loaded after a call: `'10m'`, `'1h'`, or a number of seconds. | A loaded model keeps its current time. A fresh load gets the server's default: 5 minutes, or `OLLAMA_KEEP_ALIVE`. |
 | `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. | `false` |
 
 ## Choose a model that fits the job
@@ -64,28 +78,38 @@ Ollama reports no cache counts. `usage.cacheReadTokens` and `usage.cacheWriteTok
 
 ## Images
 
+A user message can carry images as content blocks. [Image input](../image-input/) shows the block format.
+
 Ollama accepts `image/jpeg`, `image/png`, `image/webp` and `image/bmp`. Any other type is refused before the request is sent.
 
 Ollama takes the text of a message and its images as two separate lists. The position of an image between pieces of text is not kept.
 
 ## Common errors
 
-The adapter throws `OllamaApiError` when the server answers with an error. Its `status` is the HTTP status. When the server cannot be reached at all, the error comes from the network call.
+The adapter throws `OllamaApiError` when the server answers with an error. Its `status` is the HTTP status. When the server cannot be reached at all, the error comes from the network call. `OllamaApiError` is exported by `@noetaris/harness-ollama`, as the imports under "Create the model" show.
 
 <Snippet file="examples/guides/providers/ollama/setup.ts" region="errors" title="setup.ts" />
 
 ## Cancel a call
 
-Pass a signal with the call: `ctx.model.invoke(messages, { signal: ctx.signal })`. When the signal aborts, `invoke` rejects with the signal's reason.
+Pass a signal with the call: `ctx.model.invoke(messages, { signal: ctx.signal })`. When the signal aborts, `invoke` rejects with the signal's reason. [Cancel & time out LLM calls](../cancel-and-timeout/) shows time limits and how to stop a run.
 
 ## Test with the mock
+
+`MockOllama` takes the place of `Ollama` in tests. It returns the responses you give it, in order, and needs no server. `ask` is the helper from "Use it in an agent":
 
 <Snippet file="examples/guides/providers/ollama/setup.ts" region="mock" title="setup.ts" />
 
 <Output file="examples/guides/providers/ollama/mock.out.txt" />
 
+The mock also records `lastMessages` and `lastOptions`, so a test can check what a step sent. [Mock providers & observers](../../testing/mock-providers-and-observers/) shows more.
+
 ## Related pages
 
+- [Prompt caching (guide)](../prompt-caching/)
+- [Image input](../image-input/)
+- [Cancel & time out LLM calls](../cancel-and-timeout/)
 - [Switching & fallback providers](../switching-and-fallback/)
+- [Mock providers & observers](../../testing/mock-providers-and-observers/)
 - [End-to-end tests](../../testing/end-to-end-tests/)
 - [Provider capabilities](../../../reference/provider-capabilities/)

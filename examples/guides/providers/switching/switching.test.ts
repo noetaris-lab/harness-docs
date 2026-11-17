@@ -1,5 +1,6 @@
 import { MockClaude } from '@noetaris/harness-anthropic';
 import { MockOllama } from '@noetaris/harness-ollama';
+import type { LLM } from '@noetaris/harness-types';
 import { expect, test } from 'vitest';
 import { captureOutput, saveOutput } from '../../../_shared/capture.ts';
 import { say } from '../../../_shared/scripted.ts';
@@ -20,9 +21,16 @@ test('the same agent runs on models of two providers', async () => {
 test('the backup answers when the primary fails', async () => {
   const output = await captureOutput(async () => {
     // #region use-fallback
-    const model = withFallback(down, new MockOllama(say('Answer from the backup model.')), (error) =>
-      console.log(`primary failed: ${(error as Error).message}`),
-    );
+    // A primary that always fails, and a mock from `@noetaris/harness-ollama` as the backup.
+    const primary: LLM = { invoke: async () => Promise.reject(new Error('503 overloaded')) };
+    const backup = new MockOllama({
+      text: 'Answer from the backup model.',
+      toolCalls: [],
+      stopReason: 'end',
+      usage: { inputTokens: 10, outputTokens: 5 },
+    });
+
+    const model = withFallback(primary, backup, (error) => console.log(`primary failed: ${(error as Error).message}`));
     await ask(model, 'hello');
     // #endregion use-fallback
   });

@@ -10,13 +10,19 @@ This guide shows how to use Google's Gemini models as the model of an agent. You
 
 ## Install
 
+<Snippet file="examples/getting-started/install.sh" region="core" title="" />
+
 <Snippet file="examples/getting-started/install.sh" region="google" title="" />
 
-The package is `@noetaris/harness-google`, and its class is `Gemini`. The adapter reads the key from `GEMINI_API_KEY`.
+The first command installs the harness and the shared types, `@noetaris/harness` and `@noetaris/harness-types`. Skip it when you have them already. The second installs the adapter.
+
+The package is `@noetaris/harness-google`, and its class is `Gemini`. The adapter reads the key from the environment variable `GEMINI_API_KEY`.
 
 ## Create the model
 
 <Snippet file="examples/guides/providers/gemini/setup.ts" region="create" title="setup.ts" />
+
+`new Gemini(model)` takes the name of a Gemini model. The result implements `LLM`, the interface your steps use.
 
 ## Use it in an agent
 
@@ -24,9 +30,17 @@ Nothing in the agent names the provider. The model is one value:
 
 <Snippet file="examples/guides/providers/assistant.ts" region="agent" title="assistant.ts" />
 
-Pass `createModel('<model name>')` to `createAssistant`.
+The agent has one step, and that step calls `ctx.model.invoke`. `createAssistant` takes any `LLM`.
+
+To run it, start a run with one user message and read the last message of the final state:
+
+<Snippet file="examples/guides/providers/assistant.ts" region="ask" title="assistant.ts" />
+
+Call `ask(createModel('<model name>'), 'What is a harness?')`. To switch providers later, you change only `createModel`.
 
 ## Options
+
+The second argument of `new Gemini` sets how the adapter calls the API:
 
 <Snippet file="examples/guides/providers/gemini/setup.ts" region="options" title="setup.ts" />
 
@@ -36,7 +50,7 @@ Pass `createModel('<model name>')` to `createAssistant`.
 | `temperature` | Sampling temperature. | Google's default |
 | `maxTokens` | The most tokens the model may write in one call. | Google's default |
 | `topP`, `topK` | Top-p and top-k sampling. | Google's default |
-| `thinkingConfig` | For models that think first: the token budget for thinking. | off |
+| `thinkingConfig` | For models that think first: `thinkingBudget`, the token budget for thinking. | Not sent. Google's default for the model applies, and some models think by default. |
 | `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. They may hold private data. | `false` |
 
 ## Prompt caching
@@ -49,17 +63,21 @@ Gemini caches repeated starts of a prompt by itself. There is nothing to set.
 
 ## Images
 
-A user message can carry images as content blocks. The adapter passes the media type to Gemini as it is, and Gemini decides whether it accepts it.
+A user message can carry images as content blocks. [Image input](../image-input/) shows the block format. The adapter passes the media type to Gemini as it is, and Gemini decides whether it accepts it.
 
 ## Cancel a call
 
-Pass a signal with the call: `ctx.model.invoke(messages, { signal: ctx.signal })`. When the signal aborts, `invoke` rejects with the signal's reason.
+Pass a signal with the call: `ctx.model.invoke(messages, { signal: ctx.signal })`. When the signal aborts, `invoke` rejects with the signal's reason. [Cancel & time out LLM calls](../cancel-and-timeout/) shows time limits and how to stop a run.
 
 ## Test with the mock
+
+`MockGemini` takes the place of `Gemini` in tests. It returns the responses you give it, in order, and needs no key. `ask` is the helper from "Use it in an agent":
 
 <Snippet file="examples/guides/providers/gemini/setup.ts" region="mock" title="setup.ts" />
 
 <Output file="examples/guides/providers/gemini/mock.out.txt" />
+
+The mock also records `lastMessages` and `lastOptions`, so a test can check what a step sent. [Mock providers & observers](../../testing/mock-providers-and-observers/) shows more.
 
 :::note
 The samples of these docs were not run against Google's API. What this page says about caching comes from the adapter's source and its own tests.
@@ -67,6 +85,9 @@ The samples of these docs were not run against Google's API. What this page says
 
 ## Related pages
 
-- [Switching & fallback providers](../switching-and-fallback/)
+- [Prompt caching (guide)](../prompt-caching/)
 - [Image input](../image-input/)
+- [Cancel & time out LLM calls](../cancel-and-timeout/)
+- [Switching & fallback providers](../switching-and-fallback/)
+- [Mock providers & observers](../../testing/mock-providers-and-observers/)
 - [Provider capabilities](../../../reference/provider-capabilities/)

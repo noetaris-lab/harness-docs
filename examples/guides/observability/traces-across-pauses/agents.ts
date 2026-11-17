@@ -1,3 +1,4 @@
+// #region writer
 import { createAgent, createHarness, field, type Observer, type SessionStore } from '@noetaris/harness';
 import { createOtelObserver } from '@noetaris/harness-otel';
 import { genai } from '@noetaris/harness-otel-genai';
@@ -24,6 +25,7 @@ export function createWriter(store: SessionStore) {
     );
   return createAgent('writer', harness, {});
 }
+// #endregion writer
 
 // #region sub-agent
 /** An agent whose step calls another agent. */
@@ -47,8 +49,8 @@ export function createEditor(researcher: ReturnType<typeof createResearcher>, ob
   );
   return createAgent('editor', harness, {});
 }
-// #endregion sub-agent
 
+/** The sub agent. */
 export function createResearcher() {
   const harness = createHarness()({
     topic: field<string>({ default: () => '' }),
@@ -62,6 +64,7 @@ export function createResearcher() {
   );
   return createAgent('researcher', harness, {});
 }
+// #endregion sub-agent
 
 // #region one-trace
 /**

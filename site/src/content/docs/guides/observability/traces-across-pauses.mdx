@@ -12,6 +12,12 @@ A trace shows one run. But the work you care about is often more than one run: a
 
 Each run is its own trace. A session that pauses on a question and is resumed is two runs, so two traces. A new turn on the session is a third.
 
+The sample agent writes a draft, then asks a person a question with the id `publish`. The file's imports serve all samples of this page:
+
+<Snippet file="examples/guides/observability/traces-across-pauses/agents.ts" region="writer" title="agents.ts" />
+
+Three runs on one session follow. `telemetry` is what `startTelemetry` of the setup guide returns, and `InMemorySessionStore` comes from `@noetaris/harness-store`:
+
 <Snippet file="examples/guides/observability/traces-across-pauses/traces.test.ts" region="session" title="app.ts" />
 
 The traces are not left alone. The root span of each run has a **span link** to the root span of the run before it:
@@ -52,6 +58,8 @@ When a step calls another agent, you want that agent inside the same trace. Two 
 1. A context manager is registered. `tracerProvider.register()` and `NodeSDK` do that.
 2. The sub agent's run gets the observer.
 
+In the sample the editor's step calls the researcher:
+
 <Snippet file="examples/guides/observability/traces-across-pauses/agents.ts" region="sub-agent" title="agents.ts" />
 
 <Output file="examples/guides/observability/traces-across-pauses/sub-agent.out.txt" title="One trace" />
@@ -68,7 +76,11 @@ If you do want the resumed run inside the trace of the paused one, for a short p
 
 <Snippet file="examples/guides/observability/traces-across-pauses/agents.ts" region="one-trace" title="agents.ts" />
 
+`agent` is the writer from the first sample, and `store` is its session store. `propagation`, `ROOT_CONTEXT` and the type `Tracer` come from `@opentelemetry/api`.
+
 The stored run has a `carrier`: the position of its root span in the W3C format. `propagation.extract` turns it into a context, and `parentContext` makes the new root span a child of the old one. The link is still set.
+
+`propagation.extract` needs the W3C propagator, which `tracerProvider.register()` and `NodeSDK` install. Without it the context is empty, and the resumed run silently becomes a trace of its own.
 
 Use this observer for that one call only. `parentContext` applies to every top-level run the observer sees.
 
@@ -84,5 +96,6 @@ The branches of a fork are not separate runs. Their spans are inside the trace o
 
 ## Related pages
 
-- [Telemetry](../../../reference/telemetry/)
+- [OpenTelemetry setup](../opentelemetry-setup/)
+- [Telemetry reference](../../../reference/telemetry/)
 - [Sub agents](../../../concepts/sub-agents/)

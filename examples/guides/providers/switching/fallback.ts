@@ -1,7 +1,7 @@
+// #region fallback
 import type { ObserverAware } from '@noetaris/harness';
 import type { LLM } from '@noetaris/harness-types';
 
-// #region fallback
 /**
  * A model that uses `primary`, and `backup` when `primary` fails.
  * `onFallback` is told why, so you can log it.

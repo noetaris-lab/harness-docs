@@ -22,19 +22,23 @@ test('a recorded session is played back from files, and the bad step is found', 
   await recorder.flush();
   // #endregion run
 
-  // A new set of store objects, as another process would have.
+  // #region load
+  // A new set of store objects, as another process would have. `loadPlayback` is async.
   const playback = await loadOrderPlayback(dir, 'debug-order-7', 'v1');
   const lines = describe(playback);
+  // #endregion load
+
   // #region find-use
   const bad = findFirstBadStep(playback, (state) => (state.total as number) < 0);
+  const found = `first step that left a negative total: ${bad?.index} ${bad?.step}`;
   // #endregion find-use
-  lines.push('', `first step that left a negative total: ${bad?.index} ${bad?.step}`);
 
   expect(playback.runs).toHaveLength(2);
   expect(bad?.step).toBe('discount');
   expect(playback.warnings).toEqual([]);
   expect(readdirSync(join(dir, 'traces', 'orders'))).toHaveLength(1);
   saveOutput(import.meta.url, 'playback', lines.join('\n'));
+  saveOutput(import.meta.url, 'find', found);
 });
 
 test('a session recorded at trace level shows the path, not the state', async () => {

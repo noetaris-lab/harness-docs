@@ -12,6 +12,12 @@ This guide shows the two session stores that need no service: one that keeps ses
 
 <Snippet file="tutorial/ch-04/commands.sh" region="install" title="" />
 
+This adds the stores to a project that already has `@noetaris/harness`. For a new project, start with [Installation](../../../getting-started/installation/).
+
+The samples of this page are in one file, with these imports:
+
+<Snippet file="examples/guides/persistence/in-memory-and-local-file/stores.ts" region="imports" title="stores.ts" />
+
 ## Give a store to the harness
 
 A store is given to the harness with `.store({ session: store })`. From then on the harness loads the session before a run and saves it after.
@@ -19,6 +25,8 @@ A store is given to the harness with `.store({ session: store })`. From then on 
 <Snippet file="examples/guides/persistence/in-memory-and-local-file/stores.ts" region="agent" title="stores.ts" />
 
 Pass a `sessionId` with each run to say which session it belongs to. Without one, the harness makes a new id, and each run is a session of its own.
+
+The input of each run is merged into the saved state with the field's `reduce`. So an input of `{ count: 3 }` adds 3 to the count of the session. The step itself changes nothing.
 
 ## In memory
 

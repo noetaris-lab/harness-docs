@@ -36,7 +36,7 @@ When the provider reports cached tokens, the `chat` span also has `gen_ai.usage.
 
 ## Errors
 
-A model call that fails, or a tool that throws, ends its span with the status ERROR and the attribute `error.type`. The value is the name of the error's class. A call that was cancelled through its signal has `AbortError`, and one that ran into `AbortSignal.timeout()` has `TimeoutError`.
+A model call that fails, or a tool that throws, ends its span with the status ERROR and the attribute `error.type`. The value is the name of the error's class. A thrown value that is not an `Error` has `_OTHER`. A call that was cancelled through its signal has `AbortError`, and one that ran into `AbortSignal.timeout()` has `TimeoutError`.
 
 The same value is on the duration metrics, so you can count failures by type.
 
@@ -52,11 +52,13 @@ Content reaches a span only when **two** switches are on: one where the content 
 | The model's response | The adapter's `captureIO` option | `captureOutputs` |
 | Tool arguments and result | `runTool`'s `captureIO` option | `captureToolIO` |
 
-The adapter's switch is an option of its constructor, for example `new Claude(model, { captureIO: true })`. The tool's switch is the last argument of `runTool`:
+The adapter's switch is an option of its constructor, for example `new Claude(model, { captureIO: true })`. The tool's switch is the last argument of `runTool`, which comes from `@noetaris/harness-types`. This line is inside a step. `call` is one tool call of the model's response, `lookUp` is the tool's own function, and `captureToolIO` is a boolean of your own:
 
 <Snippet file="examples/guides/observability/genai-conventions/capture.ts" region="tool-capture" title="capture.ts" />
 
-The extension's switches are options of `genai()`:
+The extension's switches are options of `genai()`. The tracer is the one you give to the bridge in the setup guide:
+
+<Snippet file="examples/guides/observability/genai-conventions/capture.ts" region="observer-imports" title="capture.ts" />
 
 <Snippet file="examples/guides/observability/genai-conventions/capture.ts" region="observer" title="capture.ts" />
 

@@ -1,8 +1,8 @@
+import { ask } from '../assistant.ts';
+// #region create
 import { MockOllama, Ollama, OllamaApiError } from '@noetaris/harness-ollama';
 import type { LLM } from '@noetaris/harness-types';
-import { ask } from '../assistant.ts';
 
-// #region create
 /** No key. The adapter talks to the Ollama server on this machine. */
 export function createModel(model: string): LLM {
   return new Ollama(model);
@@ -15,7 +15,7 @@ export function createTunedModel(model: string): LLM {
     baseUrl: 'http://localhost:11434', // the default; change it for a server on another machine
     temperature: 0.2,
     maxTokens: 2048,
-    numCtx: 8192, // reported as the context window size in `usage`
+    numCtx: 8192, // only reported in `usage.contextWindowSize`; it is not sent to the server
     keepAlive: '30m', // keep the model loaded, and with it the prompt cache
   });
 }

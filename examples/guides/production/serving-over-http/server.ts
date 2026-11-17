@@ -1,10 +1,22 @@
+// #region setup
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { SessionStore } from '@noetaris/harness';
+import { SessionInFlightError, type SessionStore } from '@noetaris/harness';
 import type { LLM, Message } from '@noetaris/harness-types';
 import { createSupportAgent } from './agent.ts';
 
 type Agent = ReturnType<typeof createSupportAgent>;
+/** What `agent.run` and `agent.resume` resolve with: the end signal and the state. */
 type Outcome = Awaited<ReturnType<Agent['run']>>;
+
+async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
+  let text = '';
+  for await (const chunk of request) text += chunk;
+  return text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
+}
+
+const send = (response: ServerResponse, status: number, body: unknown) =>
+  response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+// #endregion setup
 
 // #region outcome
 /** Turns the outcome of a run into an HTTP status and a body. */
@@ -38,18 +50,11 @@ async function toResponse(agent: Agent, sessionId: string, outcome: Outcome): Pr
 }
 // #endregion outcome
 
+// #region frame-start
 export function createHttpServer(model: LLM, store: SessionStore): Server & { stopRuns(): void } {
   const agent = createSupportAgent(model, store);
   /** The runs in progress, so they can be stopped when the server shuts down. */
   const running = new Set<{ stop(): void }>();
-
-  async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
-    let text = '';
-    for await (const chunk of request) text += chunk;
-    return text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
-  }
-  const send = (response: ServerResponse, status: number, body: unknown) =>
-    response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
 
   // #region track
   /** Waits for a run, and keeps track of it while it works. */
@@ -69,6 +74,9 @@ export function createHttpServer(model: LLM, store: SessionStore): Server & { st
       const match = url.pathname.match(/^\/sessions\/([\w-]+)(\/messages|\/answers|\/stream)?$/);
       if (!match) return send(response, 404, { error: 'not found' });
       const [, sessionId, action] = match as [string, string, string | undefined];
+
+      // The four handlers of the next sections go here, one `if` for each request.
+      // #endregion frame-start
 
       // #region messages
       // A new message: one turn on the session.
@@ -110,13 +118,19 @@ export function createHttpServer(model: LLM, store: SessionStore): Server & { st
       // A turn with progress: events are sent as server-sent events while the run works.
       if (request.method === 'POST' && action === '/stream') {
         const { text } = await readJson(request);
-        response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
         const event = (name: string, data: unknown) => response.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
+        const key = request.headers['idempotency-key'];
 
+        // Start the run first. If it throws, no header was sent yet, and the client gets a status code.
         const handle = agent.run(
           { messages: [{ role: 'user', content: String(text ?? '') }] },
-          { sessionId, listeners: { progress: (payload: unknown) => event('progress', payload) } },
+          {
+            sessionId,
+            ...(typeof key === 'string' && key !== '' ? { requestId: key } : {}),
+            listeners: { progress: (payload: unknown) => event('progress', payload) },
+          },
         );
+        response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
         // The client went away: there is nobody to answer. Stop the run.
         response.on('close', () => handle.stop());
         const result = await toResponse(agent, sessionId, await settle(handle));
@@ -125,8 +139,12 @@ export function createHttpServer(model: LLM, store: SessionStore): Server & { st
       }
       // #endregion stream
 
+      // #region frame-end
       return send(response, 405, { error: 'method not allowed' });
     } catch (error) {
+      // This process already runs a turn on the session. `agent.run` and `agent.resume` throw
+      // this error at once: they do not resolve with `$error`.
+      if (error instanceof SessionInFlightError) return send(response, 409, { status: 'busy' });
       return send(response, 500, { error: error instanceof Error ? error.message : String(error) });
     }
   });
@@ -140,3 +158,19 @@ export function createHttpServer(model: LLM, store: SessionStore): Server & { st
 
   return Object.assign(server, { stopRuns });
 }
+// #endregion frame-end
+
+// #region serve
+/** Starts the service, and stops it cleanly when the process is asked to end. */
+export function serve(model: LLM, store: SessionStore, port: number) {
+  const server = createHttpServer(model, store);
+  server.listen(port);
+
+  process.once('SIGTERM', () => {
+    // Stop the runs first, so that their requests can answer. Then stop taking requests.
+    server.stopRuns();
+    server.close();
+  });
+  return server;
+}
+// #endregion serve

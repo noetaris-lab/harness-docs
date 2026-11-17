@@ -1,6 +1,8 @@
+// #region imports
 import { createAgent, createHarness, field } from '@noetaris/harness';
 import type { LLM, ToolCallEvent, ToolResultEvent } from '@noetaris/harness-types';
 import { createToolAgent, weatherTools } from '../tool-loop/tool-loop.ts';
+// #endregion imports
 
 // #region tool-progress
 /** Runs one question and prints what the agent is doing while it works. */

@@ -17,6 +17,8 @@ This guide shows how to finish turns whose process died while it was working. Th
 
 So turn checkpoints on for any agent whose turns are worth saving. The rest of this guide assumes them.
 
+`checkpoint` is an option of `createAgent`, in its fourth argument: `createAgent('job', harness, resources, { checkpoint: 'step', instanceId })`. It can also be set for one call, in the resources of the run: `agent.run(input, { sessionId, checkpoint: 'step' })`. It needs a [session store](../../persistence/choosing-a-store/).
+
 With a store that has claims, the dead process also leaves a claim on the session. It ends by itself after the claim TTL. Until then, the session cannot be taken.
 
 ## The simple case: the request comes again
@@ -27,7 +29,9 @@ This covers queues that redeliver, webhook senders that retry, and clients that 
 
 ## When nothing comes again
 
-Some requests are sent once: a call from a browser tab that was closed, a job that was triggered by hand. For those, continue the session yourself:
+Some requests are sent once: a call from a browser tab that was closed, a job that was triggered by hand. For those, continue the session yourself. The sample file has these imports; `Agent` is the type of what `createAgent` returns, and `pg` is used further down.
+
+<Snippet file="examples/guides/production/recover-after-a-crash/recover.ts" region="imports" title="recover.ts" />
 
 <Snippet file="examples/guides/production/recover-after-a-crash/recover.ts" region="recover" title="recover.ts" />
 
@@ -35,13 +39,18 @@ The function is safe to call for any session at any time:
 
 - A session that completed, or that waits for a person, is left alone.
 - A session whose owner is still alive is still claimed. The run gets `SessionBusyError`, and nothing happens.
+- A session that the calling process itself is running is left alone. `agent.run` throws `SessionInFlightError` for it, and the function catches that.
 - A session whose owner died is continued, once the claim has run out.
 
 It passes an empty input, so the state gets nothing new. It does not need the original request.
 
+A recovery can also lose the session: its step is slower than the claim, and another process takes over. The run then ends with `LeaseExpiredError`. The other process has the session now, so the function does not report this as a failure.
+
+The output below comes from a test with a job of three steps: `fetch`, `process` and `store`. A first process ran `fetch` and then died in the second step. A second process called `recoverSession` three times: at once, after the claim's lifetime, and once more.
+
 <Output file="examples/guides/production/recover-after-a-crash/recover.out.txt" />
 
-In this run, the first process fetched and then died in the second step. Called at once, the function found the session still claimed. After the claim's lifetime, it continued the session. The last line shows who did which step: the second process began at the step that was running.
+Called at once, the function found the session still claimed. After the claim's lifetime, it continued the session. The last line shows who did which step: the second process began at the step that was running.
 
 The function also continues sessions that ended on an unhandled error or were stopped. If you do not want that, check only for the phase `running`.
 
@@ -65,7 +74,7 @@ A recovery job is a loop: find candidates, call `recoverSession` for each, wait,
 
 - **Run it in every instance, or in one.** Both work. Claims keep two jobs from continuing the same session.
 - **Do not run it too often.** Once per claim TTL is enough. A continued turn calls models, so a job that loops fast costs money.
-- **Limit how often one session is retried.** A turn that fails on every attempt will fail again. Count the attempts in your own list, and give up after a few.
+- **Limit how often one session is retried.** A turn that fails on every attempt will fail again. Count the "failed again" results in your own list, and give up after a few. Do not count the "still owned" and "taken over" results: they are not failures.
 - **Log what it does.** A session that needed recovery is a sign that an instance died. You want to know how often that happens.
 
 ## What is still repeated
@@ -77,6 +86,7 @@ That is the same rule as for a step that is replayed after an interrupt. Make ea
 ## Related pages
 
 - [Checkpoints](../../../concepts/checkpoints/)
+- [Choosing a store](../../persistence/choosing-a-store/)
 - [Running in a cluster](../running-in-a-cluster/)
 - [Retry & recovery](../retry-and-recovery/)
 - [PostgreSQL store](../../persistence/postgres/)

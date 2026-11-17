@@ -1,10 +1,10 @@
-import type { Observer } from '@noetaris/harness';
+import { composeObservers, type Observer } from '@noetaris/harness';
 import { expect, test, vi } from 'vitest';
 import { saveOutput } from '../../../_shared/capture.ts';
 import { callTools, say, scripted } from '../../../_shared/scripted.ts';
 import { createToolAgent, weatherTools } from '../../tools/tool-loop/tool-loop.ts';
 import { createUsageMeter } from '../cache-hits-and-cost/usage-meter.ts';
-import { allObservers, createAuditLog, createBufferedSender, type AuditRecord } from './audit-log.ts';
+import { createAuditLog, createBufferedSender, type AuditRecord } from './audit-log.ts';
 
 const question = { messages: [{ role: 'user' as const, content: 'Is it raining in Hanoi?' }] };
 const twoCalls = () => scripted([callTools([{ name: 'get_weather', input: { city: 'Hanoi' } }]), say('Yes.')]);
@@ -36,6 +36,9 @@ test('a tool error that goes back to the model still gives a complete log', asyn
 });
 
 test('a hook that throws does not break the run, and is reported', async () => {
+  const agent = createToolAgent(twoCalls(), weatherTools);
+
+  // #region errors
   const broken: Observer = {
     onStepStart: () => {
       throw new Error('log disk full');
@@ -43,8 +46,7 @@ test('a hook that throws does not break the run, and is reported', async () => {
   };
   const reported: string[] = [];
 
-  // #region errors
-  const outcome = await createToolAgent(twoCalls(), weatherTools).run(question, {
+  const outcome = await agent.run(question, {
     observer: broken,
     // Without this sink, the error goes to console.error.
     onObserverError: (error: unknown, ctx: { hookName: string }) => reported.push(`${ctx.hookName}: ${(error as Error).message}`),
@@ -59,9 +61,12 @@ test('composed observers all see the run', async () => {
   const records: AuditRecord[] = [];
   const meter = createUsageMeter();
 
-  await createToolAgent(twoCalls(), weatherTools).run(question, {
-    observer: allObservers(createAuditLog((record) => records.push(record)), meter.observer),
-  });
+  const agent = createToolAgent(twoCalls(), weatherTools);
+
+  // #region compose-use
+  const audit = createAuditLog((record) => records.push(record));
+  await agent.run(question, { observer: composeObservers([audit, meter.observer]) });
+  // #endregion compose-use
 
   expect(records.length).toBeGreaterThan(0);
   expect(meter.usage().get('mock')?.calls).toBe(2);

@@ -1,17 +1,17 @@
+// #region schema
 import { createAgent, createHarness, field } from '@noetaris/harness';
-import { createRecorder, loadPlayback, LocalFileTraceStore, type TraceRecord, type TraceStore } from '@noetaris/harness-recorder';
+import { createRecorder, loadPlayback, LocalFileTraceStore, type Playback, type TraceRecord, type TraceStore } from '@noetaris/harness-recorder';
 import { LocalFileSessionStore } from '@noetaris/harness-store';
 
-// #region schema
 /** The schema is exported: playback needs the same reducers the run used. */
 export const schema = {
   items: field<string[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }),
   total: field<number>({ default: () => 0 }),
   approved: field<boolean>({ default: () => false }),
 };
-// #endregion schema
 
 const PRICES: Record<string, number> = { tea: 4, cup: 9, pot: 30 };
+// #endregion schema
 
 // #region record
 /** An order agent whose runs are recorded to files under `dir`. */
@@ -59,8 +59,6 @@ export function loadOrderPlayback(dir: string, sessionId: string, version: strin
   });
 }
 // #endregion playback
-
-type Playback = Awaited<ReturnType<typeof loadOrderPlayback>>;
 
 // #region print
 /** Every step of the session, with what it returned and the state it left. */

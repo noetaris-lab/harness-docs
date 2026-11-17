@@ -39,3 +39,10 @@ test('an image type that Anthropic does not accept is refused before a request i
     ]),
   ).rejects.toThrow('Unsupported image media type "image/bmp" for Anthropic. Supported: image/jpeg, image/png, image/gif, image/webp.');
 });
+
+test('with autoCache and two lifetimes, a cache point on the last block is refused', async () => {
+  const model = new Claude('claude-test', { autoCache: true, cacheTtl: { points: '1h', auto: '5m' } });
+  await expect(
+    model.invoke([{ role: 'user', content: [{ type: 'text', text: 'hi', cachePoint: true }] }]),
+  ).rejects.toThrow('Cache point on the last block conflicts with autoCache for Anthropic');
+});

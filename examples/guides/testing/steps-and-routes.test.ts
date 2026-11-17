@@ -1,14 +1,27 @@
+// #region header
+import { MockOllama } from '@noetaris/harness-ollama';
 import { runRoute, runStep } from '@noetaris/harness-testing';
+import type { LLMResponse } from '@noetaris/harness-types';
 import { expect, test, vi } from 'vitest';
-import { say, scripted } from '../../_shared/scripted.ts';
 import { createTriageHarness } from './triage.ts';
 
+// The harness without a store: a step test saves nothing.
 const harness = createTriageHarness();
+// A mail function that does nothing, for the steps that do not send.
 const noMail = async () => {};
+
+/** A complete model response with the given text. */
+const text = (value: string): LLMResponse => ({
+  text: value,
+  toolCalls: [],
+  stopReason: 'end',
+  usage: { inputTokens: 10, outputTokens: 5 },
+});
+// #endregion header
 
 // #region step
 test('classify asks the model and stores a tidy category', async () => {
-  const model = scripted([say('  Refund\n')]);
+  const model = new MockOllama([text('  Refund\n')]);
 
   const result = await runStep(harness, 'classify', {
     slots: { model, sendMail: noMail },
@@ -31,7 +44,7 @@ test('classify routes refunds to a person, and everything else to the writer', (
 
 // #region interrupt
 test('approve asks a person, and writes the reply from the answer', async () => {
-  const slots = { model: scripted([]), sendMail: noMail };
+  const slots = { model: new MockOllama([]), sendMail: noMail };
   const state = { message: 'I want my money back.' };
 
   // Without an answer: the step pauses, and the result holds the question.
@@ -55,7 +68,7 @@ test('send mails the reply, and reports it', async () => {
   const sendMail = vi.fn(async () => {});
 
   const result = await runStep(harness, 'send', {
-    slots: { model: scripted([]), sendMail },
+    slots: { model: new MockOllama([]), sendMail },
     state: { email: 'an@example.com', reply: 'We open at nine.' },
   });
 
@@ -70,7 +83,7 @@ test('a step that throws gives the error in the result', async () => {
   const sendMail = async () => Promise.reject(new Error('mail server down'));
 
   const result = await runStep(harness, 'send', {
-    slots: { model: scripted([]), sendMail },
+    slots: { model: new MockOllama([]), sendMail },
     state: { email: 'an@example.com', reply: 'Hello.' },
   });
 
@@ -81,7 +94,7 @@ test('a step that throws gives the error in the result', async () => {
 
 // #region mistakes
 test('a wrong step name is an error of the test, not a result', async () => {
-  await expect(runStep(harness, 'clasify', { slots: { model: scripted([]), sendMail: noMail }, state: {} })).rejects.toMatchObject({
+  await expect(runStep(harness, 'clasify', { slots: { model: new MockOllama([]), sendMail: noMail }, state: {} })).rejects.toMatchObject({
     name: 'StepNotFoundError',
   });
   expect(() => runRoute(harness, 'write', { state: {} })).toThrow(expect.objectContaining({ name: 'NoRouteFunctionError' }));

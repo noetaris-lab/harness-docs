@@ -14,9 +14,19 @@ This guide shows how to keep sessions in a PostgreSQL database. It is the store 
 
 `pg` is a peer dependency: the store uses the pool that your application creates.
 
+You also need a database. For a first try, start one with Docker:
+
+<Snippet file="examples/guides/persistence/postgres/commands.sh" region="database-postgres" title="" />
+
 ## Open the store
 
+The samples of this page are in one file, with these imports. Note that `pg` is a default import.
+
+<Snippet file="examples/guides/persistence/postgres/store.ts" region="imports" title="store.ts" />
+
 <Snippet file="examples/guides/persistence/postgres/store.ts" region="open" title="store.ts" />
+
+The connection string is a PostgreSQL URL: `postgres://user:password@host:5432/database`. Keep it out of the code, for example in an environment variable: `openStore(process.env.DATABASE_URL!)`.
 
 The store does not own the pool. You create it, with the settings your application needs, and you close it. You can share one pool between the store and the rest of your code.
 
@@ -37,7 +47,11 @@ Do not let several processes run `migrate()` at the same moment. Two that start 
 | Table | One row for | Columns |
 |---|---|---|
 | `session_runs` | each saved run | `agent_id`, `session_id`, `version`, `run_id`, `request_id`, and `run`: the stored run as JSON text |
-| `session_claims` | each session that is being worked on | `agent_id`, `session_id`, `nonce`, `instance_id`, `expires_at` |
+| `session_claims` | each session that is being worked on | `agent_id`, `session_id`, `nonce`, `expires_at`, and `instance_id`, which is not filled in yet |
+
+:::caution[Current limit]
+The store does not write the worker's `instanceId` into a claim: `session_claims.instance_id` is always `NULL`. A claim row does not tell you which worker holds a session. To see who worked on a session, read the stored runs, as the demo below does.
+:::
 
 The primary key of `session_runs` is the agent, the session and the version. That key is what makes the version check safe: two saves of the same version cannot both succeed.
 
@@ -51,9 +65,13 @@ With this store, a run claims its session before it starts. A second worker that
 
 <Snippet file="examples/guides/persistence/postgres/store.ts" region="agent" title="store.ts" />
 
+The fourth argument of `createAgent` holds the agent options. `instanceId` is a name for this process, for example the host name. The harness writes it into every run that the process saves.
+
+The demo lets two such workers meet on one session:
+
 <Snippet file="examples/guides/persistence/postgres/store.ts" region="demo" title="store.ts" />
 
-This output comes from a run against a real PostgreSQL database:
+After `await migrate(process.env.DATABASE_URL!)`, the call `await demo(process.env.DATABASE_URL!, 'order-1')` prints the lines below. They come from a run against a real PostgreSQL database:
 
 <Output file="examples/guides/persistence/postgres/demo.out.txt" />
 
@@ -68,7 +86,7 @@ You wrote no code for this. A claim lives 30 seconds by default, or the value of
 
 - Run `migrate()` once per deployment, not in every worker.
 - Size the pool for your workers: each run uses a connection for short moments, at its start, at each save and at its end.
-- Give each worker an `instanceId`, so stored runs and claims say who made them.
+- Give each worker an `instanceId`, so stored runs say who made them.
 - Answer `SessionBusyError` with "try again later", and give requests a `requestId` so that a repeat is safe.
 - Plan how old sessions are deleted.
 

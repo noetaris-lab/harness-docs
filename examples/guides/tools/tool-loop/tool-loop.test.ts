@@ -3,7 +3,7 @@ import type { Message } from '@noetaris/harness-types';
 import { expect, test } from 'vitest';
 import { captureOutput, saveOutput } from '../../../_shared/capture.ts';
 import { callTools, say, scripted } from '../../../_shared/scripted.ts';
-import { createToolAgent, MAX_ROUNDS, weatherTools } from './tool-loop.ts';
+import { ask, createToolAgent, MAX_ROUNDS, weatherTools } from './tool-loop.ts';
 
 const question = { messages: [{ role: 'user', content: 'Is it raining in Hanoi or in Lisbon?' }] };
 
@@ -17,23 +17,10 @@ test('the loop runs the tools the model asks for, then returns its answer', asyn
     say('It is raining in Hanoi. Lisbon is sunny.'),
   ]);
 
-  const outcome = await createToolAgent(model, weatherTools).run(question, {});
+  const output = await captureOutput(() => ask(model, 'Is it raining in Hanoi or in Lisbon?'));
 
-  const messages = outcome.state.messages as Message[];
-  const output = await captureOutput(() => {
-    console.log(`signal: ${outcome.signal}, model calls: ${outcome.state.rounds}`);
-    for (const message of messages) {
-      const text =
-        message.role === 'assistant' && message.toolCalls
-          ? message.toolCalls.map((call) => `${call.name}(${JSON.stringify(call.input)})`).join(', ')
-          : message.role === 'tool'
-            ? `${message.toolCallId} -> ${message.content}`
-            : String(message.content);
-      console.log(`${message.role.padEnd(9)} ${text}`);
-    }
-  });
-  expect(outcome.signal).toBe('answer');
-  expect(messages.map((message) => message.role)).toEqual(['user', 'assistant', 'tool', 'tool', 'assistant']);
+  expect(output).toContain('signal: answer, model calls: 2');
+  expect(output.trim().split('\n').slice(1).map((line) => line.split(' ')[0])).toEqual(['user', 'assistant', 'tool', 'tool', 'assistant']);
   expect(output).toContain('call-1 -> Rain, 24°C');
   expect(output).toContain('call-2 -> Sun, 18°C');
   saveOutput(import.meta.url, 'tool-loop', output);
@@ -62,6 +49,9 @@ test('a model that never stops asking for tools is cut off', async () => {
 
   expect(outcome.signal).toBe('too_many_rounds');
   expect(outcome.state.rounds).toBe(MAX_ROUNDS);
+  // The last tool call is answered, so the conversation can be sent to a model again.
+  const last = (outcome.state.messages as Message[]).at(-1);
+  expect(last).toEqual({ role: 'tool', toolCallId: 'call-1', content: 'Not run: too many rounds.' });
 });
 
 test('each tool call is reported to observers', async () => {

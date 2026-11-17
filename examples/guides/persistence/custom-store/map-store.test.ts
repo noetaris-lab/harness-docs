@@ -1,3 +1,4 @@
+// #region helpers
 import { createAgent, createHarness, field, type SessionStore, type StoredRun } from '@noetaris/harness';
 import { expect, test } from 'vitest';
 import { MapSessionStore } from './map-store.ts';
@@ -36,6 +37,7 @@ const run = (version: number, extra: Partial<StoredRun> = {}): StoredRun => ({
   startedAt: '2026-01-01T00:00:00.000Z', settledAt: '2026-01-01T00:00:01.000Z',
   initialState: {}, finalState: { n: version }, ...extra,
 });
+// #endregion helpers
 
 // #region contract
 test('load returns the newest run, and null for an unknown session', async () => {

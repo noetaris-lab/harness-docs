@@ -1,7 +1,7 @@
+// #region two-models
 import { createAgent, createHarness, field, required } from '@noetaris/harness';
 import type { LLM } from '@noetaris/harness-types';
 
-// #region two-models
 /** One agent, two models: a strong one to plan, a cheap one to write. */
 interface Ctx {
   planner: LLM;

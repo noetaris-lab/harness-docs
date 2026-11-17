@@ -16,11 +16,21 @@ An event is not state. It is not saved, and it does not change what the run does
 
 ## Show tool calls
 
+The samples of this page are in one file, with these imports:
+
+<Snippet file="examples/guides/tools/progress-events/progress.ts" region="imports" title="progress.ts" />
+
+`createToolAgent` and `weatherTools` are the agent and the tool from [Implement a tool loop](../tool-loop/). That agent runs its tools with `runTool` from `@noetaris/harness-types`. The event types `ToolCallEvent` and `ToolResultEvent` come from the same package.
+
 If your steps run tools with `runTool`, the events are already there. `runTool` emits `tool.call` before a tool runs and `tool.result` after:
 
 <Snippet file="examples/guides/tools/progress-events/progress.ts" region="tool-progress" title="progress.ts" />
 
+Called with the question "Is it raining in Hanoi?", it prints:
+
 <Output file="examples/guides/tools/progress-events/tool-progress.out.txt" />
+
+The output was made with a scripted model. It calls the tool a second time without a city, so the tool throws. That shows the `error` field of `tool.result`: the line says "failed", and the run goes on.
 
 | Event | Payload |
 |---|---|
@@ -36,6 +46,8 @@ The sample also uses `events.onBeforeStep` to print "thinking…" each time the 
 Any step can emit. Choose a name and send what the display needs:
 
 <Snippet file="examples/guides/tools/progress-events/progress.ts" region="own-events" title="progress.ts" />
+
+`indexWithProgress((line) => console.log(line))` prints:
 
 <Output file="examples/guides/tools/progress-events/own-events.out.txt" />
 
@@ -65,6 +77,7 @@ Both receive the same events. Use listeners for what one caller wants to see, an
 
 ## Related pages
 
+- [Implement a tool loop](../tool-loop/)
 - [Events](../../../reference/events/)
 - [Observers, events & lifecycle](../../../concepts/observers-events-lifecycle/)
 - [Serving over HTTP](../../production/serving-over-http/)

@@ -1,6 +1,8 @@
+// #region imports
 import { createAgent, createHarness, field, type SessionStore } from '@noetaris/harness';
 import { PostgresSessionStore } from '@noetaris/harness-store-postgres';
 import pg from 'pg';
+// #endregion imports
 
 // #region open
 /** Opens the store on a PostgreSQL database. Call `close` when the program ends. */
@@ -44,6 +46,7 @@ export function createWorker(store: SessionStore, instanceId: string) {
         .on('done')
         .end(),
     );
+  // The fourth argument holds the agent options. `instanceId` names this process.
   return createAgent('job', harness, {}, { instanceId });
 }
 // #endregion agent

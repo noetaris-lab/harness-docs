@@ -1,3 +1,4 @@
+// #region step
 import { createAgent, createHarness, field, required } from '@noetaris/harness';
 import type { LLM, Message } from '@noetaris/harness-types';
 
@@ -7,7 +8,6 @@ interface Ctx {
   callTimeoutMs: number;
 }
 
-// #region step
 const harness = createHarness<Ctx>()({
   messages: field<Message[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }),
   problem: field<string | null>({ default: () => null }),
@@ -42,11 +42,12 @@ const harness = createHarness<Ctx>()({
       .on('timeout')
       .end(),
   );
-// #endregion step
 
+/** `callTimeoutMs` is the time limit for one model call. */
 export function createAnswerAgent(model: LLM, callTimeoutMs: number) {
   return createAgent('answer', harness, { model, callTimeoutMs });
 }
+// #endregion step
 
 // #region stop
 /** Starts a turn and stops it after `ms` milliseconds, as a cancel button would. */

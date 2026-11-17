@@ -1,8 +1,8 @@
+import { ask } from '../assistant.ts';
+// #region create
 import { Claude, MockClaude } from '@noetaris/harness-anthropic';
 import type { LLM } from '@noetaris/harness-types';
-import { ask } from '../assistant.ts';
 
-// #region create
 /** The key comes from the environment variable ANTHROPIC_API_KEY. */
 export function createModel(model: string): LLM {
   return new Claude(model);

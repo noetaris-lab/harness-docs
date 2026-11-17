@@ -1,5 +1,7 @@
+// #region imports
 import { randomUUID } from 'node:crypto';
 import type { ClaimOptions, Lease, SaveOptions, SessionStore, StoredRun } from '@noetaris/harness';
+// #endregion imports
 
 // #region errors
 /** A save came with a version the store did not expect. The harness knows this error by its name. */
@@ -19,6 +21,7 @@ export class LeaseLostError extends Error {
 }
 // #endregion errors
 
+// #region shell
 /**
  * A complete session store on top of two Maps. Replace the Maps with your storage, and keep
  * each method's rule. Where a comment says "in one step", your storage must do it atomically.
@@ -31,6 +34,9 @@ export class MapSessionStore implements SessionStore {
   private key(agentId: string, sessionId: string): string {
     return `${agentId}\u0000${sessionId}`;
   }
+
+  // The methods of the next sections go here.
+  // #endregion shell
 
   // #region required
   /** The newest run of a session, or null when the session does not exist. */

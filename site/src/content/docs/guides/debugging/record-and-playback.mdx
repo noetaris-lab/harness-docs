@@ -16,10 +16,14 @@ Use it to answer "what did the agent do in that session last night?" A debug ses
 
 You need two stores:
 
-- A **trace store** for the records. It belongs to the recorder.
-- A **session store** with `loadHistory`. Playback reads each run's start state from it. The in-memory, local file and PostgreSQL stores have it. The Redis store does not.
+- A **trace store** for the records. It belongs to the recorder package.
+- A **session store** with `loadHistory`. Playback reads each run's start state from it. The in-memory, local file and PostgreSQL stores have it. The Redis store does not. The samples use the local file store of `@noetaris/harness-store`.
 
 ## 2. Record
+
+The sample file starts with its imports, the agent's schema and a price list. The schema is exported, because playback needs it in step 3:
+
+<Snippet file="examples/guides/debugging/record-and-playback/recording.ts" region="schema" title="recording.ts" />
 
 The recorder is an observer. Give it to the agent, and every run of the agent is recorded:
 
@@ -39,7 +43,7 @@ The recorder is an observer. Give it to the agent, and every run of the agent is
 
 ### Wait for the writes
 
-Recording never slows or fails a run. Records are queued and written in the background. Before you read them, and before the process ends, wait:
+Recording never slows or fails a run. Records are queued and written in the background. Before you read them, and before the process ends, wait. `agent` and `recorder` are what `createOrders` returns:
 
 <Snippet file="examples/guides/debugging/record-and-playback/recording.test.ts" region="run" title="app.ts" />
 
@@ -47,13 +51,15 @@ Recording never slows or fails a run. Records are queued and written in the back
 
 <Snippet file="examples/guides/debugging/record-and-playback/recording.ts" region="playback" title="recording.ts" />
 
-Playback needs the agent's **schema**, because it rebuilds the state by applying each recorded update with your reducers. Export the schema object from your agent's code, and pass the same one:
+Playback needs the agent's **schema**, because it rebuilds the state by applying each recorded update with your reducers. Export the schema object from your agent's code, as the sample does, and pass the same one.
 
-<Snippet file="examples/guides/debugging/record-and-playback/recording.ts" region="schema" title="recording.ts" />
-
-A playback has the runs of the session, every step in order, and the state around each step:
+A playback has the runs of the session, every step in order, and the state around each step. Its type, `Playback`, is an export of `@noetaris/harness-recorder`:
 
 <Snippet file="examples/guides/debugging/record-and-playback/recording.ts" region="print" title="recording.ts" />
+
+`loadPlayback` returns a promise. Load the session, and print the lines:
+
+<Snippet file="examples/guides/debugging/record-and-playback/recording.test.ts" region="load" title="app.ts" />
 
 <Output file="examples/guides/debugging/record-and-playback/playback.out.txt" title="One session: a run that paused, and the run that resumed it" />
 
@@ -71,7 +77,9 @@ The total in the output above is negative. Which step did that? With the state a
 
 <Snippet file="examples/guides/debugging/record-and-playback/recording.test.ts" region="find-use" title="app.ts" />
 
-The last line of the output names the step: `discount`. `playback.stateAt(1).before` then shows what that step saw.
+<Output file="examples/guides/debugging/record-and-playback/find.out.txt" />
+
+It is the step `discount`. `playback.stateAt(1).before` then shows what that step saw.
 
 ## Play back from another process
 
@@ -89,7 +97,7 @@ There is no trace store for a database in the package. To play back from another
 
 ## Read the warnings
 
-`playback.warnings` lists what did not line up. Check it before you trust a state.
+`playback.warnings` lists what did not line up. Check it before you trust a state. Each warning has a `kind` and a `message`.
 
 | Warning | Means |
 |---|---|
@@ -97,6 +105,8 @@ There is no trace store for a database in the package. To play back from another
 | `version-unknown` | The run was recorded without a version. |
 | `final-state-mismatch` | The rebuilt end state is not the stored one. Often the wrong schema. |
 | `gap` | Records were lost here: the buffer was full, or a write failed. |
+| `missing-reducer`, `reducer-error` | The schema does not fit the recording, or a reducer threw. |
+| `unknown-record`, `missing-run-start`, `unmatched-patch` | The trace has a record that playback cannot place. The `message` says which. |
 
 Pass a `version` on both sides, such as a git commit, to get the first two.
 

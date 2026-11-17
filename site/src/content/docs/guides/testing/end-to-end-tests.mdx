@@ -7,11 +7,17 @@ import Snippet from '../../../../components/Snippet.astro';
 
 An end-to-end test runs the agent as your application does: `agent.run`, a session store, a pause, a resume. It covers what step tests cannot: the path through the loop, the reducers, and what is saved.
 
-The samples use the support agent from [Unit-test steps & routes](../unit-test-steps-and-routes/).
+The samples use the support agent from [Unit-test steps & routes](../unit-test-steps-and-routes/), where its whole file is shown. You need:
+
+- a session store, here `InMemorySessionStore` of `@noetaris/harness-store`,
+- a mock model, here `MockOllama` of `@noetaris/harness-ollama` (every adapter package has one),
+- a test runner, here [vitest](https://vitest.dev/).
 
 ## Set up the whole agent
 
 Use the real agent and a real store. Replace only what reaches the outside: the model, and the resources with effects.
+
+The test file starts like this. `text` builds the full response object that a mock model takes. `createTriageAgent(model, sendMail, store)` is the agent, with the store as its third argument. `pickModel` is for the smoke test further down:
 
 <Snippet file="examples/guides/testing/end-to-end.test.ts" region="setup" title="triage.e2e.test.ts" />
 
@@ -44,7 +50,7 @@ This test proves things no step test can: that the question is saved, that nothi
 
 <Snippet file="examples/guides/testing/end-to-end.test.ts" region="failure" title="triage.e2e.test.ts" />
 
-The mail fake fails once. The first run ends with `$error`, the second run with the same `requestId` continues at the step that failed. The test asserts that the customer gets one mail, not two.
+The mail fake fails once. The first run ends with `$error`, the second run with [the same `requestId`](../../../concepts/turns-and-request-id/) continues at the step that failed. The test asserts that the customer gets one mail, not two.
 
 Write such a test for every effect that must not happen twice.
 
@@ -53,6 +59,15 @@ Write such a test for every effect that must not happen twice.
 A mock proves that your code handles an answer. It cannot prove that a real model gives that answer to your prompt. Keep a few tests that call a real model, and keep them out of the normal run:
 
 <Snippet file="examples/guides/testing/end-to-end.test.ts" region="live" title="triage.e2e.test.ts" />
+
+`pickModel` is not part of the harness. It is a helper of these samples that builds the adapter the environment names. `HARNESS_PROVIDER` and `HARNESS_MODEL` are names of the samples too: the harness does not read them. Copy the helper, or create your adapter directly, for example `new Ollama('qwen3:4b')`.
+
+<details>
+<summary>pick-model.ts</summary>
+
+<Snippet file="examples/_shared/pick-model.ts" title="pick-model.ts" />
+
+</details>
 
 Rules for such tests:
 
@@ -67,7 +82,11 @@ A local model with Ollama costs nothing and needs no key. It is a good default f
 
 The in-memory store behaves like the others for one process. What differs in PostgreSQL and Redis is what several processes do to each other: claims, expiry, lost saves.
 
-If you depend on that, add a few tests against a real database, and skip them unless its address is set, the same way as the smoke test. [PostgreSQL store](../../persistence/postgres/) has such a test.
+If you depend on that, add a few tests against a real database, and skip them unless its address is set, the same way as the smoke test:
+
+<Snippet file="examples/guides/testing/real-store.test.ts" region="real-store" title="triage.pg.test.ts" />
+
+`PG_URL` is a name of this sample. `openStore` and `migrate` are the two small functions of the [PostgreSQL store](../../persistence/postgres/) guide: they create the store and its tables. `noMail` is a mail function that does nothing.
 
 ## How many of each
 
@@ -77,3 +96,10 @@ If you depend on that, add a few tests against a real database, and skip them un
 | Step tests | One or a few per step. | Prompts, updates, questions, errors |
 | End-to-end tests with a mock | One per path through the loop. | Paths, reducers, the store, effects |
 | Smoke tests with a real model | A few. | That prompts still work |
+
+## Related pages
+
+- [Unit-test steps & routes](../unit-test-steps-and-routes/)
+- [Mock providers & observers](../mock-providers-and-observers/)
+- [Idempotent requests](../../production/idempotent-requests/): why a repeated `requestId` does not run twice.
+- [Tutorial: Writing tests](../../../tutorial/ch-11/)

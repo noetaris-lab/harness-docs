@@ -6,7 +6,7 @@ description: Find out how much of your input comes from the provider's prompt ca
 import Snippet from '../../../../components/Snippet.astro';
 import Output from '../../../../components/Output.astro';
 
-This guide shows how to measure two things about your model calls: how well the prompt cache works, and what the calls cost. To set caching up, read [Prompt caching](../../providers/prompt-caching/) first.
+This guide shows how to measure two things about your model calls: how well the prompt cache works, and what the calls cost. To set caching up, read [Prompt caching (guide)](../../providers/prompt-caching/) first.
 
 ## The numbers a call reports
 
@@ -18,6 +18,8 @@ Every model call reports its token counts. They are on the response, and on the 
 | `output` | The tokens the model wrote. |
 | `cacheRead` | The part of `input` that came from the cache. This is a hit. |
 | `cacheWrite` | The part of `input` that was written to the cache for later calls. |
+
+The table uses the names of the `tokens` object on the `llm.response` event. On the response the same counts are `usage.inputTokens`, `usage.outputTokens`, `usage.cacheReadTokens` and `usage.cacheWriteTokens`.
 
 The cache counts are **parts** of `input`. Do not add them to it.
 
@@ -32,11 +34,15 @@ A cache count can be missing. That means the provider did not report it, which i
 
 ## Measure with a small observer
 
-An observer gets every `llm.response` event of a run. This one adds the counts up for each model:
+An observer gets every `llm.response` event of a run. The sample observer adds the counts up for each model. Its file starts with the types it works with:
+
+<Snippet file="examples/guides/observability/cache-hits-and-cost/usage-meter.ts" region="types" title="usage-meter.ts" />
+
+`Observer` is a type of `@noetaris/harness`. The meter itself:
 
 <Snippet file="examples/guides/observability/cache-hits-and-cost/usage-meter.ts" region="meter" title="usage-meter.ts" />
 
-Give it to your runs, and read the totals when you want them:
+Give it to your runs, and read the totals when you want them. `assistant` is any agent whose steps call a model:
 
 <Snippet file="examples/guides/observability/cache-hits-and-cost/usage-meter.test.ts" region="use" title="app.ts" />
 
@@ -54,7 +60,9 @@ The harness knows token counts, not prices. Prices differ by provider and model,
 
 The function takes the cached tokens out of the input before it prices the rest. It also works out what the same calls would have cost with no cache, so you see what caching saves.
 
-Three calls that share a long prefix. The counts come from a mock model, and the prices are made up for the sample:
+<Snippet file="examples/guides/observability/cache-hits-and-cost/usage-meter.test.ts" region="cost-use" title="app.ts" />
+
+The sample makes three calls that share a long prefix, and prints the totals, the hit rate and the cost. The counts come from a mock model, and the prices are made up for the sample:
 
 <Output file="examples/guides/observability/cache-hits-and-cost/usage.out.txt" />
 
@@ -85,3 +93,10 @@ To get cost in your backend, multiply the counters by your prices there. The ext
 - **Cache writes without reads.** You pay for writing and get nothing back. The prefix is too short-lived, or each call has a different one.
 - **Input tokens per call.** A number that grows with each turn is a conversation that needs trimming or a summary.
 - **Calls per run.** The histogram `gen_ai.invoke_agent.inference_calls` shows agents that loop more than you expect.
+
+## Related pages
+
+- [Prompt caching (concept)](../../../concepts/prompt-caching/): how the cache works, and why the prefix matters.
+- [Prompt caching (guide)](../../providers/prompt-caching/): turn caching on for each provider.
+- [OpenTelemetry setup](../opentelemetry-setup/)
+- [Telemetry reference](../../../reference/telemetry/)

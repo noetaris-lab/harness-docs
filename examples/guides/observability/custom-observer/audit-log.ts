@@ -1,4 +1,5 @@
-import { composeObservers, type Observer } from '@noetaris/harness';
+// #region types
+import type { Observer } from '@noetaris/harness';
 
 export interface AuditRecord {
   at: string;
@@ -6,6 +7,7 @@ export interface AuditRecord {
   what: string;
   [key: string]: unknown;
 }
+// #endregion types
 
 // #region observer
 /** Writes one record for every run, step, question and tool call. `write` is your log. */
@@ -62,10 +64,3 @@ export function createBufferedSender(send: (batch: AuditRecord[]) => Promise<voi
   };
 }
 // #endregion buffered
-
-// #region compose
-/** Several observers on one run: each hook is passed to all of them, in this order. */
-export function allObservers(...observers: Observer[]): Observer {
-  return composeObservers(observers);
-}
-// #endregion compose

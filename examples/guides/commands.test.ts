@@ -2,11 +2,17 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const scripts = ['./observability/commands.sh', './testing/commands.sh', './debugging/commands.sh', './persistence/postgres/commands.sh'];
+const scripts = ['./observability/commands.sh', './testing/commands.sh', './debugging/commands.sh', './persistence/postgres/commands.sh', './tools/mcp-servers/commands.sh'];
 
 test('every package in the install commands is installed for the samples', () => {
   const manifest = JSON.parse(read('../package.json')) as { dependencies: Record<string, string>; devDependencies?: Record<string, string> };
-  const installed = [...Object.keys(manifest.dependencies), ...Object.keys(manifest.devDependencies ?? {})];
+  // The test runner is installed once, at the workspace root.
+  const workspace = JSON.parse(read('../../package.json')) as { devDependencies?: Record<string, string> };
+  const installed = [
+    ...Object.keys(manifest.dependencies),
+    ...Object.keys(manifest.devDependencies ?? {}),
+    ...Object.keys(workspace.devDependencies ?? {}),
+  ];
 
   for (const script of scripts) {
     const installLines = read(script)

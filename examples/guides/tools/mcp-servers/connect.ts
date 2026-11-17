@@ -1,5 +1,8 @@
+// #region imports
 import { MCPClient } from '@noetaris/harness-mcp';
-import type { AgentTool } from '../tool-loop/tool-loop.ts';
+import type { LLM } from '@noetaris/harness-types';
+import { createToolAgent, weatherTools, type AgentTool } from '../tool-loop/tool-loop.ts';
+// #endregion imports
 
 // #region stdio
 /** Starts an MCP server as a child process and connects to it. */
@@ -47,3 +50,20 @@ export function mcpTools(server: string, client: MCPClient): Record<string, Agen
   return tools;
 }
 // #endregion tools
+
+// #region together
+/** One run with local tools and the tools of an MCP server: connect, run, disconnect. */
+export async function askWithNotes(model: LLM, question: string, command: string, args: string[]) {
+  const client = await connectStdio(command, args);
+  try {
+    const tools = { ...weatherTools, ...mcpTools('notes', client) };
+    console.log(Object.keys(tools).join('\n'));
+
+    const agent = createToolAgent(model, tools);
+    return await agent.run({ messages: [{ role: 'user', content: question }] }, {});
+  } finally {
+    // Closes the connection, and stops the server that was started as a child process.
+    await client.disconnect();
+  }
+}
+// #endregion together

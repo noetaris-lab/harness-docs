@@ -15,7 +15,6 @@ export const schema = {
   sent: field<boolean>({ default: () => false }),
 };
 
-// #region harness
 /** A support agent: classify the message, write a reply, let a person check refunds, send. */
 export function createTriageHarness(store?: SessionStore) {
   const builder = createHarness<Ctx>()(schema).provide('model', required()).provide('sendMail', required());
@@ -61,8 +60,9 @@ export function createTriageHarness(store?: SessionStore) {
       .end(),
   );
 }
-// #endregion harness
-
+// #region agent
+/** The agent: the harness with its resources. The store is optional. */
 export function createTriageAgent(model: LLM, sendMail: Ctx['sendMail'], store?: SessionStore) {
   return createAgent('triage', createTriageHarness(store), { model, sendMail });
 }
+// #endregion agent

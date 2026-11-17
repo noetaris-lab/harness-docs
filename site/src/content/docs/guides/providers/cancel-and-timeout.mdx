@@ -12,7 +12,7 @@ This guide shows how to keep model calls from running longer than you want: when
 
 A model call takes an `AbortSignal`. When the signal aborts, the adapter closes the request and `invoke` rejects.
 
-The harness does not pass a signal for you. Your step does, and it can join several:
+The harness does not pass a signal for you. Your step does, and it can join several. This agent has one step. Its time limit for a call is a value that the agent gets when it is created:
 
 <Snippet file="examples/guides/providers/cancel-and-timeout/timeouts.ts" region="step" title="timeouts.ts" />
 
@@ -56,15 +56,19 @@ The `signal` resource is followed by runs started with `agent.run`. A run contin
 
 ## The four cases
 
-The same slow model, 200 ms for a call, in four situations:
+The same slow model, 200 ms for a call, in four situations. The model is a mock with `latencyMs`, and each line prints the `signal` of the outcome:
+
+<Snippet file="examples/guides/providers/cancel-and-timeout/cases.test.ts" region="cases" title="The four cases" />
 
 <Output file="examples/guides/providers/cancel-and-timeout/timeouts.out.txt" />
 
 ## Test it
 
-The mock adapters help with both checks. `lastOptions` shows what the step passed, and `latencyMs` makes the mock slow:
+The mock adapters help with both checks. `lastOptions` shows what the step passed. `latencyMs`, in the second argument of the mock, makes it slow. Every mock adapter has both. This test uses `MockOllama`:
 
 <Snippet file="examples/guides/providers/cancel-and-timeout/timeouts.test.ts" region="test" title="timeouts.test.ts" />
+
+[Mock providers & observers](../../testing/mock-providers-and-observers/) shows the mocks in full.
 
 ## What a cancelled call costs
 
@@ -74,5 +78,7 @@ For what happens to the session after a stop, read [Cancellation](../../../conce
 
 ## Related pages
 
+- [Cancellation](../../../concepts/cancellation/)
+- [Mock providers & observers](../../testing/mock-providers-and-observers/)
 - [Retry & recovery](../../production/retry-and-recovery/)
 - [Signals & framework state](../../../reference/signals-and-framework-state/)

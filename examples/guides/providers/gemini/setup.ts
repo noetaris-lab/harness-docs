@@ -1,8 +1,8 @@
+import { ask } from '../assistant.ts';
+// #region create
 import { Gemini, MockGemini } from '@noetaris/harness-google';
 import type { LLM } from '@noetaris/harness-types';
-import { ask } from '../assistant.ts';
 
-// #region create
 /** The key comes from the environment variable GEMINI_API_KEY. */
 export function createModel(model: string): LLM {
   return new Gemini(model);

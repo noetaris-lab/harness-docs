@@ -1,8 +1,8 @@
+import { ask } from '../assistant.ts';
+// #region create
 import { MockOpenAI, OpenAI } from '@noetaris/harness-openai';
 import type { LLM } from '@noetaris/harness-types';
-import { ask } from '../assistant.ts';
 
-// #region create
 /** The key comes from the environment variable OPENAI_API_KEY. */
 export function createModel(model: string): LLM {
   return new OpenAI(model);

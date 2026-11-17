@@ -10,6 +10,18 @@ This guide shows how to build the loop that most agents are made of: the model a
 
 The harness does not run tools for you. The loop is two steps that you write once.
 
+## Install
+
+The loop needs the harness and the package with the shared model types. See [Installation](../../../getting-started/installation/) for a new project.
+
+<Snippet file="examples/getting-started/install.sh" region="core" title="" />
+
+Every sample on this page is part of one file, `tool-loop.ts`. It starts with these imports:
+
+<Snippet file="examples/guides/tools/tool-loop/tool-loop.ts" region="imports" title="tool-loop.ts" />
+
+`Tool`, `Message` and `LLM` are the types that every model adapter shares. `LLM` is the model: an object with an `invoke` method.
+
 ## Define the tools
 
 A tool has two halves. The definition is what the model reads. The function is what your code runs.
@@ -26,6 +38,8 @@ Return text from a tool. A result goes back to the model as a message, and a mes
 
 ## Write the loop
 
+`Ctx` says what the steps get: a model and the tools. `createHarness<Ctx>()` takes the state fields, and `.provide` says where each part of `Ctx` comes from.
+
 <Snippet file="examples/guides/tools/tool-loop/tool-loop.ts" region="loop" title="tool-loop.ts" />
 
 The four numbered comments are the whole pattern:
@@ -35,9 +49,17 @@ The four numbered comments are the whole pattern:
 3. **`act`** runs each call and adds one `tool` message for each, with the id of the call.
 4. **`.next('think')`** sends the run back to the model.
 
+The last step, `give_up`, is for a model that never stops asking. It is explained in [Limit the rounds](#limit-the-rounds).
+
 ## Run it
 
+`createAgent` makes an agent from the harness, and fills the two `required()` providers. `agent.run` takes the input for the state and the resources of this run, here none.
+
+<Snippet file="examples/guides/tools/tool-loop/tool-loop.ts" region="run" title="tool-loop.ts" />
+
 <Output file="examples/guides/tools/tool-loop/tool-loop.out.txt" />
+
+This output was made in a test, with a scripted model that gives the same two answers each time. For a real model, pass a model object of a provider, as shown in the provider guides: [Anthropic](../../providers/anthropic/), [OpenAI](../../providers/openai/), [Gemini](../../providers/gemini/) or [Ollama](../../providers/ollama/).
 
 The model asked for two tools in one message. Each call got its own result, and the second model call wrote the answer.
 
@@ -56,6 +78,10 @@ Let an error through only when the run cannot go on, such as a lost database con
 ### Limit the rounds
 
 A model can get stuck asking for the same tool forever. Count the model calls in the state, and end the run with a signal of its own when the count is reached. The caller sees `too_many_rounds` and can decide what to tell the person.
+
+At that moment the last message holds tool calls with no results. The `give_up` step answers each of them with a short `tool` message before the run ends. Without it, the next turn on the same session would send a conversation that providers reject.
+
+The sample counts for one run. With a session store, `rounds` is saved with the session and goes on counting in the next turn. Pass `rounds: 0` in the input of each new turn to start again.
 
 ### Use `runTool`
 
@@ -78,7 +104,7 @@ Run them one after the other when the order matters, or when tools change someth
 | Provider | Use |
 |---|---|
 | `required()` | Each agent gets its own set of tools. |
-| A value in `provide` | Every agent on the harness shares the tools. |
+| A value: `.provide('tools', weatherTools)` | Every agent on the harness shares the tools. |
 | `runtime()` | The tools depend on the request, for example on the user's rights. |
 
 The tutorial builds this loop for a coding agent in [chapter 2](../../../tutorial/ch-02/), and adds tools from MCP servers in [chapter 6](../../../tutorial/ch-06/).

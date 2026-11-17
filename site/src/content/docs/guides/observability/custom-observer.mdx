@@ -32,11 +32,17 @@ Two more hooks, `wrap` and `carry`, are for tracing bridges. Most observers do n
 
 ## An example: an audit log
 
+The type `Observer` is an export of `@noetaris/harness`, so there is nothing more to install. The sample file starts with the import and the shape of one record:
+
+<Snippet file="examples/guides/observability/custom-observer/audit-log.ts" region="types" title="audit-log.ts" />
+
+The observer:
+
 <Snippet file="examples/guides/observability/custom-observer/audit-log.ts" region="observer" title="audit-log.ts" />
 
 `onStepSettled` is the hook to use when you want one record for each step. It is called on every path: success, error, question, stop. Its event tells the `outcome`, which is `ok`, `error`, `interrupt` or `stopped`.
 
-Give the observer to a run:
+Give the observer to a run. `agent` is a small tool agent here, `records` is an array, and `fixedClock` returns a fixed date so that the output is stable:
 
 <Snippet file="examples/guides/observability/custom-observer/audit-log.test.ts" region="use" title="app.ts" />
 
@@ -64,9 +70,9 @@ The error is not lost. By default it is written with `console.error`, with the n
 
 ## Several observers
 
-A run takes one observer. To use several, combine them:
+A run takes one observer. To use several, combine them with `composeObservers` from `@noetaris/harness`. It takes an array. Here `meter.observer` is a second observer:
 
-<Snippet file="examples/guides/observability/custom-observer/audit-log.ts" region="compose" title="audit-log.ts" />
+<Snippet file="examples/guides/observability/custom-observer/audit-log.test.ts" region="compose-use" title="app.ts" />
 
 Each hook is passed to every observer, in the order of the list. This is how you run your own observer next to the OpenTelemetry one.
 

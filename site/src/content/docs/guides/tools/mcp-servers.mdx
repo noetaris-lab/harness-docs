@@ -8,13 +8,21 @@ import Output from '../../../../components/Output.astro';
 
 This guide shows how to give an agent the tools of an MCP server. MCP, the Model Context Protocol, is an open standard for offering tools to models. Many products ship an MCP server, so one integration gives you many tools.
 
-It builds on the loop from [Implement a tool loop](../tool-loop/).
+It builds on the loop from [Implement a tool loop](../tool-loop/). The agent (`createToolAgent`), the tool shape (`AgentTool`) and the local tool (`weatherTools`) come from that guide.
 
 ## Install
 
-<Snippet file="tutorial/ch-06/commands.sh" region="install" title="" />
+<Snippet file="examples/guides/tools/mcp-servers/commands.sh" region="install" title="" />
 
-`@noetaris/harness-mcp` is the client. `@modelcontextprotocol/sdk` is needed only if you also write a server.
+`@noetaris/harness-mcp` is the client. It is all you need to use a server.
+
+If you also write a server, add the MCP SDK to your own project:
+
+<Snippet file="examples/guides/tools/mcp-servers/commands.sh" region="install-server" title="" />
+
+The samples of this page are in one file, with these imports:
+
+<Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="imports" title="connect.ts" />
 
 ## Connect to a server
 
@@ -27,6 +35,7 @@ A server runs either as a child process of your program, or somewhere else behin
 | | `MCPClient.fromStdio` | `MCPClient.fromHttp` |
 |---|---|---|
 | The server | Is started by your program: `command`, `args`, `env` | Already runs. You give its URL. |
+| Transport | stdio | Streamable HTTP. Servers that only speak the older SSE transport are not supported. |
 | Use for | Local tools: files, git, a command line program | Shared services |
 | Extra | — | `headers`, for example for a token |
 
@@ -40,13 +49,24 @@ An MCP result is a list of content parts and a flag `isError`. The function keep
 
 ## Use the tools in the loop
 
-Turn a server's tools into the shape your loop uses:
+Turn a server's tools into the shape your loop uses. `AgentTool` is the interface from [Implement a tool loop](../tool-loop/#define-the-tools): a `definition` for the model and a `run` function.
 
 <Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="tools" title="connect.ts" />
 
-Then merge them with your own tools: `{ ...localTools, ...mcpTools('notes', client) }`. The loop does not change. This is the tool list of an agent with one local tool and the two tools of a sample server:
+Then merge them with your own tools. The loop does not change. This function puts the pieces together: connect, build the tools, run the agent, disconnect.
+
+<Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="together" title="connect.ts" />
+
+With a sample server that keeps notes, started with `askWithNotes(model, question, 'node', ['--import', 'tsx', 'notes-server.ts'])`, the function prints the tool list of the agent. It has one local tool and the two tools of the server:
 
 <Output file="examples/guides/tools/mcp-servers/tools.out.txt" />
+
+<details>
+<summary>notes-server.ts, the sample server</summary>
+
+<Snippet file="examples/guides/tools/mcp-servers/notes-server.ts" title="notes-server.ts" />
+
+</details>
 
 ### Name the tools yourself
 
@@ -75,9 +95,13 @@ The tutorial asks before every MCP call in [chapter 6](../../../tutorial/ch-06/)
 ## Refresh and clean up
 
 - **The tool list is read once,** when the client connects. If a server's tools can change while your program runs, call `await client.discover()` to read them again, for example before each turn.
-- **Disconnect at the end.** `await client.disconnect()` closes the connection, and stops a server that was started as a child process. After that, `tools()` and `callTool()` throw.
+- **Disconnect at the end.** `await client.disconnect()` closes the connection, and stops a server that was started as a child process. Put it in a `finally`, as `askWithNotes` does. After that, `tools()` and `callTool()` throw.
 - **One client can serve many runs.** Create clients when your program starts, give the tools to the agent, and disconnect when it stops.
 
 ## Related pages
 
+- [Implement a tool loop](../tool-loop/)
+- [Show progress with events & listeners](../progress-events/)
+- [Interrupts & replay](../../../concepts/interrupts-and-replay/)
+- [Tutorial chapter 6: Extending with MCP](../../../tutorial/ch-06/)
 - [Limitations](../../../reference/limitations/)

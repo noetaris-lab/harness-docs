@@ -1,3 +1,4 @@
+// #region types
 import type { Observer } from '@noetaris/harness';
 
 /** Prices in your currency for one million tokens. Take them from your provider's price list. */
@@ -25,6 +26,7 @@ interface ResponseEvent {
   modelId: string;
   tokens: { input: number; output: number; cacheRead?: number; cacheWrite?: number };
 }
+// #endregion types
 
 // #region meter
 /** Adds up the tokens of every model call it sees, for each model. */

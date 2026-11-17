@@ -3,7 +3,7 @@
 set -euo pipefail
 
 # #region install-recorder
-pnpm add @noetaris/harness-recorder
+pnpm add @noetaris/harness-recorder @noetaris/harness-store
 # #endregion install-recorder
 
 # #region install-cli
@@ -11,8 +11,12 @@ pnpm add -D @noetaris/harness-cli
 pnpm add @noetaris/harness @noetaris/harness-recorder
 # #endregion install-cli
 
+# #region cli-env
+export ORDERS_DATA_DIR=./data
+# #endregion cli-env
+
 # #region cli-inspect
-ORDERS_DATA_DIR=./data pnpm exec harness inspect
+pnpm exec harness inspect
 # #endregion cli-inspect
 
 # #region cli-debug

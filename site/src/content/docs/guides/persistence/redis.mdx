@@ -14,11 +14,21 @@ This guide shows how to keep sessions in Redis. The Redis store is fast and has 
 
 `ioredis` is a peer dependency: the store uses the client that your application creates.
 
+You also need a Redis server. For a first try, start one with Docker:
+
+<Snippet file="examples/guides/persistence/postgres/commands.sh" region="database-redis" title="" />
+
 ## Open the store
+
+The samples of this page are in one file, with these imports. Note that `Redis` is a named import of `ioredis`.
+
+<Snippet file="examples/guides/persistence/redis/store.ts" region="imports" title="store.ts" />
+
+`createWorker` is the small job agent of the [PostgreSQL store](../postgres/#several-workers) guide. It is used in the demo further down.
 
 <Snippet file="examples/guides/persistence/redis/store.ts" region="open" title="store.ts" />
 
-The store does not own the connection. You create the client and you close it.
+The store does not own the connection. You create the client and you close it. The URL is a Redis URL, for example `openStore(process.env.REDIS_URL ?? 'redis://localhost:6379')`.
 
 | Option | Meaning | Default |
 |---|---|---|
@@ -34,19 +44,27 @@ There is nothing to migrate. Give the store to the harness with `.store({ sessio
 | `<prefix>:{<agent id>:<session id>}:runs` | The newest stored run of the session, as JSON |
 | `<prefix>:{<agent id>:<session id>}:claims` | The claim on the session, while a run works on it. It expires by itself. |
 
-The braces are a Redis Cluster hash tag. They put both keys of a session in the same slot, so the store works on a cluster.
+The braces are a Redis Cluster hash tag. They put both keys of a session in the same slot, so the store works on a cluster. On a cluster, do not use `{` or `}` in the prefix, and do not start an agent id with `}`: that breaks the tag, and `save` fails with a `CROSSSLOT` error.
 
 The `runs` key has no expiry. Sessions stay until you delete their keys. Set your own policy for that.
 
 ## Several workers
 
+The demo runs two workers on one session. `createWorker(store, instanceId)` builds an agent on the store, with one step that takes 100 ms and adds a line to a log:
+
+<Snippet file="examples/guides/persistence/postgres/store.ts" region="agent" title="createWorker, from the PostgreSQL guide" />
+
 <Snippet file="examples/guides/persistence/redis/store.ts" region="demo" title="store.ts" />
 
-This output comes from a run against a real Redis server:
+`await demo(process.env.REDIS_URL!, 'order-1')` prints the lines below. They come from a run against a real Redis server:
 
 <Output file="examples/guides/persistence/redis/demo.out.txt" />
 
 The claims work as with PostgreSQL: the second worker got `SessionBusyError` while the first one worked, and ran on top of its result afterwards. One key is left for the session. The claim key is gone.
+
+:::caution[Current limit]
+The claim record does not hold the worker's `instanceId`. A claim key does not tell you which worker holds a session. The stored run does: its `metadata.instanceId` is the worker that saved it.
+:::
 
 ## What this store does not keep
 

@@ -9,7 +9,7 @@ This guide shows where the system prompt goes, and how to build one that has a f
 
 ## Pass it with the call
 
-The system prompt is the `system` option of `invoke`. It is not a message, and the contract has no `system` role.
+The system prompt is the `system` option of `invoke`. It is not a message, and the contract has no `system` role. The types in the samples come from `@noetaris/harness-types`.
 
 <Snippet file="examples/guides/providers/system-prompts/system.ts" region="string" title="system.ts" />
 
@@ -28,13 +28,17 @@ Because it is an option of the call, each step can use its own prompt, and one a
 
 ## Give the prompt to the agent
 
-A prompt that is typed into a step is fixed for every agent built on that harness. To let agents differ, make the prompt a provider:
+A prompt that is typed into a step is fixed for every agent built on that harness. To let agents differ, make the prompt a provider. A provider is a named value that the harness gives to every step through `ctx`. [Providers & ctx](../../../concepts/providers-and-ctx/) explains them.
 
 | Where the prompt comes from | Use |
 |---|---|
 | A constant in the step | One agent, one prompt. |
 | `provide('prompt', required())` | Several agents on one harness, each with its own prompt. |
 | A state field or a `runtime()` provider | A prompt that depends on the session or the request. |
+
+With `required()`, the value is given when the agent is created. With `runtime()`, it is given with each run. This harness takes the prompt as a `required()` provider, and two agents are built on it:
+
+<Snippet file="examples/guides/providers/system-prompts/prompt-provider.ts" title="prompt-provider.ts" />
 
 The tutorial moves its prompt from a constant to a `required()` provider in [chapter 8](../../../tutorial/ch-08/).
 
@@ -48,7 +52,9 @@ Two reasons to split it this way.
 
 **Order.** A provider's prompt cache matches a request from its start. If the customer's name were in the first sentence, no two customers could share a cache entry. With the fixed part first, all of them share it.
 
-**The mark.** `cachePoint: true` on the last fixed block tells providers that cache on request where the reusable part ends. Providers that cache by themselves ignore the mark, so it is safe to leave in.
+**The mark.** `cachePoint: true` on the last fixed block tells providers that cache on request where the reusable part ends.
+
+Gemini and Ollama ignore the mark. OpenAI uses it on newer models and leaves it out on older ones. One mark is safe everywhere.
 
 ## What to keep out
 
@@ -67,5 +73,6 @@ Without the `system` option, no system prompt is sent. An empty string is not th
 
 ## Related pages
 
-- [Prompt caching](../prompt-caching/)
+- [Prompt caching (guide)](../prompt-caching/)
+- [Providers & ctx](../../../concepts/providers-and-ctx/)
 - [LLM contract](../../../concepts/llm-contract/)

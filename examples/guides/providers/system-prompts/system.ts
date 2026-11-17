@@ -1,6 +1,6 @@
+// #region string
 import type { LLM, Message, TextBlock } from '@noetaris/harness-types';
 
-// #region string
 /** The simple form: the system prompt is a string. */
 export async function askWithString(model: LLM, question: string): Promise<string> {
   const response = await model.invoke([{ role: 'user', content: question }], {

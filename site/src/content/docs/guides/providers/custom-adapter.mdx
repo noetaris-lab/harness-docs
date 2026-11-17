@@ -23,6 +23,8 @@ The sample on this page is an adapter for "Acme", a made-up chat API. Its tests 
 
 Start with two functions: one from harness messages to the provider's shape, one from the provider's answer to an `LLMResponse`.
 
+The top of the file shows where the contract lives. `ObserverAware` and `TelemetryContext` come from `@noetaris/harness`. The message, response and event types, and the helper `toBlocks`, come from `@noetaris/harness-types`. `AcmeOptions` and `AcmeReply` are the adapter's own types:
+
 <Snippet file="examples/guides/providers/custom-adapter/acme-adapter.ts" region="translate" title="acme-adapter.ts" />
 
 The contract leaves you four things to map:
@@ -43,6 +45,8 @@ And three things to return, always:
 Refuse what the provider cannot take, such as an image type, in the translation. Then the error comes before any request and before any event.
 
 ## Write the adapter
+
+The class goes in the same file, below the two functions:
 
 <Snippet file="examples/guides/providers/custom-adapter/acme-adapter.ts" region="adapter" title="acme-adapter.ts" />
 
@@ -82,6 +86,20 @@ An adapter that is used outside the harness gets no telemetry. Every use of it i
 
 The tests of the sample check the four things that matter:
 
+1. the request and the response are translated;
+2. an abort rejects with the reason of the signal;
+3. what the provider cannot take is refused before a request is sent;
+4. inside an agent, each call reports its events.
+
+The tests use a local HTTP server that stands in for Acme. `mode` chooses its answer (`ok`, `tools` or `error`), `baseUrl` is its address, and `lastRequest` is the last body it received. `MockObserver` comes from `@noetaris/harness-testing`. `createAssistant` is the agent at the end of this page.
+
+<details>
+<summary>The stand-in server: the top of acme-adapter.test.ts</summary>
+
+<Snippet file="examples/guides/providers/custom-adapter/acme-adapter.test.ts" region="server" title="acme-adapter.test.ts" />
+
+</details>
+
 <Snippet file="examples/guides/providers/custom-adapter/acme-adapter.test.ts" region="contract-tests" title="acme-adapter.test.ts" />
 
 The last test runs the adapter inside an agent with a `MockObserver`. It proves that `withTelemetry` works, and that a failed call ends in `llm.error`.
@@ -89,6 +107,8 @@ The last test runs the adapter inside an agent with a `MockObserver`. It proves 
 ## Add a mock
 
 Give the users of your adapter a mock with the same events: a class that returns scripted responses, emits `llm.request` and `llm.response`, and honours the signal. The mocks of the existing adapters also record `lastMessages` and `lastOptions`, and can wait before they answer, which makes timeouts testable.
+
+The simplest start is to copy the pattern of an existing mock, such as `MockOllama` in `@noetaris/harness-ollama`. [Mock providers & observers](../../testing/mock-providers-and-observers/) shows what users expect from a mock.
 
 ## Check your adapter in an agent
 

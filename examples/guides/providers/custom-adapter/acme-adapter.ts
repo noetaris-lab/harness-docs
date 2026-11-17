@@ -1,3 +1,4 @@
+// #region translate
 import { randomUUID } from 'node:crypto';
 import type { ObserverAware, TelemetryContext } from '@noetaris/harness';
 import {
@@ -25,7 +26,6 @@ interface AcmeReply {
   tokens: { prompt: number; completion: number };
 }
 
-// #region translate
 /** The harness messages in the shape the Acme API wants. */
 function toAcmeMessages(messages: Message[], system: InvokeOptions['system']) {
   const out: unknown[] = [];

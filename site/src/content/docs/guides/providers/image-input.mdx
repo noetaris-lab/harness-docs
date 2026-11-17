@@ -9,7 +9,7 @@ This guide shows how to give a model an image, for example a screenshot or a pho
 
 ## Send an image
 
-A user message can be a list of content blocks. An image is one block: its bytes as base64 text, and its media type.
+A user message can be a list of content blocks. An image is one block: its bytes as base64 text, and its media type. The block type `ImageBlock` comes from `@noetaris/harness-types`, like `LLM` and `Message`.
 
 <Snippet file="examples/guides/providers/image-input/images.ts" region="block" title="images.ts" />
 
@@ -24,7 +24,7 @@ The same message works with every adapter. Each one turns the block into its pro
 | `type` | `'image'` |
 | `data` | The file's bytes as base64. No `data:` prefix. |
 | `mediaType` | The MIME type, for example `image/png`. |
-| `cachePoint` | Optional. Marks the end of a part of the request that will be sent again. |
+| `cachePoint` | Optional. Marks the end of the part of the request that the provider may cache. See [Prompt caching (guide)](../prompt-caching/). |
 
 ## What each provider accepts
 
@@ -47,7 +47,11 @@ So keep a pointer in the state, and build the image block when you call the mode
 
 <Snippet file="examples/guides/providers/image-input/images.ts" region="pointers" title="images.ts" />
 
-In the step that calls the model, turn the stored messages into model messages, and pass those to `invoke`. The state keeps the small form. The model gets the full form, for the length of one call.
+The state field then holds the small form for user messages, and normal assistant and tool messages. In the step that calls the model, turn the stored messages into model messages, and pass those to `invoke`:
+
+<Snippet file="examples/guides/providers/image-input/agent.ts" title="agent.ts" />
+
+The state keeps the small form. The model gets the full form, for the length of one call. A run of this agent starts with a stored message, for example `{ role: 'user', text: 'What does this show?', imagePaths: ['shot.png'] }`.
 
 The pointer can be a file path, as here, or an id in object storage or a database. What matters is that the state holds the pointer and not the bytes.
 
@@ -61,5 +65,8 @@ The tutorial builds this into a full agent in [chapter 7](../../../tutorial/ch-0
 
 ## Related pages
 
+- Provider pages: [Anthropic](../anthropic/), [OpenAI](../openai/), [Gemini](../gemini/), [Ollama](../ollama/)
+- [Prompt caching (guide)](../prompt-caching/)
+- [Switching & fallback providers](../switching-and-fallback/)
 - [Provider capabilities](../../../reference/provider-capabilities/)
 - [Limitations](../../../reference/limitations/)

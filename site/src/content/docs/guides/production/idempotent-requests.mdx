@@ -25,7 +25,13 @@ An id that you make up when the request arrives protects nothing: each delivery 
 
 ## 2. Pass it with the run
 
-Give the id to `agent.run` as `requestId`, together with a `sessionId`. You need a session store.
+Give the id to `agent.run` as `requestId`, together with a `sessionId`. You need a [session store](../../persistence/choosing-a-store/).
+
+The sample has a small agent for order events. Each delivery adds one event to the `events` field of the order's session, and the step writes a `summary` of all events so far.
+
+<Snippet file="examples/guides/production/idempotent-requests/handle-once.ts" region="agent" title="handle-once.ts" />
+
+The handler takes one delivery and passes its id with the run:
 
 <Snippet file="examples/guides/production/idempotent-requests/handle-once.ts" region="handle" title="handle-once.ts" />
 
@@ -37,9 +43,26 @@ The agent is protected. Your handler is not: the code after `agent.run` would ru
 
 So the handler must know whether the run was real. A repeated request calls no observer hook. A real run calls `onRunStart`. A tiny observer that sets a flag tells the two apart, as the sample does with `ran`.
 
+The flag alone is not enough. `onRunStart` is also not called when the run could not start, and that is not a repeat:
+
+| What happened | The handler sees | Answer of the sample |
+|---|---|---|
+| The request ran before | no hook, and no `$error` | `duplicate`: acknowledge it |
+| Another process works on the session, the session waits for an answer, or the store could not be read | no hook, and the signal `$error` | `retry-later`: the sender must deliver again |
+| This process already works on the session | `agent.run` throws `SessionInFlightError` | `retry-later` |
+| The run started | the hook was called | `handled` or `failed` |
+
+Never acknowledge a `retry-later` delivery as done. It was not handled, and if the sender does not send it again, the request is lost.
+
+This function sends four deliveries for one order:
+
+<Snippet file="examples/guides/production/idempotent-requests/handle-once.ts" region="deliveries" title="handle-once.ts" />
+
+Called with an `InMemorySessionStore`, it prints:
+
 <Output file="examples/guides/production/idempotent-requests/handle-once.out.txt" />
 
-Four deliveries, two runs of the agent, two notifications. The last line of deliveries is a late repeat: `d-1` came again after `d-2` had been handled, and was still recognised.
+Four deliveries, two runs of the agent, two notifications. The fourth delivery is a late repeat: `d-1` came again after `d-2` had been handled, and was still recognised.
 
 ## What you need from the store
 
@@ -49,7 +72,7 @@ Four deliveries, two runs of the agent, two notifications. The last line of deli
 | no `findRequest` (Redis) | only when it repeats the newest request of its session |
 | claims (PostgreSQL, Redis) | also when both deliveries arrive at the same moment |
 
-Without claims, two deliveries that arrive together may both run. With claims, the second one gets `SessionBusyError`. Answer "try again later", and its repeat then returns the first one's result.
+Without claims, two deliveries that arrive together may both run. With claims, the second one gets `$error` with `SessionBusyError`. That is the `retry-later` case of the sample: answer "try again later", and its repeat then returns the first one's result.
 
 ## What a repeat returns
 
@@ -72,5 +95,7 @@ The last row means that a retry of a failed request is also the way to try again
 
 ## Related pages
 
+- [Turns & requestId](../../../concepts/turns-and-request-id/)
+- [Choosing a store](../../persistence/choosing-a-store/)
 - [Retry & recovery](../retry-and-recovery/)
 - [Serving over HTTP](../serving-over-http/)

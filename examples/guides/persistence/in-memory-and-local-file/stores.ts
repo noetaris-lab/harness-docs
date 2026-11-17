@@ -1,7 +1,9 @@
+// #region imports
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createAgent, createHarness, field, type SessionStore } from '@noetaris/harness';
 import { InMemorySessionStore, LocalFileSessionStore } from '@noetaris/harness-store';
+// #endregion imports
 
 // #region agent
 /** A counter that remembers its value in a session. */

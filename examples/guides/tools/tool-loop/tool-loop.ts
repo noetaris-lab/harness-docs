@@ -1,5 +1,7 @@
+// #region imports
 import { createAgent, createHarness, field, required } from '@noetaris/harness';
 import { runTool, type LLM, type Message, type Tool } from '@noetaris/harness-types';
+// #endregion imports
 
 // #region tools
 /** A tool: what the model reads, and the function your code runs. */
@@ -24,15 +26,16 @@ export const weatherTools: Record<string, AgentTool> = {
 };
 // #endregion tools
 
+// #region loop
+/** What the steps get as `ctx`: the model, and the tools by name. */
 interface Ctx {
   model: LLM;
   tools: Record<string, AgentTool>;
 }
 
-/** How many times one turn may call the model. */
+/** How many times one run may call the model. */
 export const MAX_ROUNDS = 8;
 
-// #region loop
 const harness = createHarness<Ctx>()({
   messages: field<Message[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }),
   rounds: field<number>({ default: () => 0 }),
@@ -67,7 +70,7 @@ const harness = createHarness<Ctx>()({
       .on('answer')
       .end()
       .on('too_many_rounds')
-      .end()
+      .to('give_up')
       // 3. Run the tools, and answer each call with a tool message.
       .step('act', {
         run: async (state, ctx) => {
@@ -93,10 +96,45 @@ const harness = createHarness<Ctx>()({
         },
       })
       // 4. Back to the model, with the results.
-      .next('think'),
+      .next('think')
+      // The limit was reached. Answer the open calls, so that the conversation stays valid.
+      .step('give_up', {
+        run: (state) => {
+          const last = state.messages.at(-1);
+          const calls = last?.role === 'assistant' ? (last.toolCalls ?? []) : [];
+          return {
+            messages: calls.map((call): Message => ({ role: 'tool', toolCallId: call.id, content: 'Not run: too many rounds.' })),
+          };
+        },
+        route: () => 'too_many_rounds',
+      })
+      .on('too_many_rounds')
+      .end(),
   );
 // #endregion loop
 
+// #region run
+/** An agent on the loop. `model` and `tools` fill the two `required()` providers. */
 export function createToolAgent(model: LLM, tools: Record<string, AgentTool>) {
   return createAgent('tool-agent', harness, { model, tools });
 }
+
+/** Runs one question, and prints the signal and the conversation. */
+export async function ask(model: LLM, question: string): Promise<void> {
+  const agent = createToolAgent(model, weatherTools);
+
+  // The input is merged into the state: one user message to start with.
+  const outcome = await agent.run({ messages: [{ role: 'user', content: question }] }, {});
+
+  console.log(`signal: ${outcome.signal}, model calls: ${outcome.state.rounds}`);
+  for (const message of outcome.state.messages as Message[]) {
+    const text =
+      message.role === 'assistant' && message.toolCalls
+        ? message.toolCalls.map((call) => `${call.name}(${JSON.stringify(call.input)})`).join(', ')
+        : message.role === 'tool'
+          ? `${message.toolCallId} -> ${message.content}`
+          : String(message.content);
+    console.log(`${message.role.padEnd(9)} ${text}`);
+  }
+}
+// #endregion run
