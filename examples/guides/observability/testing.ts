@@ -36,16 +36,25 @@ export function startTestTelemetry(serviceName = 'docs-sample') {
 
 /** The spans as an indented tree. `show` chooses the text of each line. */
 export function spanTree(spans: ReadableSpan[], show: (span: ReadableSpan) => string = (span) => span.name): string {
-  const ids = new Set(spans.map((span) => span.spanContext().spanId));
   const isBranch = (span: ReadableSpan) => span.name.startsWith('harness.branch');
-  // Branches of a fork start at almost the same time: list them by name.
-  const ordered = [...spans].sort((a, b) => (isBranch(a) && isBranch(b) ? a.name.localeCompare(b.name) : 0));
+  const ids = new Set(spans.map((span) => span.spanContext().spanId));
+  // The children of one span, in order. Only spans with the same parent are compared with each
+  // other: branches of a fork start at almost the same time, so they go by name, and all other
+  // spans go by start time.
+  const childrenOf = (parentId: string | undefined) =>
+    spans
+      .filter((span) => {
+        const parent = span.parentSpanContext?.spanId;
+        return parentId === undefined ? parent === undefined || !ids.has(parent) : parent === parentId;
+      })
+      .sort((a, b) =>
+        isBranch(a) && isBranch(b)
+          ? a.name.localeCompare(b.name)
+          : a.startTime[0] - b.startTime[0] || a.startTime[1] - b.startTime[1],
+      );
   const lines: string[] = [];
   const walk = (parentId: string | undefined, depth: number) => {
-    for (const span of ordered) {
-      const parent = span.parentSpanContext?.spanId;
-      const isChild = parentId === undefined ? parent === undefined || !ids.has(parent) : parent === parentId;
-      if (!isChild) continue;
+    for (const span of childrenOf(parentId)) {
       lines.push(`${'  '.repeat(depth)}${show(span)}`);
       walk(span.spanContext().spanId, depth + 1);
     }
