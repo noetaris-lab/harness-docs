@@ -77,7 +77,9 @@ The cloud providers were not called while this site was written. Pages about Ant
 
 ## Installing in a pnpm workspace
 
-Four packages are published with a manifest that pnpm cannot read inside a workspace. See [Limitations](../limitations/#the-published-manifests-of-some-packages) for the versions and what to do.
+Older versions of four packages were published with a manifest that pnpm cannot read inside a workspace: `@noetaris/harness-store` 0.6.0, `@noetaris/harness-mcp` 0.3.0, `@noetaris/harness-recorder` 0.1.1 and `@noetaris/harness-store-postgres` 0.4.0. With them, `pnpm install` stops with "Cannot convert undefined or null to object".
+
+The versions in the list above do not have this problem. Upgrade to them.
 
 ## Related pages
 

@@ -45,7 +45,7 @@ To delete a session, delete its file. To delete all sessions of an agent, delete
 
 ## PostgreSQL
 
-`migrate()` creates two tables, if they do not exist.
+`migrate()` creates two tables, if they do not exist. Call it at every start, from every instance.
 
 ### `session_runs`
 
@@ -69,7 +69,7 @@ To delete a session, delete its file. To delete all sessions of an agent, delete
 | `agent_id` | `text`, not null | |
 | `session_id` | `text`, not null | |
 | `nonce` | `text`, not null | A random value that names this claim. |
-| `instance_id` | `text` | Meant for the `instanceId` of the owner. Always `NULL` today: see [Limitations](../limitations/#a-claim-does-not-say-who-holds-it). |
+| `instance_id` | `text` | The `instanceId` of the agent that holds the claim. `NULL` when the agent has none. |
 | `expires_at` | `bigint`, not null | When the claim ends, in milliseconds since 1970. |
 
 - Primary key: `(agent_id, session_id)`. A session has one claim at most.
@@ -81,9 +81,7 @@ The table names are fixed. To keep several environments apart, use a schema or a
 
 To delete old sessions, delete their rows from `session_runs`. Delete whole sessions, not single versions.
 
-:::note[Current limit]
-`migrate()` is not safe when two processes call it at the same moment on a new database. Run it once per deployment, before the instances start.
-:::
+`migrate()` is safe when several instances call it at the same moment. It runs in one transaction, under the advisory lock `pg_advisory_xact_lock(4540306354163545750)`. Do not use that key for a lock of your own. On a database that is already migrated it only reads the catalog, and takes no table lock.
 
 ## Redis
 
@@ -92,7 +90,7 @@ Two keys for each session. The default prefix is `harness`.
 | Key | Type | Holds | Expires |
 |---|---|---|---|
 | `<prefix>:{<agentId>:<sessionId>}:runs` | string | JSON: `{ "version": N, "run": { the stored run } }`. The newest run only. | never |
-| `<prefix>:{<agentId>:<sessionId>}:claims` | string | JSON: the claim, with its random value. | with the claim's lifetime |
+| `<prefix>:{<agentId>:<sessionId>}:claims` | string | JSON: the claim, with its random value, and the `instanceId` of the agent that holds it when the agent has one. | with the claim's lifetime |
 
 - A save replaces the value of the `runs` key. Earlier runs are gone.
 - The `claims` key exists only while a run holds the session.

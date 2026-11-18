@@ -15,8 +15,8 @@ A signal is the string a `route` returns. The loop maps it to the next step with
 |---|---|---|
 | Any string of yours | A `route` | The loop follows the matching `.on()`. With `.end()`, it is the signal the run ends with. |
 | `$interrupt` | The harness | A step asked a question with `ctx.interrupt`, and the run paused. |
-| `$error` | The harness | A step threw and nothing handled it, or the run could not start on its session. The error is in `state.$error`. |
-| `null` | The harness | The run was stopped between two steps. Only in the outcome. |
+| `$error` | The harness | A step threw and nothing handled it, or the run could not start on its session. A copy of the error is in `state.$error`. |
+| `null` | The harness | The run was stopped, between two steps or inside one. Only in the outcome. |
 | `$stopped` | The harness | The same ending, as observers see it in `onRunEnd`. |
 
 A route may return `$error` itself, as an ordinary signal with its own `.on('$error')`. To tell a real failure, read `state.$error` in the outcome, or `error` in `onRunEnd`.
@@ -30,11 +30,11 @@ A signal with no `.on()` makes the run reject with `UnknownSignalError`.
 | Column | Is |
 |---|---|
 | `outcome.signal` | What `await agent.run(...)` gives. |
-| `state.$error` | The error in the outcome's state. |
+| `state.$error` | The name of the error in the outcome's state. |
 | `onRunEnd signal` | What an observer gets. |
 | `status phase` | What `agent.status(sessionId)` says afterwards, with a session store. |
 
-Read the last two rows together. A stop ends the run at the next step boundary with `null`. But when the step listens to `ctx.signal`, the stop makes the step throw an `AbortError`, and the run ends as a failed step.
+Read the last two rows together. A stop always ends the run with `null`, and without `$error`. When the step listens to `ctx.signal`, the stop cuts the step, and the session pauses on that step instead of the next one.
 
 ## Framework state
 
@@ -42,23 +42,25 @@ Three keys are always in the state. Only the harness writes them. A step can rea
 
 | Key | Type | Holds |
 |---|---|---|
-| `$error` | `Error \| null` | What the last failed step threw. Set on the error path, `null` otherwise. |
+| `$error` | `ErrorInfo \| null` | A plain copy of what the last failed step threw: `name`, `message`, `stack`, `cause` and the error's own fields. Set on the error path, `null` otherwise. |
 | `$interrupt` | `{ interruptId, prompt, response? } \| null` | The open question of a paused run. |
 | `$interruptResponses` | `{ [interruptId]: response }` | The answers given so far in this turn. `ctx.interrupt` reads them. |
 
 - They start fresh in each new turn.
 - A `route` sees `$error` only when its step has `optin: '$error'`.
-- In a store that writes JSON, an `Error` in `$error` is loaded back as an empty object. Read the error from the outcome of the run that failed, not from a later load.
+- `$error` is plain data, so it is the same after a store saved and loaded it. `instanceof` is always `false` on it: compare `name`. [Errors](../errors/#the-shape-of-stateerror) has every field.
+- `$error` and `$interrupt` are part of the type of `outcome.state`. `$interruptResponses` is in the state at run time, but not in that type.
 - `setState` of a debug session refuses keys that start with `$`.
 
 ## Session phases
 
-`agent.status(sessionId)` returns a promise of one of these. Without a session store it is always `fresh`.
+`agent.status(sessionId)` returns a promise of one of these. Without a session store it is `in-flight` or `fresh`.
 
 | `phase` | Other fields | Means |
 |---|---|---|
+| `in-flight` | `step`, always `null` | This agent instance is running the session now. The answer comes from the agent's memory, and the store is not read. |
 | `fresh` | | The store has nothing for the session. |
-| `running` | `step`, `checkpointedAt`, `instanceId` (when the agent has one) | The newest record is a checkpoint. A run is working, or its process died. Only with `checkpoint: 'step'`. |
+| `running` | `step`, `checkpointedAt`, `instanceId` (when the agent has one) | The newest record is a checkpoint. A run is working in another instance, or its process died. Only with `checkpoint: 'step'`. |
 | `paused` | `step`, `signal`, `pendingInterrupts` | The last run did not reach an end: a question, an error, or a stop. |
 | `completed` | `signal` | The last run reached an end of the loop. |
 
@@ -66,9 +68,11 @@ Three keys are always in the state. Only the harness writes them. A step can rea
 
 A stored run has the phases `running`, `paused` and `completed`. `fresh` is the answer when there is no stored run.
 
-:::note[Current limit]
-The type also has a phase `in-flight`. `agent.status` never returns it: it reads the store only. A run in progress shows as the phase of its last saved record.
-:::
+`in-flight` is per agent instance:
+
+- It is the answer from the moment `run`, `resume` or `handle.resume` returns its handle until that handle settles. For the step that is running, read `handle.currentStep`.
+- Another process, and a second agent created in the same process, read the store. For a session that this agent runs, they get the phase from before the run, or `running` once the run has saved a checkpoint.
+- A session held by `agent.debug` is `in-flight` while its run is held at a stop or executing.
 
 ## Step outcomes
 
@@ -79,9 +83,9 @@ Observers (`onStepSettled`), the recorder and debug sessions describe each step 
 | `ok` | returned an update |
 | `error` | threw |
 | `interrupt` | asked a question and paused |
-| `stopped` | is a fork whose branches were stopped |
+| `stopped` | was cut by a stop, was cut in a branch by its failing fork, or is a fork whose branches were stopped |
 
-A plain step never has the outcome `stopped`. It finishes (`ok`), or it throws the abort (`error`).
+A step that a stop cut fires no `onStepError`. A step that ignores `ctx.signal` and finishes has the outcome `ok`, and the run stops before the next step.
 
 ## What `agent.run` does on each phase
 
@@ -93,6 +97,7 @@ A plain step never has the outcome `stopped`. It finishes (`ok`), or it throws t
 | `paused` on an error or a stop | continues at the step where it paused |
 | `running`, and the claim is free | continues at the checkpoint |
 | claimed by another instance | resolves with `$error` and `SessionBusyError` |
+| `in-flight` in this agent | throws `SessionInFlightError` |
 
 With a `requestId` that the session already ran, `agent.run` does not start a new turn:
 

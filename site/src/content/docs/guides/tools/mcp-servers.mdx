@@ -38,12 +38,17 @@ A server runs either as a child process of your program, or somewhere else behin
 | Transport | stdio | Streamable HTTP. Servers that only speak the older SSE transport are not supported. |
 | Use for | Local tools: files, git, a command line program | Shared services |
 | Extra | — | `headers`, for example for a token |
+| Tool names | `prefix`, optional | `prefix`, optional |
 
 Both connect, ask the server for its tools, and return a client. `client.tools()` gives the tools as `Tool[]`, the type every model adapter accepts.
+
+With a `prefix`, every tool of the server is listed as `<prefix>__<tool>`. Two servers can then both have a tool called `search`.
 
 ## Call a tool
 
 <Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="call" title="connect.ts" />
+
+`callTool` takes the name that `tools()` lists. That is the name the model uses in a tool call, so there is nothing to look up and nothing to cut off. A name that is not in the list rejects with `MCPToolNotFoundError`, and nothing is sent to the server.
 
 An MCP result is a list of content parts and a flag `isError`. The function keeps the text, and turns an error result into a thrown error. In the tool loop, a thrown error becomes a message for the model.
 
@@ -68,17 +73,29 @@ With a sample server that keeps notes, started with `askWithNotes(model, questio
 
 </details>
 
-### Name the tools yourself
+### Tool names
 
-Two servers can both have a tool called `search`. Put the server's name in front, as the function above does with `notes__add`.
+The names `notes__add` and `notes__list` come from the `prefix` that `askWithNotes` gave to the client. Take names from `tools()`, and give the name of a tool call back to `callTool`. Do not build or split names by hand.
 
-Keep two names apart: the name the model sees, with the server part, and the name the server knows, without it. `client.callTool` takes the server's own name.
+| Rule | Detail |
+|---|---|
+| The separator | `__` by default. The option `prefixSeparator` changes it. |
+| The length | A prefixed name has 64 characters at most. A longer one is shortened, and ends with 8 characters that keep long names apart. |
+| What providers accept | Anthropic and OpenAI take letters, digits, `_` and `-` in a tool name. The prefix and the server's own tool names are used as they are, so choose a prefix with these characters only. |
 
-:::note[Current limits]
-`MCPClient` has an option `prefix` that names tools `<prefix>/<tool>`. Some providers do not accept `/` in a tool name, so build the names yourself, with letters, digits and underscores.
-
-The package also has `MCPManager`, which keeps a list of servers and can load it from a config file and watch that file. It merges the tool lists, but it has no way to call a tool. Until it has one, keep your own list of clients, as on this page.
+:::caution[Upgrading from 0.3]
+Prefixed names used `/` before: `notes/add`. Saved conversations with tool calls, and lists of allowed tools, may still hold such names. Set `prefixSeparator: '/'` to keep them while you change that data.
 :::
+
+## Several servers
+
+`MCPManager` keeps several clients behind one object. It has the same two methods: `tools()` gives the tools of all servers, and `callTool` sends a call to the server that lists the name.
+
+<Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="manager" title="connect.ts" />
+
+`mcpTools` above takes a manager as well as a client. Here the tools are `work__add`, `work__list`, `home__add` and `home__list`. The manager does not guess a server for a name without a prefix: such a call rejects with `MCPToolNotFoundError`.
+
+A manager can also load its servers from a config file with `MCPManager.fromConfig(path)`, and follow changes of that file with `manager.watch(path)`. A reload is all or nothing: when one server of the new file fails to connect, the manager keeps the servers it had.
 
 ## Decide what the agent may call
 
@@ -95,6 +112,7 @@ The tutorial asks before every MCP call in [chapter 6](../../../tutorial/ch-06/)
 ## Refresh and clean up
 
 - **The tool list is read once,** when the client connects. If a server's tools can change while your program runs, call `await client.discover()` to read them again, for example before each turn.
+- **`rediscover: 'per-session'` does nothing by itself.** The option only marks a client. The tools are listed again when your code calls `manager.bindObserver({})`, for example from the `onRunStart` hook of an observer.
 - **Disconnect at the end.** `await client.disconnect()` closes the connection, and stops a server that was started as a child process. Put it in a `finally`, as `askWithNotes` does. After that, `tools()` and `callTool()` throw.
 - **One client can serve many runs.** Create clients when your program starts, give the tools to the agent, and disconnect when it stops.
 

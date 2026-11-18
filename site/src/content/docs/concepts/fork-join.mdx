@@ -46,11 +46,15 @@ The rule for the merge is about fields that more than one branch wrote. In the s
 - **A field written by several branches, without a reducer,** is a conflict. The harness cannot choose a winner, so the run rejects with a `MissingReducerError`. This is a mistake in the definition, like an unknown signal.
 - **A field written by several branches, with a reducer,** is merged with that reducer.
 
-:::caution[Current limit]
-Look at the last line of the output. The note from before the fork appears three times. When branches write a field that has a reducer, the value the field had before the fork is merged in more than once.
+Look at the last line of the output. The join starts from the value the field had before the fork, and counts it once. Then it folds in every update the branches returned for the field, one by one. It takes the branches in the order they are declared, whichever finished first.
 
-Until this is fixed, do not let branches write a reducer field that may already hold a value. Give each branch a field of its own, without a reducer, and let the join step put the results together. The sample at the top of this page does that.
+:::note[Updates must be plain JSON data]
+The harness keeps each update a branch returns for a reducer field until the join. It can only keep plain JSON data: `null`, booleans, strings, finite numbers, plain arrays and plain objects.
+
+When a branch returns something else, such as a `Date` or a class instance, the join folds that branch's whole value of the field as one update. The whole value already holds the value from before the fork, so an append reducer then shows that value twice.
 :::
+
+The kept updates use memory until the join. A branch that loops many times and writes a reducer field in every round grows with each round. Keep long loops outside the branch, or write the field once at the end of the branch.
 
 ## What a fork does when…
 
@@ -70,11 +74,16 @@ When you answer one question, every branch that is still paused runs again. A br
 
 ### …a branch fails
 
-A fork fails fast. When a step in one branch throws and nothing in that branch handles it, the other branches are stopped, paused branches are dropped, and the fork counts as one failed step. The loop's [error step](../error-handling/#the-loop-handles-it) takes over, or the run pauses with `$error`.
+A fork fails fast. When a step in one branch throws and nothing in that branch handles it, the harness aborts the `ctx.signal` of the other branches and waits until they have ended. Paused branches are dropped, and the fork counts as one failed step. The loop's [error step](../error-handling/#the-loop-handles-it) takes over, or the run pauses with `$error`.
+
+- **The fork fails with the error of the branch that ended failed first.** The order of the branches in the definition does not decide it.
+- **A branch that the abort cut is stopped, not failed.** Its own error step does not run, and `events.onError` is not called for it.
+- **A branch that ignores `ctx.signal` runs on to its end,** later steps included. The fork waits for it and drops what it wrote.
+- **A failed fork is not saved branch by branch.** When the run continues, the whole fork starts again.
 
 ### …the run is stopped
 
-A stop reaches each branch at its next step boundary. [Cancellation](../cancellation/) explains stops.
+A stop reaches each branch at its next step boundary, or cuts the step the branch is in. A branch that was cut pauses on that step. It never fails the fork. [Cancellation](../cancellation/) explains stops.
 
 | At the stop | The run ends with | To continue |
 |---|---|---|

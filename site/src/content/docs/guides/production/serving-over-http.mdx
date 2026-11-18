@@ -64,10 +64,10 @@ Two requests and their answers, as status code and body:
 | The loop's own end signal | `200` | Show the answer. |
 | `$interrupt` | `202` | Show the questions, and post an answer. |
 | `$error` with `SessionPendingInterruptError` | `409` | Answer the open question first. |
-| `$error` with `SessionBusyError` or `LeaseExpiredError` | `409` | Try again shortly. |
+| `$error` with `SessionBusyError` or `LeaseExpiredError` | `409` | Try again shortly. With a store that has claims, `SessionBusyError` has `retryAfter` in milliseconds, which you can send as a `Retry-After` header. |
 | `SessionInFlightError`, thrown by `agent.run` or `agent.resume` | `409` | Try again shortly. |
 | `$error` from a step | `502` | Try again. The session is saved. |
-| A stop: the signal is `null`, or `$error` with `AbortError` | `503` | Try again. The turn continues. |
+| A stop: the signal is `null` | `503` | Try again. The turn continues. |
 
 One case does not come as an outcome. When this process already runs a turn on the session, `agent.run` and `agent.resume` throw `SessionInFlightError` at once. A double click or a client retry during a slow turn does this. The `catch` at the end of the server turns it into `409`, the same answer as for a session that is busy in another process.
 
@@ -85,9 +85,7 @@ The handler checks the status before it resumes. An answer to a question that is
 
 Any instance of your service can take the answer, also after a restart. The paused run is in the store.
 
-:::note[Current limit]
-A run that is resumed with `agent.resume` gets no `runtime()` resources. Give the agent its model with `required()`, as the sample does, so that a resumed run has it.
-:::
+The sample gives the agent its model with `required()`, so `agent.resume` needs no resources here. A harness with `runtime()` slots needs their values again in the fourth argument of `agent.resume`, because they are not saved with the session.
 
 ## Where a session stands
 

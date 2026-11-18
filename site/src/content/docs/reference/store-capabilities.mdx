@@ -30,6 +30,7 @@ The PostgreSQL and Redis stores do not open or close their connection. You make 
 | `findRequest(agentId, sessionId, requestId)` | no | A repeated `requestId` is recognised also after later requests. | It is recognised only when it is the newest request of the session. |
 | `branch(agentId, sessionId, runId)` | no | A new session from the state of an earlier run. | You cannot branch. |
 | `claim`, `release`, `extendClaim` | no | Only one process works on a session at a time. | Two processes can run the same session. The version check still refuses the second save. |
+| `claimExpiresIn(agentId, sessionId)` | no | `SessionBusyError.retryAfter`: how long the other claim still lives. | `retryAfter` is absent. |
 | `save` with `options.lease` | with claims | Fencing: a process that lost its claim cannot save. | |
 
 The harness looks at which methods exist, and adapts. It never calls a method that is missing.

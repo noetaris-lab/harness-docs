@@ -19,7 +19,7 @@ Every hook is optional. Implement the ones you need.
 | `onRunStart(ctx)` | once, before the first step |
 | `onStepStart(ctx)` | before each step's `run` |
 | `onStepEnd(ctx, { durationMs })` | after a step that succeeded |
-| `onStepError(ctx, { error, durationMs })` | after a step that threw |
+| `onStepError(ctx, { error, durationMs })` | after a step that threw an error. Not for a step that a stop cut. |
 | `onInterrupt(ctx, { prompt, interruptId })` | when a step asks a question |
 | `onEvent(ctx, type, payload)` | for each event: from adapters, from `runTool`, from `ctx.emit` |
 | `onStepSettled(ctx, event)` | once for every step, on every path, when its outcome and next step are final |

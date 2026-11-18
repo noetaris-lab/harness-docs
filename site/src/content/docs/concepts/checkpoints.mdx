@@ -37,7 +37,7 @@ Checkpoints are one option, `checkpoint: 'step'`:
 
 It needs a session store. Without one the option does nothing.
 
-With a store that has claims, each checkpoint also extends the owner's claim. Without checkpoints nothing extends it by itself, and a run that is longer than the claim TTL is ended with `LeaseExpiredError`. [Concurrency](../concurrency/#keep-alive) has the whole rule.
+Checkpoints do not change how a claim is kept. With a store that has claims, the harness extends the owner's claim once at every step boundary, with or without checkpoints. A single step that is longer than the claim TTL still needs `ctx.keepAlive`. [Concurrency](../concurrency/#keep-alive) has the whole rule.
 
 ## What it changes
 

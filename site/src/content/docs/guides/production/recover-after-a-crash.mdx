@@ -39,7 +39,7 @@ The function is safe to call for any session at any time:
 
 - A session that completed, or that waits for a person, is left alone.
 - A session whose owner is still alive is still claimed. The run gets `SessionBusyError`, and nothing happens.
-- A session that the calling process itself is running is left alone. `agent.run` throws `SessionInFlightError` for it, and the function catches that.
+- A session that the calling process itself is running is left alone. Its status is `in-flight`. If the process starts to run it just after the status call, `agent.run` throws `SessionInFlightError`, and the function catches that.
 - A session whose owner died is continued, once the claim has run out.
 
 It passes an empty input, so the state gets nothing new. It does not need the original request.

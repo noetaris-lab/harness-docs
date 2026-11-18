@@ -36,6 +36,8 @@ flowchart TD
 
 In every case the update of the failed attempt is discarded. A step that throws has changed nothing in the state.
 
+One throw is not an error at all: the abort of a step that a stop cut. The run then ends as stopped, and none of the three places is used. See [Cancellation](../cancellation/#what-counts-as-a-cut-step).
+
 The samples on this page share a helper and a schema. `flaky(n)` returns a function that throws the first `n` times it is called:
 
 <Snippet file="examples/concepts/error-handling/levels.ts" region="shared" title="levels.ts" />
@@ -70,15 +72,30 @@ Use this when the answer to an error depends on the step: try again, take anothe
 
 The error step reads `state.$error`, writes what it wants to keep, and its route ends the run with a normal signal. The session is completed, not paused, and `$error` is `null` in the outcome.
 
-:::note[Current limit]
-Copy what you need from `state.$error` in the error step. A session store that saves JSON keeps an `Error` object as `{}`, so its message is gone when a paused session is loaded again.
+## What is in `$error`
+
+`state.$error` is a plain object, not the `Error` that was thrown. It is a copy made for the state:
+
+| Field | Holds |
+|---|---|
+| `name`, `message` | The name and the message of the error |
+| `stack` | The stack trace, when the error has one |
+| `cause` | The cause of the error, in this same shape |
+| any other field | The error's own fields, such as `code` or `status`, written as JSON would write them |
+
+It is the same everywhere: in an error step, in a route, in `outcome.state`, and in a session that another process loads from a store. `instanceof` is always `false` on it, so compare the name: `state.$error?.name === 'QuotaError'`.
+
+The thrown object itself goes to `events.onError` and to observers. Take it from there when you need its class or its methods.
+
+:::caution[Errors are saved with the session]
+The stack trace, with its file paths, and the error's own fields are part of the state. A session store saves them, and `outcome.state` carries them. Remove them before you send a state to a client, and keep secrets off error objects.
 :::
 
 ## Inside a fork
 
 When a step in one branch throws and nothing in the branch handles it, the fork fails fast. The other branches are stopped, and the fork as a whole counts as a failed step. From there the last two places apply: the loop's error step, or a pause with `$error`.
 
-Branches that were paused on a question are dropped with the fork.
+`$error` holds the error of the branch that ended failed first. Branches that were paused on a question are dropped with the fork. [Fork / Join](../fork-join/#a-branch-fails) has the full rule.
 
 ## A sub agent that fails
 
@@ -96,18 +113,20 @@ These are bugs, and they reject or throw.
 | `UnknownSignalError` | A route returned a signal with no transition. | The run rejects. |
 | `NoNextStepError` | A step without a route has nowhere to go. | The run rejects. |
 | `MissingReducerError` | Two fork branches wrote the same field, and the field has no reducer. | The run rejects. |
-| `MissingSlotError` and its relatives | A provider value is missing, or given in the wrong place. | `createAgent(...)` or `agent.run(...)` |
+| `MissingSlotError` and its relatives | A provider value is missing, or given in the wrong place. | `createAgent(...)`, `agent.run(...)` or `agent.resume(...)` |
+
+Here the error is the thrown object itself, and every one of these classes is exported from `@noetaris/harness`. So `instanceof` works: `error instanceof UnknownSignalError`.
 
 A rejected run fired its observer hooks first, so traces and recordings are complete.
 
 ## Errors about the session
 
-Some errors are not about your steps but about the state of the session. They tell the caller what to do instead.
+Some errors are not about your steps but about the state of the session. They tell the caller what to do instead. Those that arrive in `$error` are plain objects like every `$error`: compare the name.
 
 | Error | Meaning | How it arrives | What to do |
 |---|---|---|---|
 | `SessionPendingInterruptError` | The session waits for an answer. | `$error` in the outcome. Without a store: `agent.run` throws. | Call `resume` with the answer. |
-| `SessionBusyError` | Another process holds the session. | `$error` in the outcome | Try again later. |
+| `SessionBusyError` | Another process holds the session. | `$error` in the outcome | Try again later. `retryAfter` gives the milliseconds until the other claim ends, when the store can tell. |
 | `LeaseExpiredError` | This process lost the session to another one. | `$error` in the outcome | Nothing. The other process continues. |
 | `SessionInFlightError` | This agent object already runs the session. | `agent.run` throws | Wait for the first call. |
 | `NoInterruptError` | `resume` was called, and there is no such open question. | `resume` fails | Check `agent.status` first. |
@@ -121,7 +140,7 @@ Two helpers of a run can fail without being part of it: the store and the observ
 
 <Output file="examples/concepts/error-handling/around.out.txt" />
 
-**Observers never break a run.** An observer that throws is cut off from that call, the error goes to `onObserverError`, and the run goes on.
+**Observers never break a run.** An observer that throws is cut off from that call, the error goes to `onObserverError`, and the run goes on. The same holds for `listeners` and `events` callbacks.
 
 **A store that cannot save is reported, and the run keeps its outcome.** The error goes to `events.onStoreError` with a phase: `load`, `claim`, `checkpoint` or `persist`. In the sample the run still ends with `done`.
 

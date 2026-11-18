@@ -18,6 +18,7 @@ A store is an object with two required methods and a few optional ones. The harn
 | `findRequest` | no | Recognising a late repeat of an earlier request |
 | `branch` | no | New sessions from earlier states |
 | `claim`, `release`, `extendClaim` | no | Safe use by several processes |
+| `claimExpiresIn` | no | `retryAfter` on the error for a busy session |
 
 Start with the two required ones. Add the others when you need what they give.
 
@@ -77,11 +78,20 @@ Claims let several processes use the same sessions. A claim says: this session i
 |---|---|
 | `claim` | Return a lease, or `null` while another claim is alive. An expired claim counts as free. Reading the old claim and writing the new one must be atomic. |
 | `extendClaim` | Move the end of the claim. Throw when the claim is no longer the caller's. |
+| `claimExpiresIn` | Optional. Return the milliseconds until the current claim ends, or `null` when no claim holds the session. |
 | `release` | Remove the caller's claim. Never throw. Never remove a claim that belongs to someone else. |
 
 The lease you return has `agentId`, `sessionId`, `expiresAt` and `token`. The token is yours: any value that lets you recognise this claim later. Use a new random value for each claim, and compare tokens, never times.
 
 Let claims expire by themselves. A process that dies cannot release anything.
+
+The harness calls these methods at fixed moments:
+
+- **`claim`** before a run starts. Its options hold `ttlMs`, and `instanceId` when the agent has one. Keeping the `instanceId` with the claim lets an operator see who holds a session.
+- **`extendClaim`** before every step except the first, and when a step calls `ctx.keepAlive`. When it throws an error named `LeaseNotFoundError` or `LeaseLostError`, the run ends there with `LeaseExpiredError`. Any other error is ignored, and the next step tries again.
+- **`claimExpiresIn`** once, right after a `claim` that returned `null`. The harness puts the answer into `SessionBusyError.retryAfter`.
+
+A store with `claim` and without `extendClaim` works too. Its claims are never extended, so the TTL must cover a whole run.
 
 ## Fencing
 

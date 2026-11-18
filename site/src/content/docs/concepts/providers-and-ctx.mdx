@@ -39,7 +39,7 @@ The harness gets the type, and one `provide` call for each slot:
 |---|---|---|
 | a value | Here, in the harness | Things every agent on this harness shares. |
 | `required()` | In `createAgent(id, harness, slots)` | Things that are fixed for one agent: its model, its tools, its prompt. |
-| `runtime()` | In `agent.run(input, resources)` | Things that differ for each run: the current user, a request-scoped client. |
+| `runtime()` | In `agent.run(input, resources)`, and again in `agent.resume` | Things that differ for each run: the current user, a request-scoped client. |
 
 ```mermaid
 flowchart TD
@@ -65,11 +65,9 @@ The loop and the steps are the same. The agents differ in one value.
 
 ### Which kind for the model
 
-Both `required()` and `runtime()` work for a model. `runtime()` is flexible: each call can choose its model. `required()` is safer for agents that pause.
+Both `required()` and `runtime()` work for a model. `runtime()` is flexible: each call can choose its model. `required()` is simpler for agents that pause.
 
-:::note[Current limit]
-A run that is resumed in another process with `agent.resume` does not receive `runtime()` values. Its steps see `undefined` for them. If your agent pauses on interrupts and may be resumed after a restart, give it its model, and everything else its steps need, with `required()`.
-:::
+The reason is `agent.resume`. `runtime()` values are not saved with the session, so a call that resumes a paused run in another process must pass every one of them again, in its fourth argument. A missing one throws `MissingRuntimeSlotError`. A `required()` value is part of the agent, and needs nothing at the call.
 
 ## A slot in the wrong place
 
@@ -101,7 +99,7 @@ A route gets none of this. It has only the state.
 
 ## Reserved keys of a run
 
-The second argument of `agent.run` carries your `runtime()` values. It also carries options for the run itself, under names you cannot use for a slot:
+The second argument of `agent.run` carries your `runtime()` values. It also carries options for the run itself, under names you cannot use for a slot. `agent.resume` takes the same object as its fourth argument:
 
 | Key | Purpose |
 |---|---|

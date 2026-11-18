@@ -27,9 +27,9 @@ There are two ways to stop a run started with `agent.run`:
 - **`handle.stop()`** on the handle that `agent.run` returned.
 - **The `signal` resource:** pass an `AbortSignal` as `signal` in the resources of `agent.run`, and abort it.
 
-Both set a flag that the harness checks between steps. Used alone, each one also aborts `ctx.signal`, the `AbortSignal` that every step gets.
+Both set a flag that the harness checks between steps. Both also abort `ctx.signal`, the `AbortSignal` that every step gets.
 
-There is one exception, when you use both on the same run. If you pass a `signal` resource, `ctx.signal` is your signal. `handle.stop()` then stops the run at the next step boundary, and it does not abort `ctx.signal`. To cut a call in that run, abort your own signal.
+You can use both on the same run. `ctx.signal` is a signal of the run, not your signal itself. It aborts when you call `handle.stop()` and when your signal aborts. `handle.stop()` never aborts your own signal.
 
 ## `ctx.signal` is yours to pass on
 
@@ -56,25 +56,41 @@ These are the five scenarios, and what `runScenario` printed for each:
 | Case | What happened |
 |---|---|
 | No stop | The run reached its end. |
-| Stop, signal forwarded | The model call was cut. `invoke` rejected with an `AbortError`, the step threw it, and the run ended with `$error`. |
+| Stop, signal forwarded | The model call was cut. `invoke` rejected with an `AbortError`, and the step threw it. The run was stopped, so the harness took this as the stop: the signal is `null`, and there is no `$error`. |
 | Stop, signal not forwarded | The model call finished and the step returned. Then the harness saw the flag and stopped before `save`. The signal is `null`. |
 | Signal resource | The same as `handle.stop()` with a forwarded signal. |
 | Time limit | Not a stop at all. See below. |
 
-So a stop has two possible endings, and your caller should treat both as "stopped":
+So a stop is not an error. The run ends with `signal: null`, whichever way you asked for it. What differs is the step the run pauses on:
 
-| The stop arrives | Outcome |
-|---|---|
-| Between two steps, or during a step that does not react | `signal: null` |
-| During a call that listens to `ctx.signal` | `signal: '$error'`, and `state.$error` is an `AbortError` |
+| The stop arrives | State in the outcome | The run pauses on |
+|---|---|---|
+| Between two steps, or during a step that does not react | has the update of the finished step | the next step |
+| During a call that listens to `ctx.signal`, and the step throws the abort | as it was before that step | the step that was cut |
+| During a step that catches the abort and returns | has what the step returned | the next step |
 
-If you prefer one ending, catch the abort in the step. Check `ctx.signal.aborted`, return no update, and let the route return a signal of your own. The tutorial does this in [chapter 10](../../tutorial/ch-10/).
+The last row has one special case. When the step that catches the abort is the last step of the loop, its route ends the loop, and the run completes with that signal. [Cancel & time out LLM calls](../../guides/providers/cancel-and-timeout/) uses this to end a stopped turn with a signal of its own.
+
+## What counts as a cut step
+
+A step is **cut** when two things are true: the run is stopped, and what the step throws is the abort. The abort is the `reason` of `ctx.signal`, or an error named `AbortError`, or an error that has one of the two in its `cause` chain.
+
+A cut step is not an error. It does not go to the loop's [error step](../error-handling/#the-loop-handles-it), and `events.onError` is not called. An observer gets `onStepSettled` with the outcome `'stopped'`.
+
+Everything else stays an error:
+
+- **An error that is not the abort**, thrown while the run is being stopped, sets `$error` as usual.
+- **An `AbortError` thrown while the run is not stopped**, for example from a time limit of the step's own, is an error like any other.
+
+If your step wraps errors, keep the abort as the cause: `throw new Error('model call failed', { cause })`. The harness then still sees the stop.
 
 ## A time limit is not a stop
 
 `AbortSignal.timeout(ms)` gives a signal that aborts by itself. Join it with `ctx.signal` using `AbortSignal.any`, as the sample does, and the call ends on whichever comes first.
 
 A call cut by the time limit rejects with a `TimeoutError`, not an `AbortError`, and `ctx.signal.aborted` stays `false`. That is how a step tells "the run was stopped" from "this call was too slow". The first should end the turn. The second is usually worth a retry.
+
+The harness tells them apart in the same way. The run was not stopped, so the `TimeoutError` is an error: the last case in the output ends with `$error`.
 
 ## What an abort does and does not do
 
@@ -90,21 +106,22 @@ With a session store, a stopped run is saved as paused. Nothing is lost:
 - The next `agent.run` on the session merges its input and continues from the step where the run stopped.
 - `resume` is not the way to continue. It is only for answering interrupts, and fails with `NoInterruptError` here.
 
-A stopped step runs again from its first line when the run continues. Its update was never applied, so the state is as it was before the step.
+A step that was cut runs again from its first line when the run continues. Its update was never applied, so the state is as it was before the step. What the step did before the cut happens twice, so keep such steps safe to repeat.
 
-## Current limits
-
-:::note[`stop()` on a run that has a signal resource]
-When a run got a `signal` resource, `handle.stop()` does not abort `ctx.signal`. The run stops at the next step boundary, and a model call in progress is not cut. Abort your own signal as well.
+:::caution[Without a session store]
+A stopped run can only continue from a session store. Without one, its state is in the outcome only, and the next `agent.run` starts from the first step.
 :::
 
-:::note[Resumed runs and the signal resource]
-The `signal` resource is followed by runs started with `agent.run` only. A run continued with `handle.resume` or `agent.resume` gets a new internal signal and does not react to yours. Use `stop()` on the handle that `resume` returned.
-:::
+## Stopping a resumed run
 
-:::note[Stops and error steps]
-In a loop with `.onError(step)`, an abort thrown by a step is routed to the error step like any other error, and the stopped run then pauses at the error step. If your loop has an error step, catch the abort in the step that makes the call, as described above.
-:::
+A run that answers an interrupt can be stopped too, in the same two ways.
+
+- **`stop()`** works on the handle that `handle.resume` or `agent.resume` returned.
+- **The `signal` resource** is followed by the whole chain. `handle.resume` follows the signal given to the call that made its handle. `agent.resume` takes a `signal` of its own in its resources.
+
+The signal is not saved with the session. A process that calls `agent.resume` follows only the signal you pass to that call.
+
+If a resumed run is stopped, the answer it was given is kept in the saved state. The step that asked gets it when the next `agent.run` executes it. Do not answer again.
 
 ## Why it works this way
 

@@ -34,6 +34,8 @@ The step above turns the first two into values in the state, and the route makes
 
 Check `ctx.signal.aborted` first. It is the one sure sign that the run itself was stopped.
 
+You do not have to catch a stop. A step that lets the abort pass is cut: the run ends with `signal: null`, and the session pauses on that step, ready to run it again. The step here catches the abort because it wants to end the turn, with a signal of its own.
+
 ## Stop a run
 
 To cancel from outside, for example from a cancel button, call `stop()` on the handle of the run:
@@ -50,9 +52,7 @@ A time limit on a call does not limit a turn with many calls. For a deadline on 
 
 When this signal aborts, the run is stopped, in the same way as with `stop()`.
 
-:::note[Current limit]
-The `signal` resource is followed by runs started with `agent.run`. A run continued with `resume` does not follow it. There, use `stop()` on the handle that `resume` returned, for example from a timer.
-:::
+A run that is continued with `resume` follows a signal too. `handle.resume` follows the signal of the call that made its handle, and `agent.resume` takes a `signal` in its resources. The signal is not saved with the session, so a deadline for a resumed turn is passed with that call.
 
 ## The four cases
 

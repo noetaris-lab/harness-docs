@@ -54,7 +54,7 @@ Every response has `usage.inputTokens`, the whole input of the call. With `usage
 
 <Snippet file="examples/guides/providers/openai-model-facts/facts.ts" region="budget" title="facts.ts" />
 
-Use it in a route or after a run to decide when to shorten a long conversation. The code is not about OpenAI: any adapter that knows its model's window sets `contextWindowSize`. With Ollama, set the adapter's `numCtx` option to have it reported.
+Use it in a route or after a run to decide when to shorten a long conversation. The code is not about OpenAI: any adapter that knows its model's window sets `contextWindowSize`. With Ollama, set the adapter's `numCtx` option to have it reported. That option also sets the window the model runs with.
 
 When the size is unknown, do not guess. `shouldCompact` returns `false` then, and you can add a fixed token limit of your own for models outside the table.
 

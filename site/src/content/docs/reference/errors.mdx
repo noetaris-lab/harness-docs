@@ -15,19 +15,38 @@ An error reaches you in one of three ways:
 |---|---|
 | **Thrown** by the call | A mistake in how you called. Nothing ran. |
 | The run's promise **rejects** | A mistake in the loop definition, found while running, or a `resume` with no matching open question. |
-| The run **resolves** with `signal: '$error'` | Something failed during the run. The error is in `state.$error`, and the session is saved. |
+| The run **resolves** with `signal: '$error'` | Something failed during the run. A copy of the error is in `state.$error`, and the session is saved. |
 
 <Output file="examples/reference/errors/errors.out.txt" title="A real run of each case" />
 
-## Test the name, not the class
+## The class or the name
 
-Check `error.name`, not `instanceof`:
+How you test for an error depends on where it reaches you:
 
-- Some error classes are not exported from their package. Those are marked below.
-- The store packages each have their own copy of the store errors. An error from the PostgreSQL store is not an instance of the class in `@noetaris/harness-store`.
-- An error that was saved in a JSON store and loaded again is a plain object.
+| The error | Test |
+|---|---|
+| Was thrown by a call, or the run's promise rejected with it | `error instanceof TheClass`. Every error class of `@noetaris/harness` is exported. |
+| Is in `state.$error` | `state.$error?.name === 'TheClass'`. `instanceof` is always `false` there. |
+| Was given to `events.onError`, `events.onStoreError` or an observer | Either one. They get the thrown object. |
+| Comes from a session store | `error.name`. The store packages each have their own copy of the store errors, so an error from the PostgreSQL store is not an instance of the class in `@noetaris/harness-store`. |
 
 Every class sets `name` to its class name.
+
+## The shape of `state.$error`
+
+`state.$error` is never the thrown `Error`. It is a plain object of the type `ErrorInfo`, exported from `@noetaris/harness`:
+
+| Field | Type | Is |
+|---|---|---|
+| `name` | string | The name of the error. `'Error'` for a thrown value that is not an object. |
+| `message` | string | The message. |
+| `stack` | string | The stack trace. Absent when the error has none, as for a thrown string. |
+| `cause` | `ErrorInfo` | The cause, in this same shape, at most 8 levels deep. Absent when the error has none. |
+| any other key | unknown | The error's own enumerable fields, such as `code`, `status` or `sessionId`, written as JSON would write them. |
+
+It passes through `JSON.stringify` unchanged, so it is the same in the outcome, in a stored run, and in a session loaded by another process. A session store saves the stack trace and the own fields with it.
+
+A session that an older version saved with a JSON store may still hold `$error: {}`. Rows are not rewritten.
 
 ## `@noetaris/harness`
 
@@ -35,65 +54,68 @@ Every class sets `name` to its class name.
 
 Thrown by `.loop()`, by `createAgent`, or by `h.definition()`.
 
-| Error | When | Exported |
-|---|---|---|
-| `MissingLoopError` | The harness has no loop. Call `.loop()` first. | no |
-| `MissingSlotError` | A `required()` slot has no value in the slots of `createAgent`. Has `key`. | no |
-| `RuntimeSlotInAgentError` | A `runtime()` slot was given to `createAgent`. It belongs in `agent.run`. Has `key`. | no |
-| `UnknownSlotError` | A slot was given that the harness does not declare. Has `key`. | no |
-| `MissingStoreSlotError` | A store slot declared with `required()` is missing from `options.stores`. Has `key`. | no |
-| `UnexpectedStoreSlotError` | `options.stores` has a key that the harness did not declare as `required()`. Has `key`. | no |
-| `InvalidAgentOptionError` | `observer` is not an object, `onObserverError` is not a function, or `checkpoint` is not `'off'` or `'step'`. Has `key` and `value`. | yes |
-| `InvalidClaimOptionsError` | `claimOptions.ttlMs` is not a finite number above 0. | yes |
-| `LoopNotDefinedError` | `h.definition()` was called before `.loop()`. | yes |
-| `LoopValidationError` | Thrown by `.loop()` when the loop breaks a rule of its structure. `violations` lists every broken rule. | no |
+| Error | When |
+|---|---|
+| `MissingLoopError` | The harness has no loop. Call `.loop()` first. |
+| `MissingSlotError` | A `required()` slot has no value in the slots of `createAgent`. Has `key`. |
+| `RuntimeSlotInAgentError` | A `runtime()` slot was given to `createAgent`. It belongs in `agent.run`. Has `key`. |
+| `UnknownSlotError` | A slot was given that the harness does not declare. Has `key`. |
+| `MissingStoreSlotError` | A store slot declared with `required()` is missing from `options.stores`. Has `key`. |
+| `UnexpectedStoreSlotError` | `options.stores` has a key that the harness did not declare as `required()`. Has `key`. |
+| `InvalidAgentOptionError` | `observer` is not an object, `onObserverError` is not a function, or `checkpoint` is not `'off'` or `'step'`. Has `key` and `value`. |
+| `InvalidClaimOptionsError` | `claimOptions.ttlMs` is not a finite number above 0. |
+| `LoopNotDefinedError` | `h.definition()` was called before `.loop()`. |
+| `LoopValidationError` | Thrown by `.loop()` when the loop breaks a rule of its structure. `violations` lists every broken rule. |
 
 ### Starting a run
 
 Thrown by `agent.run`, `agent.resume` or `agent.debug`, before a handle is returned. `NoInterruptError` is the exception: its row says how it arrives.
 
-| Error | When | Exported |
-|---|---|---|
-| `MissingRuntimeSlotError` | A `runtime()` slot has no value in the resources of `agent.run`. Has `key`. | no |
-| `RequiredSlotInRunError` | A `required()` slot was given to `agent.run`. It belongs in `createAgent`. Has `key`. | no |
-| `UnknownRunSlotError` | The resources have a key that is neither a `runtime()` slot nor a reserved key. Has `key`. | no |
-| `InvalidRunResourceError` | `sessionId` or `requestId` is not a non-empty string, or `checkpoint` is not `'off'` or `'step'`. Has `key` and `value`. | yes |
-| `SessionInFlightError` | This process already runs the session. Has `sessionId`. | yes |
-| `SessionInDebugError` | The session is being debugged in this process. | yes |
-| `NoInterruptError` | `resume` was called, but the session does not wait on that interrupt. `agent.resume`: the returned handle rejects with it. `handle.resume()`: thrown at once. A debug session's `answer` also rejects with it. | yes |
+| Error | When |
+|---|---|
+| `MissingRuntimeSlotError` | A `runtime()` slot has no value in the resources of the call. `agent.resume` needs every `runtime()` slot again. Has `key`. |
+| `RequiredSlotInRunError` | A `required()` slot was given in the resources of the call. It belongs in `createAgent`. Has `key`. |
+| `UnknownRunSlotError` | The resources have a key that is neither a `runtime()` slot nor a reserved key. Has `key`. |
+| `InvalidRunResourceError` | `sessionId` or `requestId` is not a non-empty string, `checkpoint` is not `'off'` or `'step'`, or `claimOptions` is not an object with a `ttlMs` that is a finite number above 0. Has `key` and `value`. |
+| `SessionInFlightError` | This process already runs the session. Has `sessionId`. |
+| `SessionInDebugError` | The session is being debugged in this process. |
+| `NoInterruptError` | `resume` was called, but the session does not wait on that interrupt. `agent.resume`: the returned handle rejects with it. `handle.resume()`: thrown at once. A debug session's `answer` also rejects with it. |
 
 ### During a run
 
-In `state.$error` of a run that resolved with `$error`.
+In `state.$error` of a run that resolved with `$error`, as a plain object. Compare the name.
 
-| Error | When | Exported |
-|---|---|---|
-| `SessionBusyError` | Another instance holds the claim of the session. Nothing ran. Has `sessionId`. | yes |
-| `LeaseExpiredError` | The run lost its claim: it expired, or the store refused a save. The run's work since the last save is not stored. Has `sessionId`, and `cause` when the store gave an error. | yes |
-| `SessionPendingInterruptError` | `agent.run` on a session that waits for an answer. Use `agent.resume`. Without a session store, `agent.run` throws it instead. | yes |
-| `StoreLoadError` | The session store failed before the run could start: `load`, `claim`, or the save of an answer on resume threw. `cause` has the store's error. | yes |
-| Any error of your own | A step's `run` or `route` threw, and no `onError` step handled it. | |
-| `AbortError` | The run was stopped while a step waited on `ctx.signal`. | |
+| Error | When |
+|---|---|
+| `SessionBusyError` | Another instance holds the claim of the session. Nothing ran. Has `sessionId`, and `retryAfter` when the store can tell. |
+| `LeaseExpiredError` | The run lost its claim: it expired, or the store refused a save. The run's work since the last save is not stored. Has `sessionId`, and `cause` when the store gave an error. |
+| `SessionPendingInterruptError` | `agent.run` on a session that waits for an answer. Use `agent.resume`. Without a session store, `agent.run` throws it instead. |
+| `StoreLoadError` | The session store failed before the run could start: `load`, `claim`, or the save of an answer on resume threw. `cause` has the store's error. |
+| Any error of your own | A step's `run` or `route` threw, and no `onError` step handled it. |
 
-:::note[Current limit]
-The class `SessionBusyError` has an optional `retryAfter`, but the harness does not set it in this version. It is always `undefined`. Choose your own retry delay.
-:::
+A stop is not in this table. A step that a stop cut throws an abort, but the run resolves with `signal: null` and no `$error`. See [Cancellation](../../concepts/cancellation/).
+
+`retryAfter` of a `SessionBusyError` is the number of milliseconds until the holder's claim ends. For a `Retry-After` header, which is in seconds, use `Math.ceil(retryAfter / 1000)`.
+
+- It is set when the store has `claimExpiresIn`. The PostgreSQL and Redis stores have it.
+- It is absent when the store cannot tell, and when the claim was already gone at the lookup. Then a retry at once may succeed.
+- It is a hint. The holder extends its claim at every step, and releases it when its run ends.
 
 ### Mistakes in the loop
 
 The run's promise rejects.
 
-| Error | When | Exported |
-|---|---|---|
-| `UnknownSignalError` | A route returned a signal that has no `.on()`. Has `step` and `signal`. | no |
-| `NoNextStepError` | A step has no route and no next step, and is the last one. Has `step`. | no |
-| `MissingReducerError` | Several branches of a fork wrote the same state key, and the key has no `reduce`. Has `fork`, `key` and `branches`. | no |
+| Error | When |
+|---|---|
+| `UnknownSignalError` | A route returned a signal that has no `.on()`. Has `step` and `signal`. |
+| `NoNextStepError` | A step has no route and no next step, and is the last one. Has `step`. |
+| `MissingReducerError` | Several branches of a fork wrote the same state key, and the key has no `reduce`. Has `fork`, `key` and `branches`. |
 
 ### Debug sessions
 
-| Error | When | Exported |
-|---|---|---|
-| `DebugCommandError` | A debug command cannot run now. `reason` is `busy`, `not-held`, `not-a-fork`, `reserved-key` or `ended`. | yes |
+| Error | When |
+|---|---|
+| `DebugCommandError` | A debug command cannot run now. `reason` is `busy`, `not-held`, `not-a-fork`, `reserved-key` or `ended`. |
 
 ## Session stores
 
@@ -101,9 +123,9 @@ The framework recognises these by `name`. A store of your own must throw errors 
 
 | Error | Thrown by | When | In |
 |---|---|---|---|
-| `ConcurrentModificationError` | `save` | The run's version is not the next one for the session. Has `sessionId`, `attemptedVersion`, `storedVersion`. | store, store-postgres, store-redis |
+| `ConcurrentModificationError` | `save` | The run's version is not the next one for the session. Has `sessionId`, `attemptedVersion`, and `storedVersion`, the version found in the store. | store, store-postgres, store-redis |
 | `LeaseLostError` | `save` | The save came with a lease that is no longer the session's claim. Nothing was written. The run then ends with `LeaseExpiredError`. | store-postgres, store-redis |
-| `LeaseNotFoundError` | `extendClaim` | The claim is gone or belongs to someone else. | store, store-postgres, store-redis |
+| `LeaseNotFoundError` | `extendClaim` | The claim is gone or belongs to someone else. At a step boundary, the run then ends with `LeaseExpiredError`. | store, store-postgres, store-redis |
 | `BranchNotFoundError` | `branch` | The session or the run to branch from does not exist. | store, store-postgres |
 
 "store" is `@noetaris/harness-store`, "store-postgres" is `@noetaris/harness-store-postgres`, and "store-redis" is `@noetaris/harness-store-redis`. All of these are exported.
@@ -117,7 +139,7 @@ The framework recognises these by `name`. A store of your own must throw errors 
 
 The Anthropic, OpenAI and Gemini adapters have no error class of their own. A failed call throws the error of the provider's SDK. An input the adapter refuses, such as too many cache points, throws a plain `Error`. Inside a run both end up in `state.$error`, as any error of a step.
 
-A call that was cancelled through its signal throws an `AbortError`. One that ran into `AbortSignal.timeout()` throws a `TimeoutError`.
+A call that was cancelled through its signal rejects with the reason of that signal, an `AbortError` by default. One that ran into `AbortSignal.timeout()` throws a `TimeoutError`.
 
 ## `@noetaris/harness-mcp`
 
@@ -127,6 +149,8 @@ A call that was cancelled through its signal throws an `AbortError`. One that ra
 | `MCPConfigExtensionError` | The config file is not `.json`, `.ts`, `.js` or `.mjs`. Has `path` and `extension`. |
 | `MCPServerNotFoundError` | No server is registered under that key. Has `key`. |
 | `MCPNotConnectedError` | The client was used after it was disconnected. |
+| `MCPToolNotFoundError` | `callTool` got a name that is not in the tool listing. Nothing was sent to the server. Has `toolName`. |
+| `MCPToolNameCollisionError` | Two tools of one server would be listed under the same name, after a long prefixed name was shortened. Has `toolName` and `serverToolNames`. |
 
 ## `@noetaris/harness-recorder`
 

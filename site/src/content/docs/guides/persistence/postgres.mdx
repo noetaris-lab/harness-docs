@@ -30,6 +30,8 @@ The connection string is a PostgreSQL URL: `postgres://user:password@host:5432/d
 
 The store does not own the pool. You create it, with the settings your application needs, and you close it. You can share one pool between the store and the rest of your code.
 
+The store adds no listener to the pool, so add your own `error` listener, as the sample does. The pool reports there when an idle connection drops.
+
 Give the store to the harness as usual, with `.store({ session: store })`.
 
 ## Create the tables
@@ -38,8 +40,10 @@ Give the store to the harness as usual, with `.store({ session: store })`.
 
 `migrate()` creates two tables if they are missing. Running it again changes nothing.
 
-:::caution[Current limit]
-Do not let several processes run `migrate()` at the same moment. Two that start together both try to create the tables, and one fails with the PostgreSQL error `23505`. Run the migration once, for example as a step of your deployment, before the workers start. If your workers must migrate themselves, try again after that error.
+Call it at every start, from every worker. Workers that start at the same moment do not disturb each other: `migrate()` runs in one transaction under a database lock, so the calls run one after the other. On a database that is already migrated, it only reads and locks no table.
+
+:::note[If you set timeouts on the pool]
+`migrate()` does not change `statement_timeout` or `lock_timeout`. With one of them set, a call that waits for another worker can fail with the PostgreSQL error `57014` or `55P03`. Nothing is half done then. Call `migrate()` again.
 :::
 
 ## What is stored
@@ -47,11 +51,9 @@ Do not let several processes run `migrate()` at the same moment. Two that start 
 | Table | One row for | Columns |
 |---|---|---|
 | `session_runs` | each saved run | `agent_id`, `session_id`, `version`, `run_id`, `request_id`, and `run`: the stored run as JSON text |
-| `session_claims` | each session that is being worked on | `agent_id`, `session_id`, `nonce`, `expires_at`, and `instance_id`, which is not filled in yet |
+| `session_claims` | each session that is being worked on | `agent_id`, `session_id`, `nonce`, `expires_at`, and `instance_id`: the `instanceId` of the worker that holds the claim |
 
-:::caution[Current limit]
-The store does not write the worker's `instanceId` into a claim: `session_claims.instance_id` is always `NULL`. A claim row does not tell you which worker holds a session. To see who worked on a session, read the stored runs, as the demo below does.
-:::
+A claim row tells you which worker holds a session now. To see who worked on a session before, read the stored runs, as the demo below does.
 
 The primary key of `session_runs` is the agent, the session and the version. That key is what makes the version check safe: two saves of the same version cannot both succeed.
 
@@ -65,7 +67,7 @@ With this store, a run claims its session before it starts. A second worker that
 
 <Snippet file="examples/guides/persistence/postgres/store.ts" region="agent" title="store.ts" />
 
-The fourth argument of `createAgent` holds the agent options. `instanceId` is a name for this process, for example the host name. The harness writes it into every run that the process saves.
+The fourth argument of `createAgent` holds the agent options. `instanceId` is a name for this process, for example the host name. The harness writes it into every run that the process saves, and the store writes it into every claim.
 
 The demo lets two such workers meet on one session:
 
@@ -75,19 +77,20 @@ After `await migrate(process.env.DATABASE_URL!)`, the call `await demo(process.e
 
 <Output file="examples/guides/persistence/postgres/demo.out.txt" />
 
-- `worker-b` did not run while `worker-a` worked. Its outcome is `$error` with `SessionBusyError`.
+- `worker-b` did not run while `worker-a` worked. Its outcome is `$error` with `SessionBusyError`. The error's `retryAfter` says how many milliseconds `worker-a`'s claim still lives.
 - Afterwards it ran on top of `worker-a`'s result.
 - The history shows who saved what: each stored run carries the `instanceId` of its worker.
 - No claim is left when the runs are over.
 
-You wrote no code for this. A claim lives 30 seconds by default, or the value of `HARNESS_CLAIM_TTL_MS`, and a worker that dies loses it when that time is over. For how claims, keep-alive and fencing work, read [Concurrency](../../../concepts/concurrency/).
+You wrote no code for this. A claim lives 30 seconds by default, or the value of `HARNESS_CLAIM_TTL_MS`. A run extends it at every step, and a worker that dies loses it when that time is over. For how claims, keep-alive and fencing work, read [Concurrency](../../../concepts/concurrency/).
 
 ## Checklist for production
 
-- Run `migrate()` once per deployment, not in every worker.
+- Call `migrate()` at the start of every worker, or once per deployment. Both are safe.
+- Add an `error` listener to the pool.
 - Size the pool for your workers: each run uses a connection for short moments, at its start, at each save and at its end.
-- Give each worker an `instanceId`, so stored runs say who made them.
-- Answer `SessionBusyError` with "try again later", and give requests a `requestId` so that a repeat is safe.
+- Give each worker an `instanceId`, so stored runs and claims say whose they are.
+- Answer `SessionBusyError` with "try again later", after `retryAfter` milliseconds, and give requests a `requestId` so that a repeat is safe.
 - Plan how old sessions are deleted.
 
 The tutorial runs two workers on this store in [chapter 16](../../../tutorial/ch-16/).

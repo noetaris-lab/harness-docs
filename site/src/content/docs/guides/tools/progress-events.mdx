@@ -57,13 +57,15 @@ Give your events a prefix of your own, such as `index.`, so they cannot be confu
 
 A listener is a function, so it can do anything with an event: print it, push it into a websocket, write a server-sent event to an HTTP response.
 
-Keep listeners quick, and do not let them throw. They are called in the middle of a step, and the step waits for them to return. For work that takes time, put the event in a queue and return.
+Keep listeners quick. They are called in the middle of a step, and the step waits for them to return. For work that takes time, put the event in a queue and return.
+
+A listener that throws does not fail the step. The error goes to `onObserverError`, an option of the agent or a resource of the run, or to `console.error`. The same holds for an `async` listener that rejects: the step does not wait for it.
 
 ## Listeners or an observer
 
 | | `listeners` | An observer's `onEvent` |
 |---|---|---|
-| Given to | One `agent.run` call | An agent, or one run |
+| Given to | One `agent.run` or `agent.resume` call | An agent, or one run |
 | Gets | The events you name | Every event, with the step it came from |
 | Use for | Progress for the person who started this run | Logging, tracing or metrics for all runs |
 
@@ -71,7 +73,7 @@ Both receive the same events. Use listeners for what one caller wants to see, an
 
 ## Current limits
 
-- **Resumed runs.** `agent.resume` takes no `listeners` yet. A run that is continued in another process emits its events to observers only. `handle.resume` in the same process keeps the listeners of the run.
+- **Resumed runs.** Listeners are not saved with the session. `handle.resume` in the same process keeps the listeners of the run. `agent.resume` in another process calls only the `listeners` you pass in its resources, so pass them again.
 - **Sub agents.** A sub agent's events belong to its own run. To show them, give the sub agent's run its own listeners that pass the events on, for example with `ctx.emit` of the calling step. The tutorial does this in [chapter 8](../../../tutorial/ch-08/).
 - **No token stream.** A model call returns its whole answer at once. There are no events for single tokens.
 

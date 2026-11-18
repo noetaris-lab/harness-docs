@@ -39,7 +39,7 @@ A stored run is plain data. That is the reason the state must be plain data too.
 
 ## The phases of a session
 
-`agent.status(sessionId)` reads the newest stored run and tells you where the session stands.
+`agent.status(sessionId)` tells you where the session stands. For a session that is not running in this agent, it reads the newest stored run.
 
 The sample uses the store in memory, from `@noetaris/harness-store`:
 
@@ -51,6 +51,7 @@ The sample uses the store in memory, from `@noetaris/harness-store`:
 
 | Phase | Meaning | Comes with | What you can do |
 |---|---|---|---|
+| `in-flight` | This agent instance is running the session right now. | `step`, always `null` | Wait for the run, or stop it through its handle. |
 | `fresh` | The store has nothing for this id. | nothing | `run` starts the session. |
 | `completed` | The last run reached an end of the loop. | `signal` | `run` starts a new turn. |
 | `paused` | The last run stopped in the middle. | `step`, `signal`, `pendingInterrupts` | With open interrupts: `resume` with an answer. Without: `run` continues it. |
@@ -72,9 +73,11 @@ A paused session has three causes, and `pendingInterrupts` and `signal` tell the
 
 ### A run in progress
 
-Look at the second line of the output. The run was working, and the status still said `fresh`. `agent.status` reads the store, and by default a run saves only when it ends or pauses.
+Look at the second line of the output. The run was working, and the status said `in-flight`. This answer comes from the memory of the agent, not from the store. It holds from the moment `run` or `resume` returns its handle until that handle settles.
 
-With `checkpoint: 'step'`, the session is saved after every step, and a run in progress becomes visible:
+So only the agent instance that runs the session can give it. Another process reads the store, and so does a second agent created in the same process. By default a run saves only when it ends or pauses, so they still see the phase from before the run: `fresh` during the first turn.
+
+With `checkpoint: 'step'`, the session is saved after every step, and a run in progress becomes visible to the others:
 
 <Snippet file="examples/concepts/sessions-and-runs/lifecycle.ts" region="running" title="lifecycle.ts" />
 
@@ -82,11 +85,9 @@ With `checkpoint: 'step'`, the session is saved after every step, and a run in p
 
 `checkpoint` and `instanceId` are options of the agent, the fourth argument of `createAgent`. `checkpoint` can also be given for one run, in the resources of `agent.run`. [Checkpoints](../checkpoints/) explains what is saved and when.
 
-`step` is the step that runs next, or is running now. `instanceId` is the process that saved the checkpoint.
+The worker itself says `in-flight`. The other instance says `running`: `step` is the step that runs next, or is running now, and `instanceId` is the process that saved the checkpoint.
 
-:::note[Current limit]
-The type of `agent.status` also lists a phase `in-flight`. It is never returned. Without checkpoints, a run in progress cannot be seen through `agent.status`.
-:::
+`in-flight` tells you that the run is alive, because it is in this process. `running` cannot tell you that: the run is still going in another instance, or that instance died. Without a session store, the only answers are `in-flight` and `fresh`.
 
 ## History
 

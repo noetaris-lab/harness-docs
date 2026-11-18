@@ -86,7 +86,7 @@ Three fields are always part of the state. Their names start with `$`, and only 
 
 | Field | Holds | Steps use it to |
 |---|---|---|
-| `$error` | What the last failed step threw, or `null` | Read the error in an error step. |
+| `$error` | A plain copy of what the last failed step threw, or `null` | Read the error in an error step. |
 | `$interrupt` | The open question of a paused run, or `null` | Nothing, usually. Callers read it from the outcome. |
 | `$interruptResponses` | The answers given so far in this turn | Nothing. `ctx.interrupt` reads it for you. |
 
@@ -114,11 +114,16 @@ With a session store, the state is saved after each run, and loaded again later,
 
 ## Types at the edge
 
-Inside steps and routes, the state has the type you declared. At the edge of the agent it does not yet.
+Inside steps and routes, the state has the type you declared. The agent keeps that type at its edge too.
 
-:::note[Current limit]
-`agent.run` takes its input as `Record<string, unknown>`, and the `state` of an outcome has the same loose type. A wrong key in the input is not a type error, and you cast values you read from an outcome.
-:::
+- **The input** of `agent.run` can hold the declared fields only, with their types. A wrong key in an input written as an object literal is a type error.
+- **The outcome's `state`** has the declared fields, plus `$error` and `$interrupt`. You read its values without a cast.
+
+Three things are not covered:
+
+- **Resources are not typed.** A missing slot or an unknown key in the resources of `agent.run`, `agent.resume` or `agent.debug` is an error when the call is made, not when the code is compiled.
+- **A field without a `default`** that nothing has set is `undefined` at run time. Its type does not say so.
+- **`Agent` without a type argument** is the loose type: any input, and a plain record as state. Use it for a variable that holds agents of different harnesses.
 
 ## Why state works this way
 

@@ -117,11 +117,14 @@ A [fork](../fork-join/) can pause with several open questions, one in each branc
 
 A session that waits for an answer accepts nothing else. A new request cannot skip an open question. With a session store, a new `agent.run` on the session resolves with `$error` and a `SessionPendingInterruptError` in `state.$error`. Without a store, the call throws that error.
 
-## Current limits
+## Resuming in another process
 
-:::note[Resuming in another process]
-A run resumed with `agent.resume` does not get `runtime()` resources, and it takes no `listeners` and no `signal`. Give the agent what its steps need with `required()`. Both kinds of provider are explained in [Providers & ctx](../providers-and-ctx/). Stop a resumed run with `stop()` on the handle that `resume` returned.
-:::
+`agent.resume` takes resources as its fourth argument, like `agent.run`. Nothing of them is saved with the session, so the process that resumes passes its own:
+
+- **`runtime()` values.** Every `runtime()` slot of the harness needs a value again. A missing one throws `MissingRuntimeSlotError`. Both kinds of provider are explained in [Providers & ctx](../providers-and-ctx/).
+- **`signal`, `listeners` and `events`.** They work as in `agent.run`, for the resumed run.
+
+`handle.resume` needs none of this. It reuses what was given to the call that made the handle.
 
 ## Why replay, and not suspend
 

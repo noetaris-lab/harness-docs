@@ -65,6 +65,8 @@ B asked while A was working. B did not run at all. Its outcome is `$error` with 
 
 You write no code for this. A store that has claims is enough.
 
+With the PostgreSQL and Redis stores, the `SessionBusyError` also says how long to wait. Its `retryAfter` is the number of milliseconds until the other claim ends. It is a hint: the holder extends its claim at every step, and gives it back when its run ends.
+
 ### How long a claim lives
 
 A claim has a lifetime, the claim TTL. It exists because processes die. A dead process cannot give its claim back, so the claim must end by itself.
@@ -74,9 +76,9 @@ The TTL is chosen in this order: `claimOptions` of the call, `claimOptions` of t
 | A short TTL | A long TTL |
 |---|---|
 | A dead process is replaced sooner. | A dead process blocks its session longer. |
-| Slow steps and long runs lose their claim more easily. | Slow steps and long runs are safe without extra code. |
+| A slow step loses its claim more easily. | A slow step is safe without extra code. |
 
-The TTL is not only a limit for a dead process. A run that is alive must also stay inside it, or extend its claim. The next two sections show what happens when it does not, and how to extend a claim.
+The TTL is not only a limit for a dead process. A step that is alive must also stay inside it, or extend the claim. The next two sections show what happens when it does not, and how to extend a claim.
 
 ## Fencing
 
@@ -110,18 +112,13 @@ Fencing protects the session store. It cannot undo what A's step did elsewhere b
 
 ## Keep-alive
 
-A claim is not extended by itself. There are two ways to extend it:
+A run that makes progress keeps its claim. Before every step except the first, the harness extends the claim, and the claim lives for one more TTL from that moment. This is the same with and without [checkpoints](../checkpoints/), and it costs one store call for each step.
 
-| Way | Extends the claim |
-|---|---|
-| [`checkpoint: 'step'`](../checkpoints/) | After every step, when the checkpoint is saved. |
-| `ctx.keepAlive` in a step | When the step calls it. |
+So the TTL does not have to cover the whole run. **It has to cover each single step.** A turn of four model calls of 10 seconds each is safe with the default TTL of 30 seconds. For the first step, the time counts from the claim, so loading the session is inside it.
 
-Checkpoints are off by default. Then nothing extends the claim: **the whole run must end within the TTL**, or its steps must call `ctx.keepAlive`.
+The harness also checks the claim's time itself, before each step. When the time has passed, it ends the run with `LeaseExpiredError` and saves nothing, even when no other process wanted the session. That is what happens after a single step that is longer than the TTL.
 
-The harness also checks the claim's time itself, before each step. When the time has passed, it ends the run with `LeaseExpiredError` and saves nothing, even when no other process wanted the session. So a turn of four model calls of 10 seconds each loses its work with the default TTL of 30 seconds, although no single step is longer than the TTL.
-
-With checkpoints on, each step gets a fresh TTL. A single step that is longer than the TTL still needs `ctx.keepAlive`:
+Such a step needs `ctx.keepAlive`:
 
 | Call | Effect |
 |---|---|
@@ -136,13 +133,16 @@ A's step ran three times longer than its claim's lifetime, and B was still refus
 
 Model calls are the usual long step. Choose an interval well below the TTL.
 
+A store may have claims and no way to extend them: `claim` without `extendClaim`. With such a store, nothing here applies, and the TTL must cover the whole run. The PostgreSQL and Redis stores can extend.
+
 ## Instance identity
 
 `instanceId` is a name for one process: a host name, a pod name, anything that tells your processes apart. You choose it and give it to `createAgent`. The harness does not make one up.
 
-It is not used for any decision. It is written down in three places, so that you can find out who did what:
+It is not used for any decision. It is written down in four places, so that you can find out who did what:
 
 - on each stored run, in `metadata.instanceId`;
+- on the claim, in the PostgreSQL and Redis stores, so you can read from the store which process holds a session;
 - in `agent.status()`, for a session whose newest save is a checkpoint;
 - in the context that observers get, so traces and recordings carry it.
 
@@ -154,8 +154,8 @@ Claims work between processes. Inside one process there is a simpler guard: an a
 
 | The caller gets | Meaning | Do |
 |---|---|---|
-| `$error` with `SessionBusyError` | Another process holds the session. | Try again later. With a request id, the repeat is safe. |
-| `$error` with `LeaseExpiredError` | This process lost the session, or its own claim time passed. Its work was not saved. | Deliver the request again. If the run was too long for the TTL, turn checkpoints on, extend the claim with `ctx.keepAlive`, or raise the TTL. |
+| `$error` with `SessionBusyError` | Another process holds the session. | Try again later, after `retryAfter` milliseconds when the error has it. With a request id, the repeat is safe. |
+| `$error` with `LeaseExpiredError` | This process lost the session, or its own claim time passed. Its work was not saved. | Deliver the request again. If one step was too long for the TTL, extend the claim with `ctx.keepAlive` in that step, or raise the TTL. |
 | `SessionInFlightError`, thrown | This agent object already runs the session. | Wait for the first call. |
 | `onStoreError` with phase `persist` | The final save failed, for example on a version conflict. | Treat the outcome as not saved. |
 

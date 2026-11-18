@@ -5,7 +5,7 @@ description: The known limits of Noetaris Harness - what the packages document a
 
 This page collects the limits you should know before you build on Noetaris Harness. Each one says what happens and what to do today.
 
-There are two kinds. **Documented limits** are stated by the packages themselves. **Current limits** were found while the samples of this site were written and tested, with the versions in [Compatibility](../compatibility/). They may be fixed in a later version.
+There are two kinds. **Documented limits** are stated by the packages themselves. **Current limits** are gaps that the samples of this site ran into, with the versions in [Compatibility](../compatibility/). They may be closed in a later version.
 
 ## Documented limits
 
@@ -60,108 +60,57 @@ They have no claims. Two processes on the same session are not kept apart.
 
 ## Current limits
 
-### `agent.resume` gets fewer resources than `agent.run`
+### A stopped run needs a session store to continue
 
-A run that is resumed with `agent.resume` gets no values for `runtime()` slots, no `listeners`, and no `signal`. A step that reads a `runtime()` slot finds `undefined` there.
+A run that was stopped is saved as paused, and the next `agent.run` on its session continues it. Without a session store there is nothing to continue from. The state of the stopped run is in its outcome only, and a new `agent.run` starts at the first step.
 
-**Today:** give everything a resumed step needs with `required()` in `createAgent`. Send progress through an observer, which `agent.resume` does accept.
+**Today:** use a session store when your runs can be stopped. The in-memory store is enough for one process.
 
-### A stop inside a step looks like an error
+### Resources are not typed
 
-When a run is stopped while a step waits on `ctx.signal`, the step throws an `AbortError`. The run ends with `$error`, not with `null`. With an `onError` step, the abort is routed there like any other error.
+The input of `agent.run` and the state of an outcome have the types of your state schema. The resources of `agent.run`, `agent.resume` and `agent.debug` do not: they are a plain object. A missing `runtime()` value, an unknown key or a wrong reserved value is found when the call is made, not when the code is compiled.
 
-**Today:** test `ctx.signal.aborted` where you handle errors, and treat an abort as a stop.
+**Today:** wrap the call in a small function of your own that has the types you want. The call throws before the run starts, so a test that makes the call once finds the mistake.
 
-### `$error` does not survive a JSON store
+### The first input replaces the default of a reducer field
 
-An `Error` object becomes `{}` when it is written as JSON. A paused run that is loaded again has an empty `$error`.
+On the first run of a session, a field that is in the input takes the input value as it is. Its reducer is not called, and its `default` is not used. On every later run, the input is merged into the stored value with the reducer. So a default that holds a first entry, such as a system message, is dropped by the first input.
 
-**Today:** read the error from the outcome of the run that failed. If a later step needs it, copy its name and message into a field of your own.
+**Today:** do not put entries into the `default` of a field that the caller also sends. Add them in the first step, or keep them in a field of their own.
 
-### A fork join repeats the value from before the fork
+### A step longer than the claim TTL loses the claim
 
-When a key has a reducer, the join folds the value the key had before the fork once for each branch. A list that had one entry before a fork of two branches has that entry more than once after the join.
+The harness extends a run's claim at every step boundary, so a run of many steps keeps its claim. Inside one step nothing extends it. A single step that takes longer than the claim TTL (30 seconds by default) loses the claim, and the run ends with `LeaseExpiredError` and saves nothing.
 
-**Today:** let each branch write its own key, and merge them in the step after the join.
+**Today:** call `ctx.keepAlive()` in long steps, or raise the TTL with `claimOptions`. See [Concurrency](../../concepts/concurrency/#keep-alive).
 
-### The state type is lost at the agent
+### A fork join needs plain JSON updates
 
-`agent.run` takes plain objects, and the outcome's state is a plain object. A typo in an input key is not a type error, and you must cast what you read from `outcome.state`.
+At a join, the harness folds in every update that the branches returned for a field with a reducer. It can do that only for plain JSON data. When a branch returns something else for the field, such as a `Date` or a class instance, the join folds that branch's whole value instead, and the value from before the fork can appear twice.
 
-**Today:** wrap `agent.run` in a small function of your own that has the types you want.
+The harness also keeps these updates in memory until the join. A branch that writes a reducer field in a long loop grows with every round.
 
-### Some names are not exported
+**Today:** return plain data from branch steps. Keep long loops outside a branch, or write the field once at the end of the branch.
 
-The types `LoopBuilder` and `RunHandle`, and several error classes, are not exported from `@noetaris/harness`. You cannot name them in your own signatures or use `instanceof` on those errors.
+### A fork branch that ignores `ctx.signal` runs on
 
-**Today:** test `error.name`. Derive types with `ReturnType<typeof agent.run>`.
+When one branch of a fork fails, the harness aborts the `ctx.signal` of the other branches and waits for them. A branch whose steps do not pass `ctx.signal` to their calls runs to its end, later steps included. What it wrote is dropped, but its side effects happened.
 
-### A listener that throws fails its step
+**Today:** pass `ctx.signal` to model calls and to `fetch` in every branch step.
 
-A function in `listeners` is called without a guard. If it throws, `ctx.emit` throws inside the step. Observer hooks are guarded. Listeners are not.
+### Errors are saved with their stack trace
 
-**Today:** catch errors inside your listeners.
+`state.$error` holds a plain copy of the error: its name, message, stack trace and own fields. A session store saves all of it, in every stored run and checkpoint. An error object that carries a request, with headers or a token, puts them into the store.
 
-### `agent.status` never says `in-flight`
-
-It reads the store only. While a run works, the status is that of the last saved record.
-
-**Today:** with `checkpoint: 'step'`, the phase `running` tells you that a run is working, or that its process died.
-
-### `migrate()` of the PostgreSQL store can fail when called twice at once
-
-Two processes that call `migrate()` at the same moment on a new database can collide, and one of them fails.
-
-**Today:** run it once per deployment, before the instances start. Or catch the error and try again.
-
-### `handle.stop()` does not cut a model call when you pass `signal`
-
-`handle.stop()` normally aborts `ctx.signal`, so a model call in flight ends at once. When `agent.run` gets a `signal` resource, `ctx.signal` is that signal, and `stop()` does not abort it. The run then stops only at the next step boundary.
-
-**Today:** when you pass `signal`, stop the run by aborting your own signal. [Cancellation](../../concepts/cancellation/) has the details.
-
-### With claims and no checkpoints, a run must fit in the claim TTL
-
-A claim is extended only after a checkpoint, and checkpoints are off by default. Without them, a run that takes longer than the claim TTL (30 seconds by default) ends with `LeaseExpiredError` and saves nothing, also when no other process wanted the session.
-
-**Today:** set `checkpoint: 'step'`, or raise the TTL with `claimOptions`, or call `ctx.keepAlive()` in long steps. See [Concurrency](../../concepts/concurrency/).
-
-### A claim does not say who holds it
-
-`instanceId` is saved with every stored run, but not with a claim. The PostgreSQL store writes `NULL` to `session_claims.instance_id`, and the Redis claim record has no such field. You cannot read from the store which process holds a session.
-
-**Today:** find the holder through the newest stored run or checkpoint of the session, or through your traces.
-
-### `SessionBusyError` has no `retryAfter`
-
-The error class has an optional field `retryAfter`, but the harness never sets it. It is always `undefined`.
-
-**Today:** choose your own wait time when you answer a busy session, for example a few seconds.
-
-### A per-run `claimOptions` is not checked
-
-`createAgent` rejects a claim TTL that is not a number above 0. The same option given to one run, as the `claimOptions` resource, is used as it is.
-
-**Today:** check the value yourself before you pass it.
-
-### `numCtx` of the Ollama adapter is not sent to Ollama
-
-The option `numCtx` only sets `usage.contextWindowSize` in the response. The adapter does not send it as Ollama's `num_ctx`, so it does not change the context window the model runs with. The package README says so, but the name suggests otherwise.
-
-**Today:** set the context window on the Ollama side, for example in a Modelfile, and give the same number as `numCtx`.
+**Today:** keep secrets off error objects, or catch such an error in the step and throw a smaller one. Remove `stack` before you send a state to a client.
 
 ### MCP tools
 
-- `MCPManager` lists the tools of several servers, but cannot call one. You keep the clients yourself and find the right one for each call.
-- With a `prefix`, a tool is named `prefix/tool`. Anthropic and OpenAI do not accept `/` in a tool name. This was not checked against the live services.
+- `rediscover: 'per-session'` does nothing by itself. The option only marks a client. The tools are listed again when your code calls `manager.bindObserver({})`, for example from an observer's `onRunStart`.
+- A `prefix` and a server's own tool names are passed to the model provider as they are. A name with a dot, a space or a slash is refused by Anthropic and OpenAI. A tool name without a prefix is not shortened when it is longer than 64 characters.
+- The prefixed names (`server__tool`) were not checked against the live services of Anthropic, OpenAI or Gemini. The name rule comes from the providers' documentation.
 
-**Today:** [Connect MCP servers](../../guides/tools/mcp-servers/) has a small router that handles both.
-
-### The published manifests of some packages
-
-`@noetaris/harness-store` 0.6.0, `@noetaris/harness-mcp` 0.3.0, `@noetaris/harness-recorder` 0.1.1 and `@noetaris/harness-store-postgres` 0.4.0 have a `null` field in their `package.json`. Inside a pnpm workspace, `pnpm install` then stops with "Cannot convert undefined or null to object". A project with a single package installs fine.
-
-**Today:** in a pnpm workspace, patch those manifests with `pnpm patch`.
+**Today:** choose prefixes of letters, digits, `_` and `-`. See [Connect MCP servers](../../guides/tools/mcp-servers/).
 
 ## Not there
 

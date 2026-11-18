@@ -34,21 +34,23 @@ Every step that starts also settles, exactly once, whatever happened in between.
 | | Observer | `events` | `listeners` |
 |---|---|---|---|
 | What it is | An object with hooks | Callbacks for points of one run | Callbacks for events that steps emit |
-| Given | To an agent, or to one run | In the resources of `agent.run` | In the resources of `agent.run` |
+| Given | To an agent, or to one run | In the resources of `agent.run` or `agent.resume` | In the resources of `agent.run` or `agent.resume` |
 | Sees | Everything: runs, steps, events, checkpoints | Before and after a step, completion, errors, interrupts, store errors | Only `ctx.emit` events, by name |
 | Use it for | Tracing, recording, metrics, anything reusable | A quick callback in the code that starts the run | Showing progress to a person |
 
 They do not exclude each other. All three are meant only to watch: none of them is a way to change the state or the path of a run.
 
-They differ in what happens when your code throws:
+All three are guarded. When your code throws, the run goes on as if it had returned, and the error goes to `onObserverError`. The `hookName` there says where it came from:
 
-| | When it throws |
+| | `hookName` |
 |---|---|
-| An observer hook | Guarded. The run goes on. See [An observer cannot break a run](#an-observer-cannot-break-a-run). |
-| A `listeners` callback | Not guarded. `ctx.emit` throws inside the step, so the step fails. |
-| An `events` callback | Not guarded. The run rejects. |
+| An observer hook | The name of the hook, such as `onStepEnd` |
+| A `listeners` callback | `'listener'`, with the name of the event as `eventName` |
+| An `events` callback | `'events.'` and the name of the callback, such as `'events.onAfterStep'` |
 
-Keep `listeners` and `events` callbacks from throwing. Also, `events.onAfterStep` gets the live state object, not a copy: read it, and do not change it.
+See [An observer cannot break a run](#an-observer-cannot-break-a-run). So a throw in a callback is not a way to stop a run: call `handle.stop()`, or throw in the step.
+
+`listeners` and `events` are not saved with the session. A run that is resumed in another process with `agent.resume` calls only the ones passed to that call. Also, `events.onAfterStep` gets the live state object, not a copy: read it, and do not change it.
 
 ## Observers
 
@@ -71,7 +73,7 @@ The sample is a loop with two steps, on an in-memory session store. The first st
 | `wrap(ctx, scope, fn)` | Around a step's `run`, and around work a step marks with `ctx.within`. |
 | `onEvent(ctx, name, payload)` | For each `ctx.emit`, and for the events that model adapters and `runTool` emit. `runTool` is a helper from `@noetaris/harness-types` that runs one tool call; see [Tool loop](../../guides/tools/tool-loop/#use-runtool). |
 | `onStepEnd(ctx, { durationMs })` | After a step's `run` returned, before its `route`. |
-| `onStepError(ctx, { error, durationMs })` | When a step's `run` threw. |
+| `onStepError(ctx, { error, durationMs })` | When a step's `run` threw an error. Not for a step that a stop cut. |
 | `onInterrupt(ctx, { prompt, interruptId })` | When a step paused with `ctx.interrupt`. |
 | `onStepSettled(ctx, event)` | Once for each step, when its outcome and the next step are known. |
 | `onCheckpoint(ctx, { step, version, durationMs })` | After a checkpoint was saved. |
@@ -90,7 +92,7 @@ A stopped run ends with `signal: '$stopped'` in `onRunEnd`. The outcome that `ag
 
 | Field | Meaning |
 |---|---|
-| `outcome` | `'ok'`, `'error'`, `'interrupt'` or `'stopped'`. `'stopped'` is for fork nodes only, when their branches were stopped. |
+| `outcome` | `'ok'`, `'error'`, `'interrupt'` or `'stopped'`. `'stopped'` is for a step that a stop cut, a branch step that its failing fork cut, and a fork whose branches were stopped. |
 | `durationMs` | From the start of the step until the next step was known |
 | `update` | What `run` returned, when it was applied to the state |
 | `signal` | What `route` returned, when it was called |
@@ -108,6 +110,8 @@ A recorder needs nothing else. If you write one hook, write this one.
 ### An observer cannot break a run
 
 A hook that throws is cut off from that call. The error goes to `onObserverError`, or to `console.error`, and the run goes on. `onObserverError` is an option of `createAgent`, or a resource of `agent.run` for one call. The same holds for the observer that model adapters call.
+
+The same sink gets the errors of `listeners` and `events` callbacks. A hook gets the error object that was thrown, while `state.$error` holds a plain copy of it: see [Error handling](../error-handling/).
 
 ## Events from steps
 

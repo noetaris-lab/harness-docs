@@ -105,9 +105,7 @@ The run **rejects** with an `UnknownSignalError`.
 
 This is different from an error thrown inside a step. A step error belongs to the run: the run pauses or goes to an error step, and `agent.run` still resolves. A mistake in the graph is a bug in the definition, so the promise rejects.
 
-:::note[Current limit]
-`LoopValidationError` and `UnknownSignalError` are not exported from `@noetaris/harness` yet. You cannot use `instanceof` with them. Test `error.name`, as `reportBrokenLoop` does above. [Errors](../../reference/errors/) lists every error class.
-:::
+Both error classes, `LoopValidationError` and `UnknownSignalError`, are exported from `@noetaris/harness`. Test for them with `instanceof`, as `reportBrokenLoop` does above. [Errors](../../reference/errors/) lists every error class.
 
 ## Signals with a `$`
 
@@ -118,7 +116,7 @@ Signal names are yours, with one exception. Names that start with `$` belong to 
 | `$interrupt` | A step asked a question with `ctx.interrupt`, and the run is paused until it is answered. |
 | `$error` | A step threw, and nothing in the loop handled it. The run is paused. |
 
-An outcome can also have the signal `null`: the run was stopped between two steps.
+An outcome can also have the signal `null`: the run was stopped. See [Cancellation](../cancellation/).
 
 ## More than a line of steps
 

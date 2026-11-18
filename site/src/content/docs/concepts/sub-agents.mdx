@@ -131,11 +131,13 @@ It is tempting to start several sub agents with `Promise.all` in one step. It wo
 
 Put each sub agent in its own branch of a [fork](../fork-join/) instead. Each branch is saved on its own, and after a pause only the branch that paused runs again.
 
-## Current limits
+## Resuming a sub agent
 
-:::note
-A sub agent that is resumed with `agent.resume` does not get `runtime()` resources and takes no `listeners`. Give a sub agent its model with `required()`. If you forward its events to the caller, the events of a resumed run are missing.
-:::
+`agent.resume` takes resources, like `agent.run`. None of them is saved with the sub agent's session, so the calling step passes them again when it resumes:
+
+- **`runtime()` values.** A sub agent with `runtime()` slots needs their values in both calls. A sub agent that gets its model with `required()` needs nothing here.
+- **`listeners`.** If you forward the sub agent's events to the caller, pass the same `listeners` to `agent.resume`. Without them, the events of the resumed run are missing.
+- **`signal`.** Pass `ctx.signal` to both calls, so a stop of the caller stops the sub agent too.
 
 ## Why the harness does not do this for you
 

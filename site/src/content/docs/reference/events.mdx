@@ -11,11 +11,13 @@ An event is a name and a payload that is sent while a step runs. This page lists
 
 | Sent by | With | Goes to |
 |---|---|---|
-| Your step | `ctx.emit(name, payload)` | The run's `listeners` for that name, and the observer's `onEvent`. |
+| Your step | `ctx.emit(name, payload)` | The run's listener for that name, and the observer's `onEvent`. |
 | `runTool` | `ctx.emit` | The same two. |
 | A model adapter | the observer, directly | The observer's `onEvent` only. |
 
 So `listeners` never get the model events. Use an observer for those.
+
+A listener is an own key of the `listeners` object. A name that the object only inherits, such as `toString` or a method of its class, has no listener. Pass a plain object.
 
 <Output file="examples/reference/events/events.out.txt" title="One run of a tool agent" />
 
@@ -103,7 +105,8 @@ A step can emit any name with any payload. Some advice on names:
 - Use a prefix of your own, such as `order.shipped`. The prefixes `llm.`, `tool.` and `debug.` are in use.
 - Keep payloads small and plain. Listeners and observers get the same object, not a copy.
 - An event is a notice, not a call. `ctx.emit` returns nothing.
-- Keep listeners from throwing. An observer hook that throws is caught for you. A listener is not: its error comes out of `ctx.emit` and fails the step.
+- A listener that throws does not fail the step. `ctx.emit` never throws into the step: the error goes to `onObserverError` with `{ hookName: 'listener', eventName }`, or to `console.error`.
+- `ctx.emit` does not wait for a listener. An `async` listener that rejects is reported in the same way, after the step has moved on.
 
 ## Scopes
 
@@ -118,4 +121,6 @@ A step can emit any name with any payload. Some advice on names:
 
 The lifecycle of a run does not come as events. It comes through the observer's own hooks: `onRunStart`, `onRunEnd`, `onStepStart`, `onStepEnd`, `onStepError`, `onStepSettled`, `onInterrupt` and `onCheckpoint`. [Write a custom observer](../../guides/observability/custom-observer/) lists them.
 
-The `events` resource of a run is a third thing: a set of plain callbacks of the framework, such as `onStoreError`. [Run resources & ctx](../run-resources-and-ctx/) lists them.
+The `events` resource of `agent.run` and `agent.resume` is a third thing: a set of plain callbacks of the framework, such as `onStoreError`. [Run resources & ctx](../run-resources-and-ctx/) lists them.
+
+These callbacks only watch. One that throws does not change the run: the error goes to `onObserverError` with a `hookName` such as `'events.onAfterStep'`.

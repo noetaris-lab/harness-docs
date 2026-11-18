@@ -19,7 +19,7 @@ Several processes need a session store that all of them reach, and that has clai
 
 This is the PostgreSQL store. Install and setup are in [PostgreSQL store](../../persistence/postgres/) and [Redis store](../../persistence/redis/). [Choosing a store](../../persistence/choosing-a-store/) compares the two.
 
-Create the tables once per deployment, before the instances start. Do not let every instance run the migration at the same moment.
+Create the tables with `migrate()`. Every instance can call it at its start: instances that start at the same moment do not disturb each other.
 
 ## 2. Name each instance and save after every step
 
@@ -29,12 +29,10 @@ Both are options of `createAgent`, in its fourth argument. In the sample, `harne
 
 | Option of `createAgent` | Set it to | Why |
 |---|---|---|
-| `instanceId` | A name that is different for each process: a host name, a pod name | Stored runs then say who made them, in `metadata.instanceId`. Observers get it in the run context. |
+| `instanceId` | A name that is different for each process: a host name, a pod name | Stored runs then say who made them, in `metadata.instanceId`, and claims say who holds them. Observers get it in the run context. |
 | `checkpoint` | `'step'` | A turn whose process dies continues at the step that was running, not at the start. |
 
-:::caution[Current limit]
-The `instanceId` is not written into claims. Neither the PostgreSQL store nor the Redis store records who holds a claim. To find the instance that last worked on a session, read `metadata.instanceId` of its newest stored run.
-:::
+To see which instance holds a session now, read its claim: the column `instance_id` of `session_claims` in PostgreSQL, or the claim key in Redis. [Store schemas](../../../reference/store-schemas/) has both.
 
 ## 3. Choose the claim lifetime
 
@@ -51,7 +49,7 @@ A short TTL means a dead instance is replaced sooner. It also means a slow step 
 
 ## 4. Keep the claim alive in long steps
 
-The claim is renewed after each checkpoint. A single step that takes longer than the TTL must renew it itself. Model calls are the usual case:
+The harness renews the claim at every step boundary, with or without checkpoints. So the TTL must cover one step, not the whole turn. A single step that takes longer than the TTL must renew the claim itself. Model calls are the usual case:
 
 <Snippet file="examples/guides/production/running-in-a-cluster/instance.ts" region="keep-alive" title="instance.ts" />
 
@@ -59,7 +57,7 @@ The claim is renewed after each checkpoint. A single step that takes longer than
 
 `ctx.keepAlive({ every })` is on the step's `ctx`. `every` is in milliseconds, and the call returns a function that stops the renewal. Stop it in a `finally` block when the step's work is over. Choose an interval well below the TTL, for example a third of it.
 
-A step that loses its claim is not stopped in the middle. Its next save is refused, and its run ends with `LeaseExpiredError`. What the step did outside the store stays done, so keep long steps alive.
+A step that loses its claim is not stopped in the middle. Its run ends at the next step boundary with `LeaseExpiredError`, and saves nothing. What the step did outside the store stays done, so keep long steps alive.
 
 ## 5. Answer "busy" with "try again"
 
@@ -68,6 +66,8 @@ An instance that gets a request for a session that another instance holds must n
 <Snippet file="examples/guides/production/running-in-a-cluster/instance.ts" region="busy" title="instance.ts" />
 
 `InstanceAgent` is the type of the agent from step 2. Two of the three busy cases come in the outcome. The third, `SessionInFlightError`, is thrown by `agent.run`, so it needs the `try` and `catch`.
+
+With the PostgreSQL and Redis stores, a `SessionBusyError` has `retryAfter`: the milliseconds until the other claim ends. The sample turns it into seconds, ready for a `Retry-After` header. It is a hint, and it can be absent.
 
 | The run ends with | Meaning | Answer |
 |---|---|---|

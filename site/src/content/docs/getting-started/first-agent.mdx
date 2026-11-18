@@ -87,9 +87,7 @@ Read the diagram from top to bottom. The harness calls your step, merges the upd
 
 The outcome has two fields. `signal` is the signal that ended the run. `state` is the final state.
 
-:::note[Current limit]
-The outcome state is typed as `Record<string, unknown>`, so the sample casts `outcome.state.messages`. The input of `agent.run` is not checked against your fields either. Inside steps and routes, the state is fully typed.
-:::
+Both are typed from the fields you declared. `outcome.state.messages` is a list of messages without a cast, and an input with a key that is not a field does not compile.
 
 ## Next
 

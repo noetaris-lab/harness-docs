@@ -62,9 +62,7 @@ The demo runs two workers on one session. `createWorker(store, instanceId)` buil
 
 The claims work as with PostgreSQL: the second worker got `SessionBusyError` while the first one worked, and ran on top of its result afterwards. One key is left for the session. The claim key is gone.
 
-:::caution[Current limit]
-The claim record does not hold the worker's `instanceId`. A claim key does not tell you which worker holds a session. The stored run does: its `metadata.instanceId` is the worker that saved it.
-:::
+The claim record holds the `instanceId` of the worker that made the claim, when the agent has one. So `GET` on the claim key tells you which worker holds a session now. The stored run tells you who saved it: its `metadata.instanceId`.
 
 ## What this store does not keep
 
