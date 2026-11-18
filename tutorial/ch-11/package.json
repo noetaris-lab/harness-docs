@@ -9,15 +9,15 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@noetaris/harness": "^0.13.0",
+    "@noetaris/harness": "^0.14.0",
     "@noetaris/harness-anthropic": "^0.9.0",
     "@noetaris/harness-google": "^0.11.0",
-    "@noetaris/harness-mcp": "^0.3.0",
-    "@noetaris/harness-ollama": "^0.10.0",
+    "@noetaris/harness-mcp": "^0.4.0",
+    "@noetaris/harness-ollama": "^0.11.0",
     "@noetaris/harness-openai": "^0.11.0",
-    "@noetaris/harness-openai-models": "^0.2.0",
-    "@noetaris/harness-store": "^0.6.0",
-    "@noetaris/harness-types": "^0.10.0"
+    "@noetaris/harness-openai-models": "^0.2.1",
+    "@noetaris/harness-store": "^0.6.1",
+    "@noetaris/harness-types": "^0.10.1"
   },
   "devDependencies": {
     "@noetaris/harness-testing": "^0.5.0",
