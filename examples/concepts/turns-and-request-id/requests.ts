@@ -41,7 +41,7 @@ async function send(label: string, input: Record<string, unknown>, resources: Re
   const before = executions;
   const outcome = await agent.run(input, resources);
   const ran = executions - before;
-  const messages = (outcome.state.messages as string[]).length;
+  const messages = outcome.state.messages.length;
   console.log(`${label.padEnd(44)} signal: ${String(outcome.signal).padEnd(10)} step ran: ${ran}x  messages: ${messages}`);
   return outcome;
 }
@@ -69,7 +69,7 @@ export async function pausedRequests(): Promise<void> {
   await send('the same request r-1 again', { messages: ['refund please'], needsApproval: true }, { sessionId: 'chat-3', requestId: 'r-1' });
   // A different request cannot jump the queue while the question is open.
   const blocked = await send('another request r-2 meanwhile', { messages: ['hello?'] }, { sessionId: 'chat-3', requestId: 'r-2' });
-  console.log(`  -> ${(blocked.state.$error as Error).name}`);
+  console.log(`  -> ${blocked.state.$error?.name}`);
   // After the answer, a repeat of r-1 returns the finished outcome.
   await agent.resume(true, 'chat-3', 'approve');
   await send('r-1 again, after the answer', { messages: ['refund please'], needsApproval: true }, { sessionId: 'chat-3', requestId: 'r-1' });

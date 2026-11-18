@@ -1,5 +1,5 @@
 // #region agent
-import { createAgent, createHarness, field, type SessionStore } from '@noetaris/harness';
+import { createAgent, createHarness, field, type ErrorInfo, type SessionStore } from '@noetaris/harness';
 import { InMemorySessionStore } from '@noetaris/harness-store';
 import { ClaimingMemoryStore } from '../../guides/persistence/custom-store/claiming-store.ts';
 
@@ -40,7 +40,7 @@ function instance(name: string, store: SessionStore, options: { workMs: number; 
 // #region describe
 type Outcome = { signal: string | null; state: Record<string, unknown> };
 const describe = (who: string, outcome: Outcome) => {
-  const error = outcome.state.$error as Error | null;
+  const error = outcome.state.$error as ErrorInfo | null;
   console.log(`  ${who}: signal ${outcome.signal}${error ? ` (${error.name})` : ''}, log ${JSON.stringify(outcome.state.log)}`);
 };
 // #endregion describe

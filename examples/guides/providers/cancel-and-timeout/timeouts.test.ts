@@ -4,7 +4,7 @@ import type { LLMResponse } from '@noetaris/harness-types';
 import { expect, test } from 'vitest';
 import { createAnswerAgent } from './timeouts.ts';
 
-const question = { messages: [{ role: 'user', content: 'A long question' }] };
+const question = { messages: [{ role: 'user' as const, content: 'A long question' }] };
 const answer: LLMResponse = { text: 'ok', toolCalls: [], stopReason: 'end', usage: { inputTokens: 10, outputTokens: 5 } };
 
 test('the step hands a signal to the model call', async () => {

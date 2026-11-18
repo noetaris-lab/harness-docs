@@ -18,11 +18,7 @@ test('two branches that write one field need a reducer', async () => {
 
   expect(output).toContain('without a reducer: MissingReducerError');
   expect(output).toContain('with a reducer, empty before the fork: ["from a","from b"]');
-  // Current behaviour (harness#19): the value from before the fork is merged in once for the
-  // join and once for each branch. When this expectation fails, the bug is fixed: update the
-  // Fork / Join page and the tutorial chapter 9 note.
-  expect(output).toContain(
-    'one note before the fork: ["before the fork","before the fork","from a","before the fork","from b"]',
-  );
+  // The value from before the fork is kept once; each branch adds what it wrote.
+  expect(output).toContain('one note before the fork: ["before the fork","from a","from b"]');
   saveOutput(import.meta.url, 'conflicts', output);
 });

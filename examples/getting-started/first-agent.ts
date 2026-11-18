@@ -41,8 +41,8 @@ const outcome = await agent.run(
   { model: await pickModel() },
 );
 
-// The outcome state is not typed yet, so the sample casts it.
-const messages = outcome.state.messages as Message[];
+// The outcome state has the types of the fields declared above.
+const messages = outcome.state.messages;
 console.log(`signal: ${outcome.signal}`);
 console.log(messages.at(-1)?.content);
 // #endregion run

@@ -29,7 +29,7 @@ export class LeaseLostError extends Error {
 export class MapSessionStore implements SessionStore {
   /** Every saved run of every session, oldest first. */
   private readonly runs = new Map<string, StoredRun[]>();
-  private readonly claims = new Map<string, { token: string; expiresAt: number }>();
+  private readonly claims = new Map<string, { token: string; expiresAt: number; instanceId?: string }>();
 
   private key(agentId: string, sessionId: string): string {
     return `${agentId}\u0000${sessionId}`;
@@ -87,9 +87,17 @@ export class MapSessionStore implements SessionStore {
     // In one step: read the claim and write the new one. An expired claim counts as free.
     if (current !== undefined && current.expiresAt > Date.now()) return null;
 
-    const claim = { token: randomUUID(), expiresAt: Date.now() + options.ttlMs };
+    // `instanceId` is the name of the agent that asks. Keep it, so an operator can see who holds the session.
+    const claim = { token: randomUUID(), expiresAt: Date.now() + options.ttlMs, instanceId: options.instanceId };
     this.claims.set(key, claim);
-    return { agentId, sessionId, expiresAt: claim.expiresAt, token: claim.token };
+    return { agentId, sessionId, expiresAt: claim.expiresAt, token: claim.token, instanceId: claim.instanceId };
+  }
+
+  /** Optional. How long the current claim still lives, in milliseconds. Null when the session is free. */
+  async claimExpiresIn(agentId: string, sessionId: string): Promise<number | null> {
+    const claim = this.claims.get(this.key(agentId, sessionId));
+    if (claim === undefined || claim.expiresAt <= Date.now()) return null;
+    return claim.expiresAt - Date.now();
   }
 
   /** Moves the end of the caller's claim. Fails when the claim is no longer the caller's. */

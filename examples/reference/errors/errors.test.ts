@@ -41,7 +41,7 @@ test('where each kind of error shows up', async () => {
     }
     try {
       const outcome = await handle;
-      return outcome.signal === '$error' ? `resolves with $error: ${(outcome.state.$error as Error).name}` : `resolves with ${outcome.signal}`;
+      return outcome.signal === '$error' ? `resolves with $error: ${outcome.state.$error?.name}` : `resolves with ${outcome.signal}`;
     } catch (error) {
       return `rejects ${(error as Error).name}`;
     }
@@ -56,7 +56,7 @@ test('where each kind of error shows up', async () => {
   lines.push(`a signal with no .on():                ${await broken.run({}, { user: 'u' }).then(() => 'resolves', (error: Error) => `rejects ${error.name}`)}`);
 
   // resume with nothing to resume.
-  lines.push(`resume with no open question:          ${await agent.resume(true, 'no-such-session', 'q').then(() => 'resolves', (error: Error) => `rejects ${error.name}`)}`);
+  lines.push(`resume with no open question:          ${await agent.resume(true, 'no-such-session', 'q', { user: 'u' }).then(() => 'resolves', (error: Error) => `rejects ${error.name}`)}`);
 
   expect(lines.join('\n')).toContain('MissingSlotError');
   saveOutput(import.meta.url, 'errors', lines.join('\n'));

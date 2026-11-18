@@ -30,8 +30,9 @@ test('which events an observer and the listeners of a run get', async () => {
   saveOutput(import.meta.url, 'events', ['observer.onEvent (step, event, payload keys):', ...toObserver.map((line) => `  ${line}`), '', `listeners: ${toListeners.join(', ') || 'none'}`].join('\n'));
 });
 
-test('a listener that throws fails the step that emitted the event', async () => {
+test('a listener that throws does not fail the step: the error goes to onObserverError', async () => {
   const model = scripted([callTools([{ name: 'get_weather', input: { city: 'Hanoi' } }]), say('Yes.')]);
+  const reported: string[] = [];
 
   const outcome = await createToolAgent(model, weatherTools).run(
     { messages: [{ role: 'user', content: 'Is it raining in Hanoi?' }] },
@@ -41,10 +42,13 @@ test('a listener that throws fails the step that emitted the event', async () =>
           throw new Error('display broke');
         },
       },
+      onObserverError: (error: unknown, context: { hookName: string; eventName?: string }) => {
+        reported.push(`${context.hookName} ${context.eventName}: ${(error as Error).message}`);
+      },
     },
   );
 
-  // The tool loop gives a tool's error back to the model, so look at the tool message.
-  const text = JSON.stringify(outcome.state);
-  expect(outcome.signal === '$error' || text.includes('display broke')).toBe(true);
+  expect(outcome.signal).not.toBe('$error');
+  expect(JSON.stringify(outcome.state)).not.toContain('display broke');
+  expect(reported).toEqual(['listener tool.call: display broke']);
 });

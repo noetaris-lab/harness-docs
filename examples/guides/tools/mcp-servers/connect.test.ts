@@ -1,10 +1,10 @@
 import { fileURLToPath } from 'node:url';
-import type { MCPClient } from '@noetaris/harness-mcp';
+import { MCPToolNotFoundError, type MCPClient } from '@noetaris/harness-mcp';
 import type { Message } from '@noetaris/harness-types';
 import { afterEach, expect, test } from 'vitest';
 import { captureOutput, saveOutput } from '../../../_shared/capture.ts';
 import { callTools, say, scripted } from '../../../_shared/scripted.ts';
-import { askWithNotes, callMcpTool, connectStdio } from './connect.ts';
+import { askWithNotes, callMcpTool, connectStdio, connectTwo, mcpTools } from './connect.ts';
 
 // The sample server, started with Node and tsx as a child process.
 const server = fileURLToPath(new URL('./notes-server.ts', import.meta.url));
@@ -37,6 +37,34 @@ test('a tool is called by its own name, and an error result becomes a thrown err
   await expect(callMcpTool(client, 'add', {})).rejects.toThrow('text is missing');
 });
 
+test('with a prefix, a tool is listed and called under the prefixed name', async () => {
+  client = await connectStdio(process.execPath, ['--import', 'tsx', server], 'notes');
+
+  expect(client.tools().map((tool) => tool.name)).toEqual(['notes__add', 'notes__list']);
+  expect(await callMcpTool(client, 'notes__add', { text: 'buy milk' })).toBe('saved note 1');
+  // The client also takes the server's own name.
+  expect(await callMcpTool(client, 'list', {})).toBe('buy milk');
+});
+
+test('a manager sends each call to the server that lists the tool', async () => {
+  const manager = await connectTwo(process.execPath, ['--import', 'tsx', server]);
+  try {
+    const tools = mcpTools(manager);
+    expect(Object.keys(tools)).toEqual(['work__add', 'work__list', 'home__add', 'home__list']);
+
+    await tools['work__add']!.run({ text: 'send the report' });
+    await tools['home__add']!.run({ text: 'buy milk' });
+    expect(await tools['work__list']!.run({})).toBe('send the report');
+    expect(await tools['home__list']!.run({})).toBe('buy milk');
+
+    // The manager does not guess the server for a name without a prefix.
+    await expect(callMcpTool(manager, 'add', { text: 'x' })).rejects.toBeInstanceOf(MCPToolNotFoundError);
+  } finally {
+    await manager.removeServer(process.execPath);
+    await manager.removeServer(process.execPath);
+  }
+});
+
 test('MCP tools work in the tool loop next to local tools', async () => {
   const model = scripted([
     callTools([{ name: 'get_weather', input: { city: 'Hanoi' } }]),
@@ -50,7 +78,7 @@ test('MCP tools work in the tool loop next to local tools', async () => {
   });
 
   expect(output).toBe('get_weather\nnotes__add\nnotes__list\n');
-  const results = (outcome!.state.messages as Message[]).filter((message) => message.role === 'tool');
+  const results = (outcome!.state.messages).filter((message) => message.role === 'tool');
   expect(results.map((message) => message.content)).toEqual(['Rain, 24°C', 'saved note 1']);
   saveOutput(import.meta.url, 'tools', output);
 });

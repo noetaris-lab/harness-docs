@@ -1,4 +1,4 @@
-import { createAgent, createHarness, field } from '@noetaris/harness';
+import { createAgent, createHarness, field, LoopValidationError } from '@noetaris/harness';
 
 // #region broken
 /** Builds a loop with several mistakes. The harness reports all of them at once. */
@@ -40,9 +40,8 @@ export function reportBrokenLoop(): void {
   try {
     buildBrokenLoop();
   } catch (error) {
-    // The error classes are not exported yet, so the sample tests the name.
-    if ((error as Error).name !== 'LoopValidationError') throw error;
-    console.log((error as Error).message);
+    if (!(error instanceof LoopValidationError)) throw error;
+    console.log(error.message);
   }
 }
 // #endregion report

@@ -1,5 +1,5 @@
 before the first run           {"phase":"fresh"}
-while turn 1 is working        {"phase":"fresh"}
+while turn 1 is working        {"phase":"in-flight","step":null}
 after turn 1                   {"phase":"completed","signal":"ordered"}
 after turn 2 asked a question  {"phase":"paused","step":"confirm","signal":"$interrupt","pendingInterrupts":[{"interruptId":"confirm","prompt":"Order 3 items?","step":"confirm"}]}
 after the answer               {"phase":"completed","signal":"ordered"}

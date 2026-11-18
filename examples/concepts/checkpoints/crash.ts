@@ -41,12 +41,12 @@ export async function crashAndContinue(checkpoint: CheckpointMode): Promise<void
   const first = createAgent('orders', pipeline(store, charges, true), {}, { checkpoint, instanceId: 'process-1', observer: watcher });
   void first.run({}, { sessionId: 'order-9', requestId: 'req-1' });
   await new Promise((tick) => setTimeout(tick, 30));
-  const status = await first.status('order-9');
+  // Process 2 looks at the session in the store, then gets the same request again.
+  const second = createAgent('orders', pipeline(store, charges, false), {}, { checkpoint, instanceId: 'process-2' });
+  const status = await second.status('order-9');
   console.log(`  after the crash: phase ${status.phase}${'step' in status && status.step ? `, next step ${status.step}` : ''}`);
   console.log(`  checkpoints saved: ${saved.join(', ') || 'none'}`);
 
-  // Process 2 gets the same request again.
-  const second = createAgent('orders', pipeline(store, charges, false), {}, { checkpoint, instanceId: 'process-2' });
   const outcome = await second.run({}, { sessionId: 'order-9', requestId: 'req-1' });
   console.log(`  second process: signal ${outcome.signal}, steps done ${JSON.stringify(outcome.state.done)}`);
   console.log(`  the card was charged ${charges.count}x`);

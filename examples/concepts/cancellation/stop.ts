@@ -69,7 +69,7 @@ export async function runScenario(model: LLM, scenario: Scenario): Promise<void>
   }
   const outcome = await run;
 
-  const error = outcome.state.$error as Error | null;
+  const error = outcome.state.$error;
   const waited = Date.now() - started < 150 ? 'cut short' : 'ran to its end';
   console.log(
     `${scenario.name}\n` +

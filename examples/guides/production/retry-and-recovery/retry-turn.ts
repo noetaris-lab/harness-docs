@@ -1,5 +1,5 @@
 // #region setup
-import type { Agent } from '@noetaris/harness';
+import type { Agent, ErrorInfo } from '@noetaris/harness';
 
 /** Errors that say "not now", not "this failed": do not count them as failed attempts of a step. */
 const WAIT_AND_RETRY = new Set(['SessionBusyError', 'LeaseExpiredError']);
@@ -28,7 +28,7 @@ export async function runTurn(agent: Agent, input: Record<string, unknown>, opti
     const outcome = await agent.run(input, { sessionId, requestId });
     if (outcome.signal !== '$error') return outcome;
 
-    const error = outcome.state.$error as Error | null;
+    const error = outcome.state.$error as ErrorInfo | null;
     const name = error?.name ?? 'Error';
     if (DO_NOT_RETRY.has(name) || attempt >= attempts) return outcome;
 

@@ -22,7 +22,7 @@ export async function demo(url: string, sessionId: string): Promise<void> {
     const first = createWorker(a.store, 'worker-a').run({}, { sessionId });
     await new Promise((done) => setTimeout(done, 30));
     const busy = await createWorker(b.store, 'worker-b').run({}, { sessionId });
-    console.log(`worker-b while worker-a works: ${busy.signal} (${(busy.state.$error as Error).name})`);
+    console.log(`worker-b while worker-a works: ${busy.signal} (${busy.state.$error?.name})`);
 
     console.log(`worker-a: ${(await first).signal}`);
     const second = await createWorker(b.store, 'worker-b').run({}, { sessionId });

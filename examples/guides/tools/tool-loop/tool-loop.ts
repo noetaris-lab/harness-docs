@@ -127,7 +127,7 @@ export async function ask(model: LLM, question: string): Promise<void> {
   const outcome = await agent.run({ messages: [{ role: 'user', content: question }] }, {});
 
   console.log(`signal: ${outcome.signal}, model calls: ${outcome.state.rounds}`);
-  for (const message of outcome.state.messages as Message[]) {
+  for (const message of outcome.state.messages) {
     const text =
       message.role === 'assistant' && message.toolCalls
         ? message.toolCalls.map((call) => `${call.name}(${JSON.stringify(call.input)})`).join(', ')

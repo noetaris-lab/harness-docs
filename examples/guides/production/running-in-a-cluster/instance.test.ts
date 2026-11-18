@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { say, scripted } from '../../../_shared/scripted.ts';
 import { ClaimingMemoryStore } from '../../persistence/custom-store/claiming-store.ts';
+import { MapSessionStore } from '../../persistence/custom-store/map-store.ts';
 import { createInstanceAgent, handleMessage } from './instance.ts';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -23,6 +24,22 @@ test('a session that another instance works on is busy, and the repeat returns t
   const stored = await store.load('support', 's1');
   expect(stored?.metadata?.instanceId).toBe('instance-a');
   expect(stored?.finalState.messages).toHaveLength(2);
+});
+
+test('with a store that can tell, a busy answer says when to try again', async () => {
+  const store = new MapSessionStore();
+  const a = createInstanceAgent(slowModel(), store, { instanceId: 'instance-a' });
+  const b = createInstanceAgent(slowModel(), store, { instanceId: 'instance-b' });
+
+  const first = handleMessage(a, { sessionId: 's4', requestId: 'msg-1', text: 'When do you open?' });
+  await wait(30);
+  // The claim lives 30 seconds by default, so the answer is "in 30 seconds at most".
+  expect(await handleMessage(b, { sessionId: 's4', requestId: 'msg-2', text: 'Hello?' })).toEqual({
+    status: 409,
+    body: 'the session is busy, try again later',
+    retryAfterSeconds: 30,
+  });
+  await first;
 });
 
 test('a second request on the instance that already runs the session is busy too', async () => {

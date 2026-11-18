@@ -31,7 +31,7 @@ export async function unhandled(): Promise<void> {
   const agent = createAgent('unhandled', harness, {});
 
   const first = await agent.run({}, { sessionId: 's1' });
-  console.log(`first run:  signal ${first.signal}, $error: ${(first.state.$error as Error).message}`);
+  console.log(`first run:  signal ${first.signal}, $error: ${first.state.$error?.message}`);
   console.log(`status:     ${JSON.stringify(await agent.status('s1'))}`);
   const second = await agent.run({}, { sessionId: 's1' });
   console.log(`second run: signal ${second.signal}, result: ${second.state.result}`);

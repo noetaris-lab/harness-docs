@@ -42,7 +42,7 @@ test('how each ending of a run looks from outside', async () => {
     const handle = agent.run({}, { sessionId: 's', observer });
     if (stopAfterMs !== undefined) setTimeout(() => handle.stop(), stopAfterMs);
     const outcome = await handle;
-    const error = outcome.state.$error as Error | null;
+    const error = outcome.state.$error;
     const status = await agent.status('s');
     rows.push(
       [label.padEnd(27), String(outcome.signal).padEnd(15), (error ? error.name : 'null').padEnd(13), seen.padEnd(16), status.phase].join(' '),

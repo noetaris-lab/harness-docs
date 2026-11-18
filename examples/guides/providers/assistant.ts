@@ -38,7 +38,7 @@ export function createAssistant(model: LLM) {
 export async function ask(model: LLM, question: string): Promise<void> {
   const outcome = await createAssistant(model).run({ messages: [{ role: 'user', content: question }] }, {});
   if (outcome.signal === '$error') throw outcome.state.$error;
-  const messages = outcome.state.messages as Message[];
+  const messages = outcome.state.messages;
   const last = messages.at(-1);
   console.log(last?.role === 'assistant' ? last.content : '');
 }

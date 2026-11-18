@@ -49,7 +49,7 @@ export async function main(): Promise<void> {
   const agent = createAgent('echo', harness, { model: shout });
 
   const outcome = await agent.run({ messages: [{ role: 'user', content: 'hello, harness' }] }, {});
-  const messages = outcome.state.messages as Message[];
+  const messages = outcome.state.messages;
   console.log(messages.at(-1)?.content);
 }
 // #endregion run

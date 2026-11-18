@@ -1,5 +1,5 @@
 // #region imports
-import { SessionInFlightError, type Agent } from '@noetaris/harness';
+import { SessionInFlightError, type Agent, type ErrorInfo } from '@noetaris/harness';
 import type pg from 'pg';
 // #endregion imports
 
@@ -15,6 +15,8 @@ export async function recoverSession(agent: Agent, sessionId: string): Promise<s
   const unfinished = status.phase === 'running';
   // A run that ended on an error nobody handled, or that was stopped.
   const interrupted = status.phase === 'paused' && status.pendingInterrupts.length === 0;
+  // This process itself works on the session.
+  if (status.phase === 'in-flight') return 'still owned by this process';
   if (!unfinished && !interrupted) return `nothing to do (${status.phase})`;
 
   // Continue it. An empty input adds nothing to the state.
@@ -22,12 +24,12 @@ export async function recoverSession(agent: Agent, sessionId: string): Promise<s
   try {
     outcome = await agent.run({}, { sessionId });
   } catch (error) {
-    // This process itself works on the session. `agent.run` throws this error at once.
+    // This process started to work on the session after the status call. `agent.run` throws this error at once.
     if (error instanceof SessionInFlightError) return 'still owned by this process';
     throw error;
   }
 
-  const error = outcome.signal === '$error' ? (outcome.state.$error as Error) : null;
+  const error = outcome.signal === '$error' ? (outcome.state.$error as ErrorInfo | null) : null;
   // The owner is alive and still holds its claim. Leave the session alone.
   if (error?.name === 'SessionBusyError') return 'still owned by a live process';
   // Another process took the session while this one continued it. That is not a failure of the turn.

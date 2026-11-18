@@ -27,7 +27,7 @@ export function createDesk(model: LLM, shop: Shop, store: SessionStore, instance
 
   // #region reply
   function toReply(ticketId: string, outcome: Outcome): Reply {
-    const error = outcome.state.$error as Error | null;
+    const error = outcome.state.$error;
     if (outcome.signal === '$interrupt') return { status: 'waiting-for-staff' };
     if (outcome.signal === '$error') {
       // The ticket waits for staff, and the customer wrote again.
@@ -39,7 +39,7 @@ export function createDesk(model: LLM, shop: Shop, store: SessionStore, instance
     openTickets.delete(ticketId);
     // The model still asked for tools when its budget of rounds was used up. There is no answer.
     if (outcome.signal === 'give_up') return { status: 'failed', error: 'the agent needed too many rounds' };
-    const last = (outcome.state.messages as Message[]).at(-1);
+    const last = (outcome.state.messages).at(-1);
     return { status: 'answered', text: last?.role === 'assistant' && typeof last.content === 'string' ? last.content : '' };
   }
   // #endregion reply

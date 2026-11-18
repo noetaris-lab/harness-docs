@@ -5,7 +5,7 @@ import { createToolAgent, weatherTools } from '../../tools/tool-loop/tool-loop.t
 import { spanTree, startTestTelemetry } from '../testing.ts';
 
 const telemetry = startTestTelemetry('weather-service');
-const question = { messages: [{ role: 'user', content: 'Is it raining in Hanoi?' }] };
+const question = { messages: [{ role: 'user' as const, content: 'Is it raining in Hanoi?' }] };
 
 test('one observer gives a trace of the run and the metrics', async () => {
   const model = scripted([callTools([{ name: 'get_weather', input: { city: 'Hanoi' } }]), say('Yes, it is raining.')]);

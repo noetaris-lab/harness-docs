@@ -2,13 +2,13 @@ no stop
   signal: done
   model call: ran to its end, step save ran: true
 stop(), the step forwards ctx.signal
-  signal: $error, $error: AbortError
+  signal: null
   model call: cut short, step save ran: false
 stop(), the step does not forward ctx.signal
   signal: null
   model call: ran to its end, step save ran: false
 the signal resource is aborted, the step forwards ctx.signal
-  signal: $error, $error: AbortError
+  signal: null
   model call: cut short, step save ran: false
 a time limit of 40 ms on the model call
   signal: $error, $error: TimeoutError

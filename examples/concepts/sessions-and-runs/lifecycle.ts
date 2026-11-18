@@ -61,13 +61,13 @@ export async function history(): Promise<void> {
   const afterTurn1 = runs[0]!;
   const copy = await store.branch('shop', 'cart-1', afterTurn1.runId);
   const outcome = await agent.run({ items: ['honey'] }, { sessionId: copy });
-  console.log(`branch: signal ${outcome.signal}, items: ${(outcome.state.items as string[]).join(', ')}`);
+  console.log(`branch: signal ${outcome.signal}, items: ${(outcome.state.items).join(', ')}`);
   console.log(`original: items: ${((await store.load('shop', 'cart-1'))!.finalState.items as string[]).join(', ')}`);
 }
 // #endregion history
 
 // #region running
-/** With `checkpoint: 'step'`, a run in progress is visible: each finished step is saved. */
+/** With `checkpoint: 'step'`, a run in progress is visible to other instances: each finished step is saved. */
 export async function running(): Promise<void> {
   let release = () => {};
   const slow = createHarness()({ done: field<string[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }) })
@@ -82,13 +82,16 @@ export async function running(): Promise<void> {
         .end(),
     );
   const worker = createAgent('slow', slow, {}, { checkpoint: 'step', instanceId: 'worker-1' });
+  // Another instance on the same store: it only knows what was saved.
+  const other = createAgent('slow', slow, {}, { checkpoint: 'step', instanceId: 'worker-2' });
 
   const run = worker.run({}, { sessionId: 'job-1' });
   await new Promise((tick) => setTimeout(tick, 20));
-  const status = await worker.status('job-1');
-  console.log(`in the middle: ${JSON.stringify({ ...status, checkpointedAt: 'a timestamp' })}`);
+  console.log(`the worker itself:  ${JSON.stringify(await worker.status('job-1'))}`);
+  const status = await other.status('job-1');
+  console.log(`another instance:   ${JSON.stringify({ ...status, checkpointedAt: 'a timestamp' })}`);
   release();
   await run;
-  console.log(`at the end:    ${JSON.stringify(await worker.status('job-1'))}`);
+  console.log(`at the end:         ${JSON.stringify(await other.status('job-1'))}`);
 }
 // #endregion running

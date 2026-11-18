@@ -13,13 +13,16 @@ test('a stop ends a run in a different way depending on where it lands', async (
   const blocks = output.trim().split(/\n(?=\S)/);
   expect(blocks[0]).toContain('signal: done');
   expect(blocks[0]).toContain('step save ran: true');
-  // The call is cut, and the abort is the step's error.
-  expect(blocks[1]).toContain('signal: $error, $error: AbortError');
+  // The call is cut. A stop is not an error: the run ends with signal null and no $error.
+  expect(blocks[1]).toContain('signal: null');
+  expect(blocks[1]).not.toContain('$error');
   expect(blocks[1]).toContain('model call: cut short, step save ran: false');
   // The call finishes, then the run stops at the step boundary.
   expect(blocks[2]).toContain('signal: null');
   expect(blocks[2]).toContain('model call: ran to its end, step save ran: false');
-  expect(blocks[3]).toContain('signal: $error, $error: AbortError');
+  // The caller's signal stops the run in the same way as stop().
+  expect(blocks[3]).toContain('signal: null');
+  expect(blocks[3]).toContain('model call: cut short, step save ran: false');
   // A timeout is not a stop: the step failed with a TimeoutError.
   expect(blocks[4]).toContain('signal: $error, $error: TimeoutError');
   saveOutput(import.meta.url, 'stop', output);
@@ -55,13 +58,13 @@ test('a stopped session is paused, continues with run(), and cannot be resumed',
   } catch (error) {
     resumeError = error;
   }
-  expect((resumeError as Error)?.name ?? (await agent.resume('x', 's', 'any').then((o) => (o.state.$error as Error)?.name))).toBe('NoInterruptError');
+  expect((resumeError as Error)?.name ?? (await agent.resume('x', 's', 'any').then((o) => (o.state.$error)?.name))).toBe('NoInterruptError');
   const continued = await agent.run({}, { sessionId: 's' });
   expect(continued.signal).toBe('done');
   expect(continued.state.log).toEqual(['first', 'second']);
 });
 
-test('with a signal resource, ctx.signal is the caller\'s signal, and stop() does not abort it', async () => {
+test('stop() aborts ctx.signal with and without a signal resource, and leaves the caller\'s signal open', async () => {
   const { createAgent, createHarness, field } = await import('@noetaris/harness');
   const probe = (seen: { aborted?: boolean }) => {
     let release = () => {};
@@ -92,13 +95,15 @@ test('with a signal resource, ctx.signal is the caller\'s signal, and stop() doe
   expect((await runA).signal).toBeNull();
   expect(plain.aborted).toBe(true);
 
-  // With a signal resource: stop() still stops the run at the step boundary, but ctx.signal stays open.
+  // With a signal resource: ctx.signal is a signal of the run. stop() aborts it too; the caller's signal stays open.
   const withResource = { aborted: undefined as boolean | undefined };
   const b = probe(withResource);
-  const runB = b.agent.run({}, { signal: new AbortController().signal });
+  const controller = new AbortController();
+  const runB = b.agent.run({}, { signal: controller.signal });
   await new Promise((done) => setTimeout(done, 10));
   runB.stop();
   b.release();
   expect((await runB).signal).toBeNull();
-  expect(withResource.aborted).toBe(false);
+  expect(withResource.aborted).toBe(true);
+  expect(controller.signal.aborted).toBe(false);
 });

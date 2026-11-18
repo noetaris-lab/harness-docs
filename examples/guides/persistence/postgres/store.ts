@@ -9,13 +9,15 @@ import pg from 'pg';
 export function openStore(connectionString: string) {
   // The store uses a pool that you create, and that you close.
   const pool = new pg.Pool({ connectionString });
+  // An idle connection that drops is reported here. Without a listener, it would end the process.
+  pool.on('error', (error) => console.error('postgres pool:', error.message));
   const store = new PostgresSessionStore({ pool });
   return { store, pool, close: () => pool.end() };
 }
 // #endregion open
 
 // #region migrate
-/** Creates the store's tables when they are missing. Run it once, before the workers start. */
+/** Creates the store's tables when they are missing. Safe to call at every start, from every worker. */
 export async function migrate(connectionString: string): Promise<void> {
   const { store, close } = openStore(connectionString);
   try {
@@ -60,7 +62,7 @@ export async function demo(connectionString: string, sessionId: string): Promise
     const first = createWorker(a.store, 'worker-a').run({}, { sessionId });
     await new Promise((done) => setTimeout(done, 30));
     const busy = await createWorker(b.store, 'worker-b').run({}, { sessionId });
-    console.log(`worker-b while worker-a works: ${busy.signal} (${(busy.state.$error as Error).name})`);
+    console.log(`worker-b while worker-a works: ${busy.signal} (${busy.state.$error?.name})`);
 
     console.log(`worker-a: ${(await first).signal}`);
     const second = await createWorker(b.store, 'worker-b').run({}, { sessionId });

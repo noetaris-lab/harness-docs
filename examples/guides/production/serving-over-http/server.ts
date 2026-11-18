@@ -21,11 +21,11 @@ const send = (response: ServerResponse, status: number, body: unknown) =>
 // #region outcome
 /** Turns the outcome of a run into an HTTP status and a body. */
 async function toResponse(agent: Agent, sessionId: string, outcome: Outcome): Promise<{ status: number; body: unknown }> {
-  const error = outcome.state.$error as Error | null;
+  const error = outcome.state.$error;
 
   switch (outcome.signal) {
     case 'answered': {
-      const last = (outcome.state.messages as Message[]).at(-1);
+      const last = (outcome.state.messages).at(-1);
       return { status: 200, body: { status: 'answered', answer: last?.role === 'assistant' ? last.content : '' } };
     }
     // The run waits for a person. Tell the client what to answer, and where.
@@ -39,11 +39,9 @@ async function toResponse(agent: Agent, sessionId: string, outcome: Outcome): Pr
       if (error?.name === 'SessionPendingInterruptError') return { status: 409, body: { status: 'waiting' } };
       // Another instance works on this session: the client may try again.
       if (error?.name === 'SessionBusyError' || error?.name === 'LeaseExpiredError') return { status: 409, body: { status: 'busy' } };
-      // The run was stopped while a model call was in flight.
-      if (error?.name === 'AbortError') return { status: 503, body: { status: 'stopped' } };
       // A step failed. The session is saved, and the same request can be sent again.
       return { status: 502, body: { status: 'failed', error: error?.message ?? 'unknown error' } };
-    // The run was stopped between two steps, for example because the server shuts down.
+    // The run was stopped, for example because the server shuts down. Its signal is null.
     default:
       return { status: 503, body: { status: 'stopped' } };
   }

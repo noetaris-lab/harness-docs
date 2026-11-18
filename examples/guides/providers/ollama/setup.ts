@@ -15,7 +15,7 @@ export function createTunedModel(model: string): LLM {
     baseUrl: 'http://localhost:11434', // the default; change it for a server on another machine
     temperature: 0.2,
     maxTokens: 2048,
-    numCtx: 8192, // only reported in `usage.contextWindowSize`; it is not sent to the server
+    numCtx: 8192, // the context window: sent to the server, and reported in `usage.contextWindowSize`
     keepAlive: '30m', // keep the model loaded, and with it the prompt cache
   });
 }

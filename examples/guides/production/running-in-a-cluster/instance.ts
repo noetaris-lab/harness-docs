@@ -68,7 +68,7 @@ type InstanceAgent = ReturnType<typeof createInstanceAgent>;
 export async function handleMessage(
   agent: InstanceAgent,
   request: { sessionId: string; requestId: string; text: string },
-): Promise<{ status: number; body: string }> {
+): Promise<{ status: number; body: string; retryAfterSeconds?: number }> {
   const busy = { status: 409, body: 'the session is busy, try again later' };
 
   let outcome: Awaited<ReturnType<InstanceAgent['run']>>;
@@ -83,12 +83,16 @@ export async function handleMessage(
     throw error;
   }
 
-  const error = outcome.signal === '$error' ? (outcome.state.$error as Error | null) : null;
+  const error = outcome.signal === '$error' ? outcome.state.$error : null;
   // Another instance works on the session, or took it over from this one.
-  if (error?.name === 'SessionBusyError' || error?.name === 'LeaseExpiredError') return busy;
+  if (error?.name === 'SessionBusyError' || error?.name === 'LeaseExpiredError') {
+    // With a store that can tell, a busy session says how long its claim still lives, in milliseconds.
+    const ms = error['retryAfter'];
+    return typeof ms === 'number' ? { ...busy, retryAfterSeconds: Math.ceil(ms / 1000) } : busy;
+  }
   if (error) return { status: 502, body: error.message };
 
-  const last = (outcome.state.messages as Message[]).at(-1);
+  const last = (outcome.state.messages).at(-1);
   return { status: 200, body: String(last?.content ?? '') };
 }
 // #endregion busy

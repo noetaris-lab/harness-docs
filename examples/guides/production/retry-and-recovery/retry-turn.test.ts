@@ -1,4 +1,4 @@
-import { createAgent, createHarness, field } from '@noetaris/harness';
+import { createAgent, createHarness, field, type ErrorInfo } from '@noetaris/harness';
 import { InMemorySessionStore } from '@noetaris/harness-store';
 import { expect, test } from 'vitest';
 import { saveOutput } from '../../../_shared/capture.ts';
@@ -60,7 +60,7 @@ test('it gives up after the last attempt and returns the failed outcome', async 
   const outcome = await runTurn(agent, {}, { sessionId: 's1', requestId: 'mail-1', attempts: 3, delayMs: 1 });
 
   expect(outcome.signal).toBe('$error');
-  expect((outcome.state.$error as Error).message).toBe('the mail server is down (try 3)');
+  expect((outcome.state.$error as ErrorInfo).message).toBe('the mail server is down (try 3)');
   expect(counts.send).toBe(3);
 });
 
@@ -70,6 +70,6 @@ test('a turn that waits for a person is not retried', async () => {
 
   const outcome = await runTurn(agent, {}, { sessionId: 's1', requestId: 'mail-2', delayMs: 1 });
 
-  expect((outcome.state.$error as Error).name).toBe('SessionPendingInterruptError');
+  expect((outcome.state.$error as ErrorInfo).name).toBe('SessionPendingInterruptError');
   expect(counts.prepare).toBe(1);
 });

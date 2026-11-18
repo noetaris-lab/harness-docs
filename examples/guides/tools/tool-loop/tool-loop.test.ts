@@ -5,7 +5,7 @@ import { captureOutput, saveOutput } from '../../../_shared/capture.ts';
 import { callTools, say, scripted } from '../../../_shared/scripted.ts';
 import { ask, createToolAgent, MAX_ROUNDS, weatherTools } from './tool-loop.ts';
 
-const question = { messages: [{ role: 'user', content: 'Is it raining in Hanoi or in Lisbon?' }] };
+const question = { messages: [{ role: 'user' as const, content: 'Is it raining in Hanoi or in Lisbon?' }] };
 
 test('the loop runs the tools the model asks for, then returns its answer', async () => {
   const model = scripted([
@@ -38,7 +38,7 @@ test('a tool that fails, and a tool that does not exist, go back to the model as
   const outcome = await createToolAgent(model, weatherTools).run(question, {});
 
   expect(outcome.signal).toBe('answer');
-  const results = (outcome.state.messages as Message[]).filter((message) => message.role === 'tool');
+  const results = (outcome.state.messages).filter((message) => message.role === 'tool');
   expect(results.map((message) => message.content)).toEqual(['Error: city is missing', 'Error: unknown tool: get_time']);
 });
 
@@ -50,7 +50,7 @@ test('a model that never stops asking for tools is cut off', async () => {
   expect(outcome.signal).toBe('too_many_rounds');
   expect(outcome.state.rounds).toBe(MAX_ROUNDS);
   // The last tool call is answered, so the conversation can be sent to a model again.
-  const last = (outcome.state.messages as Message[]).at(-1);
+  const last = (outcome.state.messages).at(-1);
   expect(last).toEqual({ role: 'tool', toolCallId: 'call-1', content: 'Not run: too many rounds.' });
 });
 

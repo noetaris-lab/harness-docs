@@ -11,7 +11,7 @@ test('the ways a slow call can end', async () => {
     // #region cases
     // A mock model that takes 200 ms for each call.
     const slow = () => new MockOllama(answer, { latencyMs: 200 });
-    const question = { messages: [{ role: 'user', content: 'A long question' }] };
+    const question = { messages: [{ role: 'user' as const, content: 'A long question' }] };
 
     const inTime = await createAnswerAgent(slow(), 1_000).run(question, {});
     console.log(`limit of 1000 ms on a 200 ms call: signal ${inTime.signal}`);

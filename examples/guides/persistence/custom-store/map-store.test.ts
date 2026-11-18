@@ -99,6 +99,20 @@ test('a claim is exclusive until it is released or expires', async () => {
   expect(await store.claim('job', 's', { ttlMs: 1_000 })).toBeNull();
 });
 
+test('a claim says who holds it and how long it still lives', async () => {
+  const store = new MapSessionStore();
+  expect(await store.claimExpiresIn('job', 's')).toBeNull();
+
+  const lease = await store.claim('job', 's', { ttlMs: 1_000, instanceId: 'worker-a' });
+  expect(lease?.instanceId).toBe('worker-a');
+  const left = await store.claimExpiresIn('job', 's');
+  expect(left).toBeGreaterThan(0);
+  expect(left).toBeLessThanOrEqual(1_000);
+
+  await store.release(lease!);
+  expect(await store.claimExpiresIn('job', 's')).toBeNull();
+});
+
 test('a fenced save is refused when the claim belongs to someone else', async () => {
   const store = new MapSessionStore();
   const stale = await store.claim('job', 's', { ttlMs: 10 });
@@ -134,14 +148,16 @@ test('with two agents: busy while claimed, and a stale instance cannot save', as
   const slow = agentOn(store, { instanceId: 'a', workMs: 60 }).run({}, { sessionId: 's1' });
   await wait(10);
   const busy = await agentOn(store, { instanceId: 'b' }).run({}, { sessionId: 's1' });
-  expect((busy.state.$error as Error).name).toBe('SessionBusyError');
+  expect(busy.state.$error?.name).toBe('SessionBusyError');
+  // The store has `claimExpiresIn`, so the caller learns how long to wait, in milliseconds.
+  expect(busy.state.$error?.['retryAfter']).toBeGreaterThan(0);
   await slow;
 
   // A's step outlives its claim. B takes over. A's save is fenced off.
   const stale = agentOn(store, { instanceId: 'a', workMs: 150, claimTtlMs: 50 }).run({}, { sessionId: 's2' });
   await wait(90);
   expect((await agentOn(store, { instanceId: 'b', claimTtlMs: 50 }).run({}, { sessionId: 's2' })).signal).toBe('done');
-  expect(((await stale).state.$error as Error).name).toBe('LeaseExpiredError');
+  expect((await stale).state.$error?.name).toBe('LeaseExpiredError');
   expect((await store.load('job', 's2'))?.finalState.log).toEqual(['b worked']);
 });
 // #endregion with-agent

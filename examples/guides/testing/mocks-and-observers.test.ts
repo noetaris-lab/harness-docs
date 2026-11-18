@@ -52,7 +52,7 @@ test('a model that fails ends the run with the error', async () => {
   const outcome = await agent.run(input, {});
 
   expect(outcome.signal).toBe('$error');
-  expect((outcome.state.$error as Error).message).toBe('model overloaded');
+  expect(outcome.state.$error?.message).toBe('model overloaded');
 });
 // #endregion failing-model
 
@@ -64,9 +64,9 @@ test('a slow mock model lets you test a stop', async () => {
   setTimeout(() => handle.stop(), 20);
   const outcome = await handle;
 
-  // The wait ended at once: the test does not take five seconds.
-  expect(outcome.signal).toBe('$error');
-  expect((outcome.state.$error as Error).name).toBe('AbortError');
+  // The wait ended at once: the test does not take five seconds. A stop is not an error.
+  expect(outcome.signal).toBeNull();
+  expect(outcome.state.$error).toBeNull();
 });
 // #endregion slow-model
 

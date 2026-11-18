@@ -7,8 +7,8 @@ test('a session moves through its phases, and its history can be branched', asyn
 
   const lines = first.trim().split('\n');
   expect(lines[0]).toContain('{"phase":"fresh"}');
-  // status() reads the store: a run that is still working has saved nothing yet.
-  expect(lines[1]).toContain('{"phase":"fresh"}');
+  // The agent that runs the session answers without reading the store.
+  expect(lines[1]).toContain('{"phase":"in-flight","step":null}');
   expect(lines[2]).toContain('{"phase":"completed","signal":"ordered"}');
   expect(lines[3]).toContain('"phase":"paused"');
   expect(lines[3]).toContain('"interruptId":"confirm"');
@@ -21,11 +21,12 @@ test('a session moves through its phases, and its history can be branched', asyn
   saveOutput(import.meta.url, 'history', second);
 });
 
-test('with checkpoints, a run in progress has the phase running', async () => {
+test('with checkpoints, another instance sees a run in progress as running', async () => {
   const output = await captureOutput(running);
 
+  expect(output).toContain('the worker itself:  {"phase":"in-flight","step":null}');
   expect(output).toContain('"phase":"running","step":"wait"');
   expect(output).toContain('"instanceId":"worker-1"');
-  expect(output).toContain('at the end:    {"phase":"completed","signal":"done"}');
+  expect(output).toContain('at the end:         {"phase":"completed","signal":"done"}');
   saveOutput(import.meta.url, 'running', output);
 });
