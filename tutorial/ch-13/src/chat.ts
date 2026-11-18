@@ -49,7 +49,7 @@ export async function chat(
   // Count the tokens of every model call, of the coding agent and of its helpers.
   const meter = createUsageMeter();
   const observers = composeObservers(observer ? [meter.observer, observer] : [meter.observer]);
-  const agent = createCodingAgent(root, store, model, extraTools, helperModel, observers);
+  const agent = createCodingAgent(root, store, extraTools, helperModel, observers);
   // #endregion meter
   const images = createImageStore(root);
   let sessionId = startSessionId;
@@ -111,8 +111,8 @@ export async function chat(
 
   // #region report
   function report(outcome: Awaited<RunHandle>): void {
-    const error = outcome.state.$error as Error | null;
-    // A stop between two steps gives signal null. A stop that cut the model call gives "stopped".
+    const error = outcome.state.$error;
+    // A stop between two steps gives signal null. A stop that cut the model call ends the turn with "stopped".
     if (outcome.signal === null || outcome.signal === 'stopped') {
       io.note('[stopped] Your next message continues this turn.');
       return;
@@ -131,10 +131,10 @@ export async function chat(
       io.print('Stopped: the agent used too many tool rounds. Ask again to let it continue.');
       return;
     }
-    const messages = outcome.state.messages as ChatMessage[];
+    const messages = outcome.state.messages;
     const last = messages.at(-1);
     io.print(last?.role === 'assistant' ? (last.content ?? '') : '');
-    const changedFiles = outcome.state.changedFiles as string[];
+    const changedFiles = outcome.state.changedFiles;
     if (changedFiles.length > 0) io.note(`[changed] ${changedFiles.join(', ')}`);
   }
   // #endregion report
@@ -151,7 +151,7 @@ export async function chat(
     const pending = status.pendingInterrupts[0]!;
     const answer = await askPermission(pending.prompt as PermissionRequest);
     if (answer === null) return;
-    if (!(await finishTurn(agent.resume(answer, sessionId, pending.interruptId)))) return;
+    if (!(await finishTurn(agent.resume(answer, sessionId, pending.interruptId, { model })))) return;
   }
   // #endregion status
 
@@ -198,6 +198,7 @@ export async function chat(
       // Only what is new. The store has the rest of the conversation.
       { messages: [message], changedFiles: [], rounds: 0, failure: null },
       {
+        model,
         sessionId,
         // Called each time a step emits the event "tool.call".
         listeners: {

@@ -84,7 +84,9 @@ The helper agents get the same protection. By default they use `model`. A helper
 
 ## Step 2: Tell a stop from a failure
 
-In chapter 5 a Ctrl+C during a model call ended the run with `$error` and an `AbortError`. The next steps add an error step to the loop, and that step must not treat a stop as a failure. So handle the stop where it happens. In `src/agent.ts`, put the model call of `think` in a `try` and catch the stop:
+In chapter 5 a Ctrl+C during a model call cut the step `think`. The run ended with `signal: null`, and the session paused in the middle of the turn. The harness never takes such a stop for a failure, so the error step that the next steps add will not see it.
+
+This chapter still handles the stop where it happens, to end the turn with a signal of its own. The session is then completed, not paused inside `think`. In `src/agent.ts`, put the model call of `think` in a `try` and catch the stop:
 
 <Diff from="tutorial/ch-09/src/agent.ts" to="tutorial/ch-10/src/agent.ts" hunks={[2]} title="src/agent.ts" />
 
@@ -120,13 +122,13 @@ flowchart TD
 
 The dotted lines are the error path. Every step has one, and you wrote it once.
 
-:::note[Current limit]
-Copy the message out of `state.$error` in the error step, as the code does. Do not read `$error` later from a saved session: a store that saves JSON keeps an `Error` object as `{}`, without its message.
+:::note
+`state.$error` is a plain copy of the error, not the `Error` object: its `name`, `message`, `stack` and own fields. It is saved with the session and reads the same after a restart. The stack trace is part of it, so show a person the message, as the code does, and not the whole object.
 :::
 
 ## Step 4: Report a failed turn
 
-`src/chat.ts` changes in three places. In `report`, a stop that cut a model call is now the signal `stopped`, not an `AbortError`, and the new signal `failed` prints the reason. In the turn, send `failure: null` next to `rounds: 0`, so each turn starts without an old reason:
+`src/chat.ts` changes in three places. In `report`, a stop that cut a model call is now the signal `stopped`, and the new signal `failed` prints the reason. In the turn, send `failure: null` next to `rounds: 0`, so each turn starts without an old reason:
 
 <Diff from="tutorial/ch-09/src/chat.ts" to="tutorial/ch-10/src/chat.ts" title="src/chat.ts" />
 

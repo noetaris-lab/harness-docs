@@ -74,6 +74,8 @@ Then put everything the tool needs in one function. Create `src/debug-config.ts`
 
 <Snippet file="tutorial/ch-14/src/debug-config.ts" title="src/debug-config.ts" />
 
+`resources` gives the tool the resources of a debug run. The model is a `runtime()` slot, so a debug run needs it like every other run.
+
 And the config file. Create `harness.config.ts` in the root of the `coding-agent` folder, next to `package.json`:
 
 <Snippet file="tutorial/ch-14/harness.config.ts" title="harness.config.ts" />

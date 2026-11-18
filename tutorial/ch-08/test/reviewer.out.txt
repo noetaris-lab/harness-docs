@@ -3,6 +3,7 @@
 Allow edit_file {"path":"src/cart.ts","old_text":"sum += item.price;","new_text":"sum += item.price * item.quantity;"}? [y/n] y
 [tool] edit_file {"path":"src/cart.ts","old_text":"sum += item.price;","new_text":"sum += item.price * item.quantity;"}
 Allow the reviewer to use git__diff {}? [y/n] y
+[reviewer] git__diff {}
 
 Fixed and reviewed: OK.
 

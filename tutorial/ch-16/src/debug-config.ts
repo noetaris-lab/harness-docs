@@ -12,7 +12,9 @@ export function debugConfig(root: string, model: LLM) {
   // Record debug runs too, so they can be played back like any other run.
   const recorder = createRunRecorder(root);
   return {
-    agent: createCodingAgent(root, sessionStore, model, [], model, { observer: recorder }),
+    agent: createCodingAgent(root, sessionStore, [], model, { observer: recorder }),
+    // The resources of a debug run. The model is a `runtime()` slot, so each run needs it.
+    resources: () => ({ model }),
     schema,
     sessionStore,
     traceStore: createTraceStore(root),

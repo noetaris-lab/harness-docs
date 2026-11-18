@@ -41,14 +41,14 @@ A fork also shows in the state what belongs to which branch, which matters as so
 
 ## Step 1: Give each branch its own field
 
-Branches run at the same time, each with its own copy of the state. At the join, the harness merges what they wrote. Two branches that write the same field would be a conflict, so give each branch a field of its own. Add three fields to the state in `src/agent.ts`:
+Branches run at the same time, each with its own copy of the state. At the join, the harness merges what they wrote. Two branches that write the same field, when the field has no reducer, would be a conflict. So give each branch a field of its own. Add three fields to the state in `src/agent.ts`:
 
 <Diff from="tutorial/ch-08/src/agent.ts" to="tutorial/ch-09/src/agent.ts" hunks={[3]} title="src/agent.ts" />
 
 The fields have no reducer. A branch writes its list, and the join reads all three.
 
-:::note[Current limit]
-Do not let branches write a field that has a reducer, such as `messages`. Today the join then merges the value from before the fork once for each branch, and old entries show up several times. Until that is fixed, branches write their own fields and the join step moves the results where they belong.
+:::note
+Branches may also write a field that has a reducer, such as `messages`. The join then folds in what each branch returned, in the order the branches are declared. This chapter keeps one field for each branch, so the join step can tell the results apart and decide where they belong.
 :::
 
 ## Step 2: Share the work between branches

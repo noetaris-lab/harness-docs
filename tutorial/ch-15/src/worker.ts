@@ -29,7 +29,7 @@ function codeOf(interruptId: string): string {
 }
 
 export function createWorker({ root, store, model, github }: WorkerOptions) {
-  const agent = createCodingAgent(root, store, model);
+  const agent = createCodingAgent(root, store);
   type Outcome = Awaited<ReturnType<typeof agent.run>>;
   // #endregion frame-start
 
@@ -51,10 +51,10 @@ export function createWorker({ root, store, model, github }: WorkerOptions) {
     }
 
     if (outcome.signal === 'answer') {
-      const messages = outcome.state.messages as ChatMessage[];
+      const messages = outcome.state.messages;
       const last = messages.at(-1);
       const answer = last?.role === 'assistant' ? (last.content ?? '') : '';
-      const changed = outcome.state.changedFiles as string[];
+      const changed = outcome.state.changedFiles;
       if (changed.length === 0) {
         await github.comment(issue, answer);
         return 'answered';
@@ -89,6 +89,7 @@ export function createWorker({ root, store, model, github }: WorkerOptions) {
       },
       {
         sessionId,
+        model,
         // The same delivery id never runs twice: a repeat returns the outcome of the first time.
         requestId: deliveryId,
         // A run that really runs starts with this hook. A repeat fires no hook at all.
@@ -117,7 +118,7 @@ export function createWorker({ root, store, model, github }: WorkerOptions) {
     if (pending === undefined) return { status: 200, body: 'no open question with this code, nothing to do' };
 
     // The run may have been started by another process, long ago. The store has all of it.
-    const outcome = await agent.resume(command[1] === 'approve', sessionId, pending.interruptId);
+    const outcome = await agent.resume(command[1] === 'approve', sessionId, pending.interruptId, { model });
     return { status: 200, body: await publish(issueNumber, sessionId, outcome) };
   }
   // #endregion comment

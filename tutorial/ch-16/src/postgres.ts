@@ -6,19 +6,7 @@ import pg from 'pg';
 export async function createPostgresStore(connectionString: string) {
   const pool = new pg.Pool({ connectionString });
   const store = new PostgresSessionStore({ pool });
-  // #region migrate
-  // Two workers that start at the same moment both try to create the tables, and PostgreSQL
-  // lets only one win each time (error 23505). Wait a little and try again.
-  for (let tries = 1; ; tries += 1) {
-    try {
-      await store.migrate();
-      break;
-    } catch (error) {
-      if ((error as { code?: string }).code !== '23505' || tries >= 5) throw error;
-      await new Promise((done) => setTimeout(done, 200 * tries));
-    }
-  }
-  // #endregion migrate
+  await store.migrate();
   return { store, close: () => pool.end() };
 }
 // #endregion postgres

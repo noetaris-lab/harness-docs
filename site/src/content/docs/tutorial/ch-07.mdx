@@ -70,19 +70,19 @@ Add the image store to the same file:
 
 Open `src/agent.ts`. Change the imports, add one line to the system prompt, and add the image store to `Ctx`. The prompt line makes the agent look at a screenshot before it reads code:
 
-<Diff from="tutorial/ch-06/src/agent.ts" to="tutorial/ch-07/src/agent.ts" title="src/agent.ts" hunks={[1, 2]} />
+<Diff from="tutorial/ch-06/src/agent.ts" to="tutorial/ch-07/src/agent.ts" title="src/agent.ts" hunks={[1, 2, 3]} />
 
 The type `Message` leaves the import. Every place that used it in this file now uses `ChatMessage`.
 
 Change the type of the `messages` field to `ChatMessage[]`. Add the image store to the providers, as `required()`. Then change the first lines of `think`:
 
-<Diff from="tutorial/ch-06/src/agent.ts" to="tutorial/ch-07/src/agent.ts" title="src/agent.ts" hunks={[3, 4]} />
+<Diff from="tutorial/ch-06/src/agent.ts" to="tutorial/ch-07/src/agent.ts" title="src/agent.ts" hunks={[4, 5]} />
 
 This is the whole idea in two lines. `state.messages` is what the store saves. `messages` is what the model gets. They are no longer the same value.
 
 Two changes are left. The tool results in `action` get the new type, and the agent gets its image store when you create it:
 
-<Diff from="tutorial/ch-06/src/agent.ts" to="tutorial/ch-07/src/agent.ts" title="src/agent.ts" hunks={[5, 6]} />
+<Diff from="tutorial/ch-06/src/agent.ts" to="tutorial/ch-07/src/agent.ts" title="src/agent.ts" hunks={[6, 7]} />
 
 ## Step 4: Attach images in the chat loop
 

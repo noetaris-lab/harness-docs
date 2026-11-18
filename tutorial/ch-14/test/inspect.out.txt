@@ -4,7 +4,7 @@ agentId: -
 schema: 7 keys: messages*, changedFiles, rounds, failure, reports1, reports2, reports3 (* has reduce)
 session: LocalFileSessionStore (loadHistory: yes)
 trace: LocalFileTraceStore
-resources: -
+resources: model
 version: -
 debug: ready
 playback: ready

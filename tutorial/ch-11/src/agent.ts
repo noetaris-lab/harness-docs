@@ -1,4 +1,4 @@
-import { createAgent, createHarness, field, required } from '@noetaris/harness';
+import { createAgent, createHarness, field, required, runtime } from '@noetaris/harness';
 import { runTool, type LLM } from '@noetaris/harness-types';
 import type { SessionStore } from '@noetaris/harness';
 import { createImageStore, type ChatMessage, type ImageStore } from './images.ts';
@@ -22,8 +22,9 @@ Be short and exact. When you show code, show only the lines that matter.`;
 // #endregion prompt
 
 // #region ctx
-/** What the steps need. All of it is fixed when an agent is created. */
+/** What the steps need. All but the model is fixed when an agent is created. */
 interface Ctx {
+  /** The caller supplies the model for each run. */
   model: LLM;
   /** The system prompt. Each agent built on this harness has its own. */
   prompt: string;
@@ -72,7 +73,7 @@ export const harness = createHarness<Ctx>()({
   // #endregion slots
 })
   // #endregion state
-  .provide('model', required())
+  .provide('model', runtime())
   .provide('tools', required())
   .provide('images', required())
   .provide('prompt', required())
@@ -271,18 +272,16 @@ export const AGENT_ID = 'coding-agent';
 
 /**
  * Creates the agent for one project folder. Its sessions are saved in `store`.
- * `extraTools` are added to the built-in file tools. The helper agents use `helperModel`.
+ * `extraTools` are added to the built-in file tools. The helper agents use `helperModel`, or the model of the run that calls them.
  */
 export function createCodingAgent(
   root: string,
   store: SessionStore,
-  model: LLM,
   extraTools: Toolbox[] = [],
-  helperModel: LLM = model,
+  helperModel?: LLM,
 ) {
   const images = createImageStore(root);
   return createAgent(AGENT_ID, harness.store({ session: store }), {
-    model,
     prompt: SYSTEM_PROMPT,
     tools: mergeTools(createTools(root), ...extraTools),
     images,

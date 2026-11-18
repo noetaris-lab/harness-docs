@@ -40,11 +40,11 @@ export async function chat(io: ChatIO, model: LLM, root: string = process.cwd())
 
     // #region outcome
     if (outcome.signal === '$error') {
-      const error = outcome.state.$error as Error;
-      io.print(`error: ${error.message}`);
+      const error = outcome.state.$error;
+      io.print(`error: ${error?.message}`);
       continue;
     }
-    messages = outcome.state.messages as Message[];
+    messages = outcome.state.messages;
     const last = messages.at(-1);
     io.print(last?.role === 'assistant' ? (last.content ?? '') : '');
     // #endregion outcome

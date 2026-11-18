@@ -57,7 +57,7 @@ In `src/agent.ts`, import the type `AgentOptions` in place of `Observer`:
 
 Then `createCodingAgent` takes `options` and passes them on, to `createAgent` and to the helper agents:
 
-<Diff from="tutorial/ch-15/src/agent.ts" to="tutorial/ch-16/src/agent.ts" hunks={[5, 6, 7]} title="src/agent.ts" />
+<Diff from="tutorial/ch-15/src/agent.ts" to="tutorial/ch-16/src/agent.ts" hunks={[5, 6]} title="src/agent.ts" />
 
 In `src/specialists.ts`, the helpers take the same options. The line that built `options` from the observer goes away:
 
@@ -107,11 +107,11 @@ In `onIssueOpened`, check for busy before you check `ran`. A run that was refuse
 
 The sender delivers again, and the request id from chapter 15 makes that safe. If the first worker finished in the meantime, the repeat returns its outcome and runs nothing.
 
-The second case, `LeaseExpiredError`, is fencing at work. This worker lost its claim, another worker has the session now, and the store refused this worker's save. The run stops and saves nothing more. The worker has nothing to publish, so it also answers "try again".
+The second case, `LeaseExpiredError`, means that this worker lost its claim. Another worker may have the session now, and the store refuses this worker's saves: that is fencing. The run stops and saves nothing more. The worker has nothing to publish, so it also answers "try again".
 
 ## Step 3: Keep the claim alive in long steps
 
-A claim is extended after every checkpoint. A single step that runs longer than the claim TTL must extend it by itself. The model call is that step. In `src/agent.ts`, add a constant for the interval. Then, in the step `think`, start the keep-alive just before the `try` around `ctx.model.invoke`, and stop it in a new `finally`:
+The harness extends a claim at every step boundary. A single step that runs longer than the claim TTL must extend it by itself. The model call is that step. In `src/agent.ts`, add a constant for the interval. Then, in the step `think`, start the keep-alive just before the `try` around `ctx.model.invoke`, and stop it in a new `finally`:
 
 <Diff from="tutorial/ch-15/src/agent.ts" to="tutorial/ch-16/src/agent.ts" hunks={[2, 3, 4]} title="src/agent.ts" />
 
@@ -121,13 +121,7 @@ Choose the numbers together: the interval must be well below the claim TTL. Here
 
 ## Step 4: Start two workers
 
-Two workers can start at the same moment, and both create the store's tables. In `src/postgres.ts`, try the migration again when it fails for that reason:
-
-<Diff from="tutorial/ch-15/src/postgres.ts" to="tutorial/ch-16/src/postgres.ts" title="src/postgres.ts" />
-
-:::note[Current limit]
-`migrate()` of the PostgreSQL store fails when two processes run it at the same moment. Until that is fixed, try again as above, or run the migration once before you start the workers.
-:::
+Two workers can start at the same moment, and both call `migrate()` in `src/postgres.ts`. That file needs no change. `migrate()` is safe to call from every worker at every start: the calls run one after the other, and the later one finds the tables in place.
 
 `docker-compose.yml` now describes one worker and starts it twice. Much of the file changes, so replace it with this one:
 

@@ -118,11 +118,11 @@ test('a wrapped model still reports its calls to observers', async () => {
   const { createCodingAgent } = await import('../src/agent.ts');
   const { createSessionStore } = await import('../src/sessions.ts');
   const root = copyOfProject();
-  const agent = createCodingAgent(root, createSessionStore(root), model);
+  const agent = createCodingAgent(root, createSessionStore(root));
 
   await agent.run(
     { messages: [{ role: 'user', content: 'hi' }] },
-    { sessionId: 's', observer: { onEvent: (_ctx: unknown, name: string) => events.push(name) } },
+    { model, sessionId: 's', observer: { onEvent: (_ctx: unknown, name: string) => events.push(name) } },
   );
 
   expect(events).toEqual(['llm.request', 'llm.response']);

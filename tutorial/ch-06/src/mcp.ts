@@ -1,6 +1,5 @@
 // #region types
-import { MCPClient } from '@noetaris/harness-mcp';
-import type { Tool } from '@noetaris/harness-types';
+import { MCPClient, MCPManager } from '@noetaris/harness-mcp';
 import type { Toolbox } from './tools.ts';
 
 /** One MCP server that the agent starts as a child process. */
@@ -19,36 +18,24 @@ export interface McpToolbox extends Toolbox {
 
 // #region connect
 export async function connectMcp(servers: McpServer[]): Promise<McpToolbox> {
-  const definitions: Tool[] = [];
-  /** Which server owns a tool, and the tool's name on that server. */
-  const routes = new Map<string, { client: MCPClient; tool: string }>();
   const clients: MCPClient[] = [];
-
   for (const server of servers) {
-    // Starts the server process and asks it for its tools.
-    const client = await MCPClient.fromStdio({ command: server.command, args: server.args ?? [] });
-    clients.push(client);
-    for (const tool of client.tools()) {
-      const name = `${server.name}__${tool.name}`;
-      definitions.push({ ...tool, name });
-      routes.set(name, { client, tool: tool.name });
-    }
+    // Starts the server process and asks it for its tools. The prefix names them `<name>__<tool>`.
+    clients.push(await MCPClient.fromStdio({ command: server.command, args: server.args ?? [], prefix: server.name }));
   }
+  // The manager lists the tools of all servers, and sends each call to the server that has the tool.
+  const manager = new MCPManager(clients);
   // #endregion connect
 
   // #region call
   return {
-    definitions,
+    definitions: manager.tools(),
     // The agent did not write these tools, so it asks before each call.
     needsPermission: () => true,
     changesFile: () => false,
     run: async (name, input) => {
-      const route = routes.get(name);
-      if (route === undefined) throw new Error(`unknown tool: ${name}`);
-      const result = await route.client.callTool({
-        name: route.tool,
-        arguments: (input ?? {}) as Record<string, unknown>,
-      });
+      // The name is the one from `manager.tools()`, as the model wrote it in its tool call.
+      const result = await manager.callTool({ name, arguments: (input ?? {}) as Record<string, unknown> });
       // An MCP result is a list of content parts. The agent keeps the text parts.
       const text = result.content
         .filter((part) => part.type === 'text' && typeof part.text === 'string')

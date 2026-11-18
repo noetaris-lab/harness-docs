@@ -142,10 +142,10 @@ test('a whole turn visits the steps in order', async () => {
     useTools({ name: 'read_file', input: { path: 'src/cart.ts' } }),
     say('`total` ignores the quantity.'),
   ]);
-  const agent = createCodingAgent(root, createSessionStore(root), model);
+  const agent = createCodingAgent(root, createSessionStore(root));
   const observer = new MockObserver();
 
-  const outcome = await agent.run({ messages: [user] }, { sessionId: 'test', observer });
+  const outcome = await agent.run({ messages: [user] }, { sessionId: 'test', model, observer });
 
   expect(outcome.signal).toBe('answer');
   // The steps of the main loop, in the order they settled. The fork counts as one step.

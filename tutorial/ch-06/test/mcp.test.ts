@@ -37,7 +37,7 @@ test('turns a failed MCP tool into an error', async () => {
   mcp = await connectMcp([gitServer(join(copyOfProjectWithGit(), 'no-such-folder'))]);
 
   await expect(mcp.run('git__status', {})).rejects.toThrow();
-  await expect(mcp.run('git__nope', {})).rejects.toThrow('unknown tool: git__nope');
+  await expect(mcp.run('git__nope', {})).rejects.toThrow('no MCP tool named: git__nope');
 });
 
 test('merged tools go to the toolbox that owns them', async () => {

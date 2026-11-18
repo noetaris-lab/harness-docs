@@ -1,4 +1,4 @@
-import { createAgent, createHarness, field, required } from '@noetaris/harness';
+import { createAgent, createHarness, field, required, runtime } from '@noetaris/harness';
 import { runTool, type LLM, type Message } from '@noetaris/harness-types';
 import type { SessionStore } from '@noetaris/harness';
 import { createTools, WRITE_TOOLS, type Toolbox } from './tools.ts';
@@ -14,10 +14,11 @@ Be short and exact. When you show code, show only the lines that matter.`;
 // #endregion prompt
 
 // #region ctx
-/** What the steps need. Both are fixed when the agent is created. */
+/** What the steps need. */
 interface Ctx {
+  /** The caller supplies the model for each run. */
   model: LLM;
-  /** The tools of one project folder. */
+  /** The tools of one project folder, fixed when the agent is created. */
   tools: Toolbox;
 }
 
@@ -46,7 +47,7 @@ const harness = createHarness<Ctx>()({
   rounds: field<number>({ default: () => 0 }),
 })
   // #endregion state
-  .provide('model', required())
+  .provide('model', runtime())
   .provide('tools', required())
   .loop((l) =>
     l
@@ -131,8 +132,8 @@ const harness = createHarness<Ctx>()({
 // #region agent
 export const AGENT_ID = 'coding-agent';
 
-/** Creates the agent for one project folder and one model. Its sessions are saved in `store`. */
-export function createCodingAgent(root: string, store: SessionStore, model: LLM) {
-  return createAgent(AGENT_ID, harness.store({ session: store }), { model, tools: createTools(root) });
+/** Creates the agent for one project folder. Its sessions are saved in `store`. */
+export function createCodingAgent(root: string, store: SessionStore) {
+  return createAgent(AGENT_ID, harness.store({ session: store }), { tools: createTools(root) });
 }
 // #endregion agent

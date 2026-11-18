@@ -101,11 +101,9 @@ Each line you type becomes one run of the agent. `agent.run` takes two arguments
 
 The run gives back an outcome with the final `state` and the `signal` that ended the run. The chat loop keeps `state.messages` in a variable and sends it again in the next run. That is how the agent remembers the conversation while the program runs.
 
-If the model call throws, the run does not throw. It ends with the signal `$error`, and the error is in `state.$error`. The chat loop prints it and waits for your next line.
+If the model call throws, the run does not throw. It ends with the signal `$error`, and `state.$error` holds the error's name and message. The chat loop prints it and waits for your next line.
 
-:::note[Current limit]
-`outcome.state` is typed as `Record<string, unknown>`, so the code casts `outcome.state.messages`. Inside steps, the state is fully typed.
-:::
+`outcome.state` has the types of the fields you declared. So `outcome.state.messages` is a list of messages, and the code needs no cast.
 
 ## Step 5: Connect the terminal
 

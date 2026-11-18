@@ -7,6 +7,8 @@ import { createTools, type Toolbox } from './tools.ts';
 
 /** The part of a step's ctx that a call to a helper agent needs. */
 export interface CallerContext {
+  /** The model of the calling run. A helper uses it when it has no model of its own. */
+  model: LLM;
   sessionId: string;
   runId: string;
   signal: AbortSignal;
@@ -73,14 +75,15 @@ interface Options {
   harness: typeof codingHarness;
   root: string;
   store: SessionStore;
-  model: LLM;
+  /** The model of the helpers. Default: the model of the calling run. */
+  model?: LLM;
   images: ImageStore;
   extraTools: Toolbox[];
   observer?: Observer;
 }
 
 // #region create
-export function createSpecialists({ harness, root, store, model, images, extraTools, observer }: Options): Specialists {
+export function createSpecialists({ harness, root, store, model: helperModel, images, extraTools, observer }: Options): Specialists {
   const withStore = harness.store({ session: store });
   const readOnly = createTools(root, { readOnly: true });
   const options = observer ? { observer } : {};
@@ -88,14 +91,12 @@ export function createSpecialists({ harness, root, store, model, images, extraTo
   // Same harness, same loop. Only the prompt, the tools and the model differ.
   const agents = {
     ask_explorer: createAgent('explorer', withStore, {
-      model,
       prompt: EXPLORER_PROMPT,
       tools: readOnly,
       images,
       specialists: noSpecialists,
     }, options),
     ask_reviewer: createAgent('reviewer', withStore, {
-      model,
       prompt: REVIEWER_PROMPT,
       tools: mergeTools(readOnly, ...extraTools),
       images,
@@ -108,12 +109,26 @@ export function createSpecialists({ harness, root, store, model, images, extraTo
 
   // #region call
   async function call(toolCall: ToolCall, ctx: CallerContext): Promise<string> {
+    // The helpers' own model, or the model of the run that calls them.
+    const model = helperModel ?? ctx.model;
     const name = toolCall.name as Name;
     const agent = agents[name];
     const who = idOf[name];
     const task = String((toolCall.input as { task?: unknown })?.task ?? '');
     // One session for each call, with a stable id: a replay of the step finds the same session.
     const sessionId = `${ctx.sessionId}:${toolCall.id}`;
+    // What every run of the helper gets, the first one and each resumed one. None of it is
+    // saved with the helper's session, so each call passes it again.
+    const resources = {
+      model,
+      parentRunId: ctx.runId,
+      signal: ctx.signal,
+      // Pass the helper's tool calls on as an event of this run.
+      listeners: {
+        'tool.call': (payload: unknown) =>
+          ctx.emit('specialist.tool', { agent: who, ...(payload as ToolCallEvent) }),
+      },
+    };
 
     // Whether this attempt of the step did any work for the helper.
     let worked = false;
@@ -134,7 +149,7 @@ export function createSpecialists({ harness, root, store, model, images, extraTo
         const pending = status.pendingInterrupts[0]!;
         const request: PermissionRequest = { ...(pending.prompt as PermissionRequest), agent: who };
         const answer = await ctx.interrupt(request, `${sessionId}:${pending.interruptId}`);
-        await agent.resume(answer, sessionId, pending.interruptId, { parentRunId: ctx.runId });
+        await agent.resume(answer, sessionId, pending.interruptId, resources);
         worked = true;
         continue;
       }
@@ -144,20 +159,11 @@ export function createSpecialists({ harness, root, store, model, images, extraTo
       worked = true;
       const outcome = await agent.run(
         status.phase === 'fresh' ? { messages: [{ role: 'user', content: task }] } : {},
-        {
-          sessionId,
-          parentRunId: ctx.runId,
-          signal: ctx.signal,
-          // Pass the helper's tool calls on as an event of this run.
-          listeners: {
-            'tool.call': (payload: unknown) =>
-              ctx.emit('specialist.tool', { agent: who, ...(payload as ToolCallEvent) }),
-          },
-        },
+        { sessionId, ...resources },
       );
       if (outcome.signal === '$error') {
-        const error = outcome.state.$error as Error;
-        return `Error: the ${who} failed: ${error.message}`;
+        const error = outcome.state.$error;
+        return `Error: the ${who} failed: ${error?.message}`;
       }
       if (outcome.signal === null) return `Error: the ${who} was stopped.`;
     }

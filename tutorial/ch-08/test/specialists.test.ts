@@ -86,9 +86,9 @@ test("the reviewer's permission question is passed up, and nothing runs twice", 
 
   expect(terminal.transcript).toContain('Allow edit_file {');
   expect(terminal.transcript).toContain('Allow the reviewer to use git__diff {}? [y/n] y');
-  // A helper that continues after an answer was resumed with agent.resume, which takes no
-  // listeners: its tool call is not printed. The diff below proves that the tool ran.
-  expect(terminal.transcript).not.toContain('[reviewer] git__diff {}');
+  // The helper continued after the answer with agent.resume. It got the same listeners as its
+  // first run, so its tool call is printed too.
+  expect(terminal.transcript).toContain('[reviewer] git__diff {}');
   // The reviewer saw the real diff.
   expect(helper.mock.lastMessages.at(-1)).toMatchObject({ role: 'tool' });
   expect((helper.mock.lastMessages.at(-1) as { content: string }).content).toContain(

@@ -3,6 +3,7 @@
 [reviewer] started: Review the change.
 [reviewer] started: Review the change.
 Allow the reviewer to use git__status {}? [y/n] y
+[reviewer] git__status {}
 [reviewer] done: Review the change.
 Allow the reviewer to use git__status {}? [y/n] n
 [reviewer] done: Review the change.

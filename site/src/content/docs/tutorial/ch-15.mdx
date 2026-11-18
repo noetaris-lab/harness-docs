@@ -109,11 +109,11 @@ The answer arrives as a new webhook, maybe in another process:
 
 The first line ignores the comments of the worker's own account. GitHub sends a webhook for every comment, also for the ones the agent writes.
 
-`agent.resume(answer, sessionId, interruptId)` loads the paused run from the store and continues it. This is the call you used in chapter 5 after a restart of the program. Here it is the normal path.
+`agent.resume(answer, sessionId, interruptId, { model })` loads the paused run from the store and continues it. This is the call you used in chapter 5 after a restart of the program. Here it is the normal path.
 
 The code in the comment makes this handler idempotent too. When the delivery is repeated, the question with that code is no longer open, so the handler finds nothing to do.
 
-This is why the model is a `required()` provider since chapter 5: a resumed run gets no resources from an `agent.run` call, so everything it needs must come from the agent.
+The model is a `runtime()` resource, so the call passes it again. Nothing of the resources is saved with the session. The process that resumes may even be a different one from the process that started the turn, with a model of its own.
 
 ## Step 5: Receive webhooks
 

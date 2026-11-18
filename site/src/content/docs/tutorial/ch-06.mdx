@@ -19,11 +19,11 @@ Every tool so far is a function in your program. In this chapter the agent also 
 flowchart TD
   A[Step action] --> T[Merged toolbox]
   T -->|read_file, edit_file, ...| L[File tools in your program]
-  T -->|git__status, git__log, ...| C[MCPClient]
+  T -->|git__status, git__log, ...| C[MCPManager]
   C -->|MCP over stdin and stdout| S[git server: another process]
 ```
 
-The step `action` still calls one toolbox. The toolbox now sends a call either to your own functions or, through an `MCPClient`, to a server in another process.
+The step `action` still calls one toolbox. The toolbox now sends a call either to your own functions or, through an `MCPManager`, to a server in another process.
 
 You build two things: a small MCP server that reads git state, and the code that connects any MCP server to the agent.
 
@@ -62,13 +62,9 @@ Then `connectMcp`. It starts each server and reads its tools:
 
 <Snippet file="tutorial/ch-06/src/mcp.ts" region="connect" title="src/mcp.ts" />
 
-`MCPClient.fromStdio` starts the process and asks it for its tools. `client.tools()` returns them as `Tool[]`, ready to give to a model.
+`MCPClient.fromStdio` starts the process and asks it for its tools. The `prefix` puts the server name in front of each tool name, for example `git__status`. Two servers can then have a tool with the same name.
 
-The code puts the server name in front of each tool name, for example `git__status`. Two servers can then have a tool with the same name, and the agent knows where a call must go.
-
-:::note[Current limit]
-`MCPClient` has a `prefix` option that names tools `<prefix>/<tool>`. Some providers do not accept `/` in a tool name, so this chapter builds the names itself with two underscores.
-:::
+`MCPManager` keeps the clients of all servers. `manager.tools()` returns their tools as `Tool[]`, ready to give to a model.
 
 Now the calls. Add the rest of the function:
 
@@ -76,11 +72,7 @@ Now the calls. Add the rest of the function:
 
 `needsPermission` and `changesFile` are new members of `Toolbox`. Step 4 adds them to the type.
 
-`client.callTool` sends the call to the server, with the tool's own name. The result is a list of content parts, and the agent keeps the text. A result with `isError` becomes a thrown error, and since chapter 2 the step `action` turns that into a message for the model.
-
-:::note[Current limit]
-The package also has `MCPManager`, which keeps a list of servers and can reload it from a config file. It lists tools but cannot call one yet, so this chapter uses `MCPClient` directly.
-:::
+`manager.callTool` sends the call to the server that lists the tool. It takes the name as the model wrote it, so the code has nothing to look up. The result is a list of content parts, and the agent keeps the text. A result with `isError` becomes a thrown error, and since chapter 2 the step `action` turns that into a message for the model.
 
 ## Step 4: Decide which tools need permission
 
@@ -100,7 +92,7 @@ Add `mergeTools` to `src/mcp.ts`. It makes one toolbox out of several:
 
 <Snippet file="tutorial/ch-06/src/mcp.ts" region="merge" title="src/mcp.ts" />
 
-Use it in `src/agent.ts` when the agent is created. `createCodingAgent` gets a fourth parameter for the extra toolboxes. The imports change, and the system prompt tells the model about the new tools and that each of their calls needs a yes:
+Use it in `src/agent.ts` when the agent is created. `createCodingAgent` gets a third parameter for the extra toolboxes. The imports change, and the system prompt tells the model about the new tools and that each of their calls needs a yes:
 
 <Diff from="tutorial/ch-05/src/agent.ts" to="tutorial/ch-06/src/agent.ts" title="src/agent.ts" hunks={[1, 5]} />
 
