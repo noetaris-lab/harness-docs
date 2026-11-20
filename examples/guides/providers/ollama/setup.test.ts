@@ -1,11 +1,34 @@
 import { Ollama, OllamaApiError } from '@noetaris/harness-ollama';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { captureOutput, saveOutput } from '../../../_shared/capture.ts';
 import { createModel, createTunedModel, explainErrors, main } from './setup.ts';
 
 test('the adapter is created with each set of options', () => {
   expect(createModel('qwen3:4b')).toBeInstanceOf(Ollama);
   expect(createTunedModel('qwen3:4b')).toBeInstanceOf(Ollama);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+test('the tuned model sends its options to the server', async () => {
+  const fetch = vi.fn(async () =>
+    Response.json({
+      message: { role: 'assistant', content: 'Hello.' },
+      done: true,
+      done_reason: 'stop',
+      prompt_eval_count: 5,
+      eval_count: 2,
+    }),
+  );
+  vi.stubGlobal('fetch', fetch);
+
+  const response = await createTunedModel('qwen3:4b').invoke([{ role: 'user', content: 'Hi.' }]);
+
+  expect(response.text).toBe('Hello.');
+  const body = JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+  expect(body).toMatchObject({ model: 'qwen3:4b', think: false, keep_alive: '30m', options: { num_ctx: 8192 } });
 });
 
 test('the agent runs with the mock', async () => {

@@ -73,3 +73,18 @@ export async function connectTwo(command: string, args: string[]): Promise<MCPMa
   return new MCPManager([await connectStdio(command, args, 'work'), await connectStdio(command, args, 'home')]);
 }
 // #endregion manager
+
+// #region rediscover
+/**
+ * A manager that lists the tools of its servers again each time a run starts.
+ * Pass the observer to `createAgent` for every run, or to `agent.run` for one run.
+ */
+export function refreshingManager(clients: MCPClient[]) {
+  const manager = new MCPManager(clients, {
+    rediscover: 'per-session',
+    // A listing that fails keeps the last list. Without this option the error is dropped.
+    onRediscoverError: (error) => console.error('MCP tools could not be listed again:', error.message),
+  });
+  return { manager, observer: manager.observer() };
+}
+// #endregion rediscover

@@ -13,6 +13,7 @@ export function createModel(model: string): LLM {
 export function createTunedModel(model: string, tenantId: string): LLM {
   return new OpenAI(model, {
     // apiKey: '…',            // only when the key is not in OPENAI_API_KEY
+    maxRetries: 0, // one request per invoke: your code owns the retries
     maxTokens: 2048, // reasoning tokens count toward it
     reasoningEffort: 'low', // how much a reasoning model thinks before it answers
     // Requests with the same key share a cache. One key for each tenant keeps them apart.

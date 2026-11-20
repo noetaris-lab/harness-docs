@@ -17,6 +17,7 @@ export function createTunedModel(model: string): LLM {
     maxTokens: 2048,
     numCtx: 8192, // the context window: sent to the server, and reported in `usage.contextWindowSize`
     keepAlive: '30m', // keep the model loaded, and with it the prompt cache
+    think: false, // no thinking: the answer gets the whole maxTokens budget
   });
 }
 // #endregion options
