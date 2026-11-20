@@ -18,7 +18,8 @@ export function createTunedModel(model: string, tenantId: string): LLM {
     reasoningEffort: 'low', // how much a reasoning model thinks before it answers
     // Requests with the same key share a cache. One key for each tenant keeps them apart.
     promptCacheKey: tenantId,
-    promptCacheRetention: '24h',
+    promptCacheRetention: '24h', // the longest time OpenAI may keep the cache
+    cacheTtl: '12h', // the shortest time a cache write lives, on gpt-5.6 and later
   });
 }
 // #endregion options
