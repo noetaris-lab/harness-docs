@@ -27,12 +27,12 @@ The extension renames the root span and adds two kinds of spans. This is one run
 | `gen_ai.provider.name` | `anthropic`, `openai`, `gcp.gemini` or `ollama`. The mock models report `mock`. |
 | `gen_ai.request.model` | The model id of the adapter. |
 | `gen_ai.usage.input_tokens`, `.output_tokens` | The counts the provider reported for this call. |
-| `gen_ai.response.finish_reasons` | Why the model stopped: `stop`, `tool_call` or `length`. |
+| `gen_ai.response.finish_reasons` | Why the model stopped: `stop`, `tool_call`, `length` or `content_filter`. `content_filter` is the stop reason `refusal`. |
 | `gen_ai.tool.call.id` | The id of the tool call, as the model gave it. |
 
 The root span and the step spans also keep the bridge's own `harness.*` attributes.
 
-When the provider reports cached tokens, the `chat` span also has `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.cache_write.input_tokens`. They are parts of the input count, not additions to it.
+When the provider reports cached tokens, the `chat` span also has `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.cache_write.input_tokens`. They are parts of the input count, not additions to it. In the same way, `gen_ai.usage.reasoning.output_tokens` is a part of the output count, present when the provider reports it.
 
 ## Errors
 
@@ -49,7 +49,7 @@ Content reaches a span only when **two** switches are on: one where the content 
 | Content | Switch at the producer | Switch in `genai()` |
 |---|---|---|
 | Request messages, tool definitions, system prompt | The adapter's `captureIO` option | `captureInputs` |
-| The model's response | The adapter's `captureIO` option | `captureOutputs` |
+| The model's response, its reasoning text included | The adapter's `captureIO` option | `captureOutputs` |
 | Tool arguments and result | `runTool`'s `captureIO` option | `captureToolIO` |
 
 The adapter's switch is an option of its constructor, for example `new Claude(model, { captureIO: true })`. The tool's switch is the last argument of `runTool`, which comes from `@noetaris/harness-types`. This line is inside a step. `call` is one tool call of the model's response, `lookUp` is the tool's own function, and `captureToolIO` is a boolean of your own:
@@ -82,7 +82,7 @@ Prompts, answers, tool arguments and images often hold personal or confidential 
 ## What is not recorded
 
 - The root span is always `invoke_agent`. There is no `invoke_workflow` span.
-- No reasoning token counts, and no streaming metrics such as time to first chunk.
+- No streaming metrics such as time to first chunk.
 - No token counts per modality. Text and image tokens are one number.
 - No `gen_ai.response.model`, `gen_ai.response.id`, `gen_ai.tool.description` or `server.*` attributes.
 
