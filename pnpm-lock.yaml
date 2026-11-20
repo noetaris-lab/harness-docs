@@ -30,44 +30,44 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-mcp':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.7)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.5.0
+        version: 0.5.0(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
       '@noetaris/harness-otel':
         specifier: ^0.10.0
-        version: 0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)
+        version: 0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)
       '@noetaris/harness-otel-genai':
         specifier: ^0.4.0
-        version: 0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)
+        version: 0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)
       '@noetaris/harness-recorder':
         specifier: ^0.2.0
-        version: 0.2.0(@noetaris/harness@0.14.0)
+        version: 0.2.0(@noetaris/harness@0.15.0)
       '@noetaris/harness-store':
         specifier: ^0.6.1
         version: 0.6.1
       '@noetaris/harness-store-postgres':
         specifier: ^0.5.0
-        version: 0.5.0(@noetaris/harness@0.14.0)(pg@8.23.1)
+        version: 0.5.0(@noetaris/harness@0.15.0)(pg@8.23.1)
       '@noetaris/harness-store-redis':
         specifier: ^0.3.0
-        version: 0.3.0(@noetaris/harness@0.14.0)(ioredis@6.0.0)
+        version: 0.3.0(@noetaris/harness@0.15.0)(ioredis@6.0.0)
       '@noetaris/harness-types':
         specifier: ^0.12.0
         version: 0.12.0
@@ -98,10 +98,10 @@ importers:
     devDependencies:
       '@noetaris/harness-cli':
         specifier: ^0.1.0
-        version: 0.1.0(@noetaris/harness-recorder@0.2.0(@noetaris/harness@0.14.0))(@noetaris/harness@0.14.0)
+        version: 0.1.0(@noetaris/harness-recorder@0.2.0(@noetaris/harness@0.15.0))(@noetaris/harness@0.15.0)
       '@noetaris/harness-testing':
         specifier: ^0.5.0
-        version: 0.5.0(@noetaris/harness@0.14.0)
+        version: 0.5.0(@noetaris/harness@0.15.0)
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
@@ -143,20 +143,20 @@ importers:
   tutorial/ch-01:
     dependencies:
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
@@ -180,20 +180,20 @@ importers:
   tutorial/ch-02:
     dependencies:
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
@@ -217,20 +217,20 @@ importers:
   tutorial/ch-03:
     dependencies:
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
@@ -254,20 +254,20 @@ importers:
   tutorial/ch-04:
     dependencies:
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
@@ -294,20 +294,20 @@ importers:
   tutorial/ch-05:
     dependencies:
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
@@ -337,23 +337,23 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-mcp':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.7)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.5.0
+        version: 0.5.0(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
@@ -383,23 +383,23 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-mcp':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.7)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.5.0
+        version: 0.5.0(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
@@ -429,23 +429,23 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-mcp':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.7)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.5.0
+        version: 0.5.0(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
@@ -475,23 +475,23 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-mcp':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.7)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.5.0
+        version: 0.5.0(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
@@ -521,23 +521,23 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-mcp':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.7)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.5.0
+        version: 0.5.0(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
@@ -567,23 +567,23 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-mcp':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.7)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.5.0
+        version: 0.5.0(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
@@ -596,7 +596,7 @@ importers:
     devDependencies:
       '@noetaris/harness-testing':
         specifier: ^0.5.0
-        version: 0.5.0(@noetaris/harness@0.14.0)
+        version: 0.5.0(@noetaris/harness@0.15.0)
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -616,32 +616,32 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-mcp':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.7)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.5.0
+        version: 0.5.0(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
       '@noetaris/harness-otel':
         specifier: ^0.10.0
-        version: 0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)
+        version: 0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)
       '@noetaris/harness-otel-genai':
         specifier: ^0.4.0
-        version: 0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)
+        version: 0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)
       '@noetaris/harness-store':
         specifier: ^0.6.1
         version: 0.6.1
@@ -663,7 +663,7 @@ importers:
     devDependencies:
       '@noetaris/harness-testing':
         specifier: ^0.5.0
-        version: 0.5.0(@noetaris/harness@0.14.0)
+        version: 0.5.0(@noetaris/harness@0.15.0)
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -683,32 +683,32 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-mcp':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.7)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.5.0
+        version: 0.5.0(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
       '@noetaris/harness-otel':
         specifier: ^0.10.0
-        version: 0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)
+        version: 0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)
       '@noetaris/harness-otel-genai':
         specifier: ^0.4.0
-        version: 0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)
+        version: 0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)
       '@noetaris/harness-store':
         specifier: ^0.6.1
         version: 0.6.1
@@ -730,7 +730,7 @@ importers:
     devDependencies:
       '@noetaris/harness-testing':
         specifier: ^0.5.0
-        version: 0.5.0(@noetaris/harness@0.14.0)
+        version: 0.5.0(@noetaris/harness@0.15.0)
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -750,35 +750,35 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-mcp':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.7)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.5.0
+        version: 0.5.0(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
       '@noetaris/harness-otel':
         specifier: ^0.10.0
-        version: 0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)
+        version: 0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)
       '@noetaris/harness-otel-genai':
         specifier: ^0.4.0
-        version: 0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)
+        version: 0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)
       '@noetaris/harness-recorder':
         specifier: ^0.2.0
-        version: 0.2.0(@noetaris/harness@0.14.0)
+        version: 0.2.0(@noetaris/harness@0.15.0)
       '@noetaris/harness-store':
         specifier: ^0.6.1
         version: 0.6.1
@@ -800,10 +800,10 @@ importers:
     devDependencies:
       '@noetaris/harness-cli':
         specifier: ^0.1.0
-        version: 0.1.0(@noetaris/harness-recorder@0.2.0(@noetaris/harness@0.14.0))(@noetaris/harness@0.14.0)
+        version: 0.1.0(@noetaris/harness-recorder@0.2.0(@noetaris/harness@0.15.0))(@noetaris/harness@0.15.0)
       '@noetaris/harness-testing':
         specifier: ^0.5.0
-        version: 0.5.0(@noetaris/harness@0.14.0)
+        version: 0.5.0(@noetaris/harness@0.15.0)
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -823,41 +823,41 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-mcp':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.7)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.5.0
+        version: 0.5.0(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
       '@noetaris/harness-otel':
         specifier: ^0.10.0
-        version: 0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)
+        version: 0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)
       '@noetaris/harness-otel-genai':
         specifier: ^0.4.0
-        version: 0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)
+        version: 0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)
       '@noetaris/harness-recorder':
         specifier: ^0.2.0
-        version: 0.2.0(@noetaris/harness@0.14.0)
+        version: 0.2.0(@noetaris/harness@0.15.0)
       '@noetaris/harness-store':
         specifier: ^0.6.1
         version: 0.6.1
       '@noetaris/harness-store-postgres':
         specifier: ^0.5.0
-        version: 0.5.0(@noetaris/harness@0.14.0)(pg@8.23.1)
+        version: 0.5.0(@noetaris/harness@0.15.0)(pg@8.23.1)
       '@noetaris/harness-types':
         specifier: ^0.12.0
         version: 0.12.0
@@ -879,10 +879,10 @@ importers:
     devDependencies:
       '@noetaris/harness-cli':
         specifier: ^0.1.0
-        version: 0.1.0(@noetaris/harness-recorder@0.2.0(@noetaris/harness@0.14.0))(@noetaris/harness@0.14.0)
+        version: 0.1.0(@noetaris/harness-recorder@0.2.0(@noetaris/harness@0.15.0))(@noetaris/harness@0.15.0)
       '@noetaris/harness-testing':
         specifier: ^0.5.0
-        version: 0.5.0(@noetaris/harness@0.14.0)
+        version: 0.5.0(@noetaris/harness@0.15.0)
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -905,41 +905,41 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
       '@noetaris/harness':
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       '@noetaris/harness-anthropic':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)
-      '@noetaris/harness-google':
-        specifier: ^0.14.0
-        version: 0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-mcp':
-        specifier: ^0.4.0
-        version: 0.4.0(zod@4.6.7)
-      '@noetaris/harness-ollama':
-        specifier: ^0.12.0
-        version: 0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)
-      '@noetaris/harness-openai':
         specifier: ^0.13.0
-        version: 0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)
+      '@noetaris/harness-google':
+        specifier: ^0.15.0
+        version: 0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-mcp':
+        specifier: ^0.5.0
+        version: 0.5.0(zod@4.6.7)
+      '@noetaris/harness-ollama':
+        specifier: ^0.13.0
+        version: 0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)
+      '@noetaris/harness-openai':
+        specifier: ^0.14.0
+        version: 0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
       '@noetaris/harness-openai-models':
         specifier: ^0.2.2
         version: 0.2.2
       '@noetaris/harness-otel':
         specifier: ^0.10.0
-        version: 0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)
+        version: 0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)
       '@noetaris/harness-otel-genai':
         specifier: ^0.4.0
-        version: 0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)
+        version: 0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)
       '@noetaris/harness-recorder':
         specifier: ^0.2.0
-        version: 0.2.0(@noetaris/harness@0.14.0)
+        version: 0.2.0(@noetaris/harness@0.15.0)
       '@noetaris/harness-store':
         specifier: ^0.6.1
         version: 0.6.1
       '@noetaris/harness-store-postgres':
         specifier: ^0.5.0
-        version: 0.5.0(@noetaris/harness@0.14.0)(pg@8.23.1)
+        version: 0.5.0(@noetaris/harness@0.15.0)(pg@8.23.1)
       '@noetaris/harness-types':
         specifier: ^0.12.0
         version: 0.12.0
@@ -961,10 +961,10 @@ importers:
     devDependencies:
       '@noetaris/harness-cli':
         specifier: ^0.1.0
-        version: 0.1.0(@noetaris/harness-recorder@0.2.0(@noetaris/harness@0.14.0))(@noetaris/harness@0.14.0)
+        version: 0.1.0(@noetaris/harness-recorder@0.2.0(@noetaris/harness@0.15.0))(@noetaris/harness@0.15.0)
       '@noetaris/harness-testing':
         specifier: ^0.5.0
-        version: 0.5.0(@noetaris/harness@0.14.0)
+        version: 0.5.0(@noetaris/harness@0.15.0)
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -1702,8 +1702,8 @@ packages:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
 
-  '@noetaris/harness-anthropic@0.12.0':
-    resolution: {integrity: sha512-4SyNdr9Fu/xpzn579jQgdt5YlylkPMMb8zWQh2G1uGX2geJLbC4VipVHbpB039qvqCxkYZkSDsKQN2iUfJNatQ==}
+  '@noetaris/harness-anthropic@0.13.0':
+    resolution: {integrity: sha512-Xb/DofRPKCmx4fyQ5BmidjBB9uTHE70HnFeq1b9Ws8NOsTwch/6dN8AoUKe1VlVjkWaspTplBQ9HDauWWfYvgg==}
     engines: {node: '>=22'}
     peerDependencies:
       '@noetaris/harness': '>=0.7.0'
@@ -1717,19 +1717,19 @@ packages:
       '@noetaris/harness': '>=0.13.0'
       '@noetaris/harness-recorder': '>=0.1.1'
 
-  '@noetaris/harness-google@0.14.0':
-    resolution: {integrity: sha512-c3cdCCdAOCuLIA+/+kLVmrNwGIGT82jMxlmJFh9CRJ3K+7yFPtT/wq/FihnWzjQPq8yOU/gq5rxGSE5n7BPL2g==}
+  '@noetaris/harness-google@0.15.0':
+    resolution: {integrity: sha512-GV6Pt49tq9BBWk9AHNvluFczue0CsL4PWArv2PSZaC/Dch1e2pBrzpnEbXytbXuSModI7/DIcOKE9Q7EgiKceA==}
     engines: {node: '>=22'}
     peerDependencies:
       '@noetaris/harness': '>=0.7.0'
       '@noetaris/harness-types': '>=0.12.0'
 
-  '@noetaris/harness-mcp@0.4.0':
-    resolution: {integrity: sha512-Sj4vusyiB0XqaTiM06OdgN6d7qT1texUK+00o/ed69A8amI52bV2VTZXrl9ZPlHYCsbZoNcX1Lby6sUbQXQVVA==}
+  '@noetaris/harness-mcp@0.5.0':
+    resolution: {integrity: sha512-oQbduIQ+6REJMIgCtI2Opx5c6DOxZmp7L+Im7FFhwJOGtVFcmlQ47eFywx7NtEVY1pdXJFJOu9AwyEejbrBwtA==}
     engines: {node: '>=22'}
 
-  '@noetaris/harness-ollama@0.12.0':
-    resolution: {integrity: sha512-ZeZmZakoqTwWTnRoFzry+17vdzbQ4u5hIHYON0aC0IKuSu0tKAdUw/+NFpnwJcvsHZ1b5FUI3vBnXe5p0bBMLA==}
+  '@noetaris/harness-ollama@0.13.0':
+    resolution: {integrity: sha512-ZjkfcgqVlUzDckNSsb4ydvIhCJAIrmABkrACSaHiygBvey4rgRbC55Xgq/aeenJ+qvpHQ4lzSaWGWjjuRzwULQ==}
     engines: {node: '>=22'}
     peerDependencies:
       '@noetaris/harness': '>=0.7.0'
@@ -1739,8 +1739,8 @@ packages:
     resolution: {integrity: sha512-ZyK6ME+qeIKgw5Wlwf1tM5WwzgkfXdSQGPMfMGCDnuOaQWhiwd3bpB+RjdO0ortCDOLmRqlDgNnxmIkeRGfgtA==}
     engines: {node: '>=22'}
 
-  '@noetaris/harness-openai@0.13.0':
-    resolution: {integrity: sha512-k2P/z2Gsv1E6x9HaLMYxiwwHOV0TonXrIpydy3R2iWB8rnmPjvZ7I8QIkg4pukY8Hl2V8AOo071n4YSn2eqdWg==}
+  '@noetaris/harness-openai@0.14.0':
+    resolution: {integrity: sha512-nL26e1APhHFz2dFZBXJxFcLJvNmZc2GeAlJ0S9BeTrMArhNCvO7XmQCaJ+HwQdjeDq1UxlaJP0TtE/DzFZ8/RQ==}
     engines: {node: '>=22'}
     peerDependencies:
       '@noetaris/harness': '>=0.7.0'
@@ -1796,8 +1796,8 @@ packages:
     resolution: {integrity: sha512-l39cO9QaW2K1IqssftbY7uVA5/eS+WqC4NhGUrp3tg8nOrGnfCzCKy4Hfd1epkwra3MupgLM58wZLF6KqHyIqg==}
     engines: {node: '>=22'}
 
-  '@noetaris/harness@0.14.0':
-    resolution: {integrity: sha512-gYbx0wTJ1smOZcgHCDO0d+7yNfdDD58cLha48IYcLz7LDyPItJS1V2n9jYbdj9dD0L5vIeIN9hF5duNM7UomFw==}
+  '@noetaris/harness@0.15.0':
+    resolution: {integrity: sha512-XBDUrg/6fzJn+3YIhU8h2S0nX9a3IdywCmFCXQopTCWPg0EACpfZDwHqymrZz43U91spfXNvyEczifGi2tcEpQ==}
     engines: {node: '>=22'}
 
   '@opentelemetry/api@1.10.0':
@@ -4940,24 +4940,24 @@ snapshots:
       '@tybys/wasm-util': 0.10.5
     optional: true
 
-  '@noetaris/harness-anthropic@0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(zod@4.6.7)':
+  '@noetaris/harness-anthropic@0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(zod@4.6.7)':
     dependencies:
       '@anthropic-ai/sdk': 0.96.0(zod@4.6.7)
-      '@noetaris/harness': 0.14.0
+      '@noetaris/harness': 0.15.0
       '@noetaris/harness-types': 0.12.0
     transitivePeerDependencies:
       - zod
 
-  '@noetaris/harness-cli@0.1.0(@noetaris/harness-recorder@0.2.0(@noetaris/harness@0.14.0))(@noetaris/harness@0.14.0)':
+  '@noetaris/harness-cli@0.1.0(@noetaris/harness-recorder@0.2.0(@noetaris/harness@0.15.0))(@noetaris/harness@0.15.0)':
     dependencies:
-      '@noetaris/harness': 0.14.0
-      '@noetaris/harness-recorder': 0.2.0(@noetaris/harness@0.14.0)
+      '@noetaris/harness': 0.15.0
+      '@noetaris/harness-recorder': 0.2.0(@noetaris/harness@0.15.0)
       tsx: 4.23.15
 
-  '@noetaris/harness-google@0.14.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)':
+  '@noetaris/harness-google@0.15.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)':
     dependencies:
       '@google/genai': 2.32.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))
-      '@noetaris/harness': 0.14.0
+      '@noetaris/harness': 0.15.0
       '@noetaris/harness-types': 0.12.0
     transitivePeerDependencies:
       - '@modelcontextprotocol/sdk'
@@ -4965,7 +4965,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@noetaris/harness-mcp@0.4.0(zod@4.6.7)':
+  '@noetaris/harness-mcp@0.5.0(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
     transitivePeerDependencies:
@@ -4973,16 +4973,16 @@ snapshots:
       - supports-color
       - zod
 
-  '@noetaris/harness-ollama@0.12.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)':
+  '@noetaris/harness-ollama@0.13.0(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)':
     dependencies:
-      '@noetaris/harness': 0.14.0
+      '@noetaris/harness': 0.15.0
       '@noetaris/harness-types': 0.12.0
 
   '@noetaris/harness-openai-models@0.2.2': {}
 
-  '@noetaris/harness-openai@0.13.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.14.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)':
+  '@noetaris/harness-openai@0.14.0(@noetaris/harness-openai-models@0.2.2)(@noetaris/harness-types@0.12.0)(@noetaris/harness@0.15.0)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)':
     dependencies:
-      '@noetaris/harness': 0.14.0
+      '@noetaris/harness': 0.15.0
       '@noetaris/harness-openai-models': 0.2.2
       '@noetaris/harness-types': 0.12.0
       openai: 7.57.0(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7)
@@ -4995,40 +4995,40 @@ snapshots:
       - ws
       - zod
 
-  '@noetaris/harness-otel-genai@0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)':
+  '@noetaris/harness-otel-genai@0.4.0(@noetaris/harness-otel@0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0))(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)':
     dependencies:
-      '@noetaris/harness': 0.14.0
-      '@noetaris/harness-otel': 0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)
+      '@noetaris/harness': 0.15.0
+      '@noetaris/harness-otel': 0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)
       '@opentelemetry/api': 1.10.0
 
-  '@noetaris/harness-otel@0.10.0(@noetaris/harness@0.14.0)(@opentelemetry/api@1.10.0)':
+  '@noetaris/harness-otel@0.10.0(@noetaris/harness@0.15.0)(@opentelemetry/api@1.10.0)':
     dependencies:
-      '@noetaris/harness': 0.14.0
+      '@noetaris/harness': 0.15.0
       '@opentelemetry/api': 1.10.0
 
-  '@noetaris/harness-recorder@0.2.0(@noetaris/harness@0.14.0)':
+  '@noetaris/harness-recorder@0.2.0(@noetaris/harness@0.15.0)':
     dependencies:
-      '@noetaris/harness': 0.14.0
+      '@noetaris/harness': 0.15.0
 
-  '@noetaris/harness-store-postgres@0.5.0(@noetaris/harness@0.14.0)(pg@8.23.1)':
+  '@noetaris/harness-store-postgres@0.5.0(@noetaris/harness@0.15.0)(pg@8.23.1)':
     dependencies:
-      '@noetaris/harness': 0.14.0
+      '@noetaris/harness': 0.15.0
       pg: 8.23.1
 
-  '@noetaris/harness-store-redis@0.3.0(@noetaris/harness@0.14.0)(ioredis@6.0.0)':
+  '@noetaris/harness-store-redis@0.3.0(@noetaris/harness@0.15.0)(ioredis@6.0.0)':
     dependencies:
-      '@noetaris/harness': 0.14.0
+      '@noetaris/harness': 0.15.0
       ioredis: 6.0.0
 
   '@noetaris/harness-store@0.6.1': {}
 
-  '@noetaris/harness-testing@0.5.0(@noetaris/harness@0.14.0)':
+  '@noetaris/harness-testing@0.5.0(@noetaris/harness@0.15.0)':
     dependencies:
-      '@noetaris/harness': 0.14.0
+      '@noetaris/harness': 0.15.0
 
   '@noetaris/harness-types@0.12.0': {}
 
-  '@noetaris/harness@0.14.0': {}
+  '@noetaris/harness@0.15.0': {}
 
   '@opentelemetry/api@1.10.0': {}
 
