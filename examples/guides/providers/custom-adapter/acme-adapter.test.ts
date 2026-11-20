@@ -51,6 +51,7 @@ test('translates the request and the response', async () => {
     text: '',
     toolCalls: [{ id: 'c-1', name: 'search', input: { q: 'tides' } }],
     stopReason: 'tool_use',
+    providerStopReason: 'tools',
     usage: { inputTokens: 20, outputTokens: 4 },
   });
 });

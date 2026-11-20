@@ -22,7 +22,7 @@ export interface AcmeOptions {
 interface AcmeReply {
   reply: string;
   calls?: Array<{ call_id: string; tool: string; args: unknown }>;
-  finish: 'stop' | 'tools' | 'length';
+  finish: 'stop' | 'tools' | 'length' | 'blocked';
   tokens: { prompt: number; completion: number };
 }
 
@@ -58,7 +58,10 @@ function toResponse(data: AcmeReply): LLMResponse {
   return {
     text: data.reply,
     toolCalls: (data.calls ?? []).map((call) => ({ id: call.call_id, name: call.tool, input: call.args })),
-    stopReason: data.finish === 'tools' ? 'tool_use' : data.finish === 'length' ? 'max_tokens' : 'end',
+    stopReason:
+      data.finish === 'tools' ? 'tool_use' : data.finish === 'length' ? 'max_tokens' : data.finish === 'blocked' ? 'refusal' : 'end',
+    // The provider's own value, for logs.
+    providerStopReason: data.finish,
     // Always set `usage`. Leave a cache count out when the provider does not report it.
     usage: { inputTokens: data.tokens.prompt, outputTokens: data.tokens.completion },
   };
