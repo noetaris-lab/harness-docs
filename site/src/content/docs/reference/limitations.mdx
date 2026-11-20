@@ -48,6 +48,10 @@ It keeps only the newest run of each session. It has no history, no branching an
 
 **Today:** use the PostgreSQL store when you need any of these.
 
+It also cannot keep a string with a lone surrogate, half of a UTF-16 pair. `save` refuses such a run, and the harness reports it to `events.onStoreError`.
+
+**Today:** clean text where it enters the state, with `text.toWellFormed()`. See [Text with a lone surrogate](../../guides/persistence/redis/#text-with-a-lone-surrogate).
+
 ### The local file and in-memory stores
 
 They have no claims. Two processes on the same session are not kept apart.
@@ -100,12 +104,18 @@ The harness also keeps these updates in memory until the join. A branch that wri
 
 **Today:** keep secrets off error objects, or catch such an error in the step and throw a smaller one. Remove `stack` before you send a state to a client.
 
+### Two ids can name one session in the local file and in-memory stores
+
+The local file store writes each session to a file named by its ids. On a file system that ignores letter case, such as the default on macOS and Windows, `Order-1` and `order-1` share a file. The in-memory store joins the two ids with a `\0` character, so ids that contain `\0` can meet.
+
+**Today:** use ids in one letter case, without `\0`. Generated ids, such as UUIDs in lower case, are safe.
+
 ## Not there
 
 Things you may look for and not find:
 
 - **Streaming of model output.** The adapters return the full response.
-- **Image output.** Images are input only.
+- **Image output.** Images are input only. The Gemini adapter drops image parts of a reply, with a process warning.
 - **A scheduler or a queue.** The harness runs a turn when you call it. Something of yours must call again after a crash.
 - **A "list sessions" method** on stores.
 - **Automatic deletion of old sessions** in any store.

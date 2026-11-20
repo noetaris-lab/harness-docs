@@ -43,6 +43,7 @@ The sample is the `switch` inside the `pickModel` helper from [Switching & fallb
 | Anthropic | `cacheTtl: { points: '1h', auto: '5m' }` | Marked blocks live an hour. The moving end of the conversation lives five minutes. With this setting, put no `cachePoint` on the last block of a request (see "Limits to know"). |
 | OpenAI | `promptCacheKey` | Requests with the same key share a cache. |
 | OpenAI | `promptCacheRetention: '24h'` | The longest time OpenAI may keep cached prompts. The sample leaves it out, because `24h` is already OpenAI's default. |
+| OpenAI | `cacheTtl: '12h'` | Each cache write lives at least 12 hours, instead of 30 minutes. Only on gpt-5.6 and later. The sample leaves it out; the [OpenAI guide](../openai/#options) shows it. |
 | Gemini | nothing | Gemini caches by itself. |
 | Ollama | `keepAlive: '30m'` | The model stays loaded, and with it the reuse of the prompt's start. |
 
@@ -76,7 +77,7 @@ Compare two calls that are close together in time. The first call of a session a
 | With `autoCache` and two different lifetimes, no `cachePoint` on the last block of the request | Anthropic | The adapter throws before the request is sent. Move the mark, or use one lifetime. |
 | A mark finds an older entry only within the 20 blocks before it | Anthropic | No error. A call that adds more than 20 blocks since the last cached point misses the cache. `autoCache` moves the mark with every request, which keeps the distance short. |
 | At most 3 cache points in a request, on gpt-5.6 and later | OpenAI | The adapter throws before the request is sent. |
-| Older models reject cache points | OpenAI | The adapter leaves the mark out for models it knows to be older. |
+| Older models reject cache points and `cacheTtl` | OpenAI | The adapter leaves both out for models it knows to be older. |
 | A short start is not cached | all | No error. Each provider has a minimum length. |
 
 ## When reads stay at zero

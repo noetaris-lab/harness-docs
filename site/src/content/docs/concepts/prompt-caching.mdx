@@ -67,7 +67,7 @@ A cache entry has a lifetime, often called TTL. When no request reads it in that
 
 A longer lifetime helps when calls are far apart, and some providers charge more to write such an entry. That gives a simple rule: a long lifetime for the part that is reused for a long time, such as the system prompt, and a short one for the conversation, which changes with every call.
 
-Lifetimes are settings of the adapter, because providers differ: `cacheTtl` for Anthropic, `promptCacheRetention` for OpenAI, `keepAlive` for Ollama.
+Lifetimes are settings of the adapter, because providers differ: `cacheTtl` for Anthropic, `cacheTtl` and `promptCacheRetention` for OpenAI, `keepAlive` for Ollama.
 
 ## What the numbers mean
 
@@ -84,7 +84,7 @@ A count can be absent. That means the provider does not report it. It does not m
 | Provider | Reads reported | Writes reported |
 |---|---|---|
 | Anthropic | always | always, also split by lifetime |
-| OpenAI | always | only when OpenAI reports them |
+| OpenAI | always | only when OpenAI reports them, also split by lifetime |
 | Gemini | always | never |
 | Ollama | never | never |
 

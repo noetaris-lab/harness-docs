@@ -87,6 +87,8 @@ The fourth argument of `createAgent` holds the agent options. `instanceId` is a 
 
 The store also checks `instanceId` when your own code calls `claim()`. A value that is not a non-empty string rejects with a `TypeError`, before any query. The harness never passes such a value: `createAgent` already refuses it.
 
+The ids are checked too. An id with a lone surrogate, half of a UTF-16 pair such as `'\ud800'`, rejects with a `TypeError` before any query. PostgreSQL would store it as U+FFFD, so two different ids would name the same rows. This holds for the agent id and session id of every method, the `requestId` of `findRequest`, the `runId` of `branch`, and `run.runId` and `run.requestId` of `save`.
+
 The demo lets two such workers meet on one session:
 
 <Snippet file="examples/guides/persistence/postgres/store.ts" region="demo" title="store.ts" />

@@ -38,7 +38,9 @@ The state objects hold your users' data. Treat stored runs like the data they ca
 
 - One file for each session. Each line is one stored run as JSON, oldest first.
 - A save appends a line. Nothing is rewritten.
-- Ids are encoded, so that any id gives a valid file name.
+- Characters that are not safe in a file name are encoded, so any id gives a valid file name. For example, `a/b` becomes `a%2Fb`.
+- An agent id or session id with a lone surrogate (half of a UTF-16 pair, such as `'\ud800'`) is refused with a `TypeError`. The file system would write it as U+FFFD, and two ids would share a file.
+- On a file system that ignores letter case, the default on macOS and Windows, ids that differ only in case share a file.
 - The folders are created on the first save.
 
 To delete a session, delete its file. To delete all sessions of an agent, delete its folder.
@@ -61,6 +63,7 @@ To delete a session, delete its file. To delete all sessions of an agent, delete
 - Primary key: `(agent_id, session_id, version)`. It is what makes the version check safe: two saves of the same version cannot both succeed.
 - Index `session_runs_request_id_idx` on `(agent_id, session_id, request_id)`, for `findRequest`.
 - One row for each save. The newest run of a session is the row with the highest version.
+- An id with a lone surrogate is refused with a `TypeError` before any query: `agentId` and `sessionId` in every method, `requestId` in `findRequest`, `runId` in `branch`, and `run.runId` and `run.requestId` in `save`. PostgreSQL would get it as U+FFFD, and two ids would name the same rows.
 
 ### `session_claims`
 
@@ -98,6 +101,7 @@ Two keys for each session. The default prefix is `harness`.
 - The `claims` key exists only while a run holds the session.
 - The braces are a Redis Cluster hash tag. They keep the two keys of a session in one slot.
 - On a Cluster, a prefix that contains `{}` or an agent id that starts with `}` breaks the tag, and saves fail.
+- An agent id or session id with a lone surrogate is refused with a `TypeError`. So is a run that holds one in any string, because the store's Lua scripts cannot read it. See [Text with a lone surrogate](../../guides/persistence/redis/#text-with-a-lone-surrogate).
 
 The `runs` keys never expire. To remove old sessions, delete their keys yourself, or set an expiry on them from your own code.
 

@@ -42,7 +42,8 @@ Every adapter is created with `new Adapter(model, options?)`. The mocks report t
 | `cachePoint` on a block | used | used on gpt-5.6 and later, left out for older models | ignored | ignored |
 | Most cache points in a request | 4 (3 with `autoCache`, which uses one) | 3 | not used | not used |
 | More than that | throws before the request | throws before the request | not checked | not checked |
-| Adapter options | `autoCache`, `cacheTtl` | `promptCacheKey`, `promptCacheRetention` | none | `keepAlive` |
+| Adapter options | `autoCache`, `cacheTtl` | `promptCacheKey`, `promptCacheRetention`, `cacheTtl` (gpt-5.6 and later) | none | `keepAlive` |
+| Cache lifetimes | `5m`, `1h` | `30m`, `12h` with `cacheTtl` | set by Gemini | while the model stays loaded |
 
 ## Token counts
 
@@ -54,7 +55,7 @@ Every adapter reports `inputTokens` and `outputTokens`. `reasoningTokens` is a p
 | `reasoningTokens` | no | when OpenAI reports it | when Gemini reports it | no |
 | `cacheReadTokens` | yes | yes | yes | no |
 | `cacheWriteTokens` | yes | when OpenAI reports it | no | no |
-| `cacheWriteTokensByTtl` | `5m`, `1h` | `30m`, when writes are reported | no | no |
+| `cacheWriteTokensByTtl` | `5m`, `1h` | `30m`, `12h`, when writes are reported | no | no |
 | `contextWindowSize` | yes, asked from the API | yes, for models in `@noetaris/harness-openai-models` | yes, asked from the API | only when you set `numCtx` |
 
 A count that is not reported is absent. It is not `0`.
@@ -69,7 +70,7 @@ Options of the constructor, next to the model name.
 | `topK` | no | no | yes | yes |
 | Thinking | `thinking`, `effort` | `reasoningEffort` | `thinkingConfig` | `think` |
 | `captureIO` | yes | yes | yes | yes |
-| Caching | `autoCache`, `cacheTtl` | `promptCacheKey`, `promptCacheRetention` | none | `keepAlive` |
+| Caching | `autoCache`, `cacheTtl` | `promptCacheKey`, `promptCacheRetention`, `cacheTtl` | none | `keepAlive` |
 | Context window | no | no | no | `numCtx` |
 | Connection | `apiKey` | `apiKey` | `apiKey` | `baseUrl` |
 | Retries | `maxRetries`, default 2 | `maxRetries`, default 2 | none: one request per `invoke` | none: one request per `invoke` |

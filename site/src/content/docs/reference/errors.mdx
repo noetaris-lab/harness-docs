@@ -137,6 +137,16 @@ The framework recognises these by `name`. A store of your own must throw errors 
 
 The PostgreSQL and Redis stores also check `options.instanceId` of `claim()`. A value that is not a non-empty string rejects with a plain `TypeError`, before the database is touched. The Redis store also refuses a string with a lone surrogate. The harness never passes such a value, so only a direct call of `claim()` sees this error.
 
+The stores also throw a plain `TypeError` for text they cannot keep apart or read back. The framework does not match it by name. A lone surrogate is half of a UTF-16 pair, such as `'\ud800'`.
+
+| Store | Refuses |
+|---|---|
+| `LocalFileSessionStore` | An agent id or session id with a lone surrogate, in every method. |
+| PostgreSQL | An id with a lone surrogate: agent and session ids, the `requestId` of `findRequest`, the `runId` of `branch`, and `run.runId` and `run.requestId` of `save`. |
+| Redis | An agent id or session id with a lone surrogate in `claim`, `save`, `load` and `claimExpiresIn`. In `save`, also a run with a lone surrogate in any string. The message names the path, for example `save: run.finalState.messages[3].content must be a well-formed string — got a string with a lone surrogate`. |
+
+A refused save reaches `events.onStoreError` like any other. [Text with a lone surrogate](../../guides/persistence/redis/#text-with-a-lone-surrogate) shows the phases and how to clean text with `toWellFormed()`.
+
 ## Model adapters
 
 | Error | Package | When |

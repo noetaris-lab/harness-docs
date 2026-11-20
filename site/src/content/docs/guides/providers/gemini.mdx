@@ -81,6 +81,8 @@ Gemini caches repeated starts of a prompt by itself. There is nothing to set.
 
 A user message can carry images as content blocks. [Image input](../image-input/) shows the block format. The adapter passes the media type to Gemini as it is, and Gemini decides whether it accepts it.
 
+Images in a reply are not supported. When Gemini returns image parts (`inlineData`), the adapter drops them and returns the rest of the reply. It does the same with `fileData`, `executableCode` and `codeExecutionResult` parts. The first time a process meets each kind, Node prints a process warning, so the loss is not silent.
+
 ## Blocked prompts and answers
 
 Gemini can block a prompt or an answer, for example for safety. The adapter returns both as a normal response, not as an error:

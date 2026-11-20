@@ -62,7 +62,7 @@ The updates are your data: messages, tool results, whatever your steps return. C
 
 <Snippet file="examples/concepts/recording-and-playback/playback.ts" region="playback" title="playback.ts" />
 
-The sample records one session at the level `record` and one at `trace`, and plays both back:
+The sample records one session at the level `record` and one at `trace`, and plays both back. A third session, at the end, has a step that was stopped:
 
 <Snippet file="examples/concepts/recording-and-playback/playback.ts" region="main" title="playback.ts" />
 
@@ -75,9 +75,19 @@ The sample records one session at the level `record` and one at `trace`, and pla
 | `playback.stateAt(i)` | The state that step `i` saw (`before`) and left (`after`) |
 | `playback.warnings` | Anything that did not line up |
 
-Read the first half of the output. The session had two runs, because it paused on a question. The step `approve` is there twice: the attempt that paused, and the attempt that ran again after the answer. Playback links them.
+Read the first part of the output. The session had two runs, because it paused on a question. The step `approve` is there twice: the attempt that paused, and the attempt that ran again after the answer. Playback links them: the second attempt has `attemptOf`, the index of the first.
 
 The state after each step shows exactly where `approved` became true and where each note was added.
+
+### A stopped step runs again
+
+A step that is cut by `handle.stop()` or by the caller's signal has the outcome `stopped`, and the session pauses on it. The next run of the session runs that step again. Playback links the two attempts with `attemptOf`, as for an interrupt.
+
+The last part of the output shows it. The first run of the session `stopped` was stopped while `fetch` waited. The second run ran `fetch` again, and its attempt says `again after #0`:
+
+<Snippet file="examples/concepts/recording-and-playback/playback.ts" region="stopped" title="playback.ts" />
+
+A run that continues from a checkpoint after a crash is different. The step it runs again is a new attempt, without `attemptOf`.
 
 ### How state is rebuilt
 
@@ -94,7 +104,7 @@ It is also why the session store must keep history. A store that keeps only the 
 
 ### When state is unknown
 
-Playback does not guess. A state is either known, with its values, or unknown, with a reason. The second half of the output shows the most common reason: the session was recorded at `trace`, so there are no updates to apply.
+Playback does not guess. A state is either known, with its values, or unknown, with a reason. The second part of the output shows the most common reason: the session was recorded at `trace`, so there are no updates to apply.
 
 | Reason | Cause |
 |---|---|

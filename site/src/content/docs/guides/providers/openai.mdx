@@ -16,7 +16,7 @@ This guide shows how to use OpenAI's models as the model of an agent. You need a
 
 The first command installs the harness and the shared types, `@noetaris/harness` and `@noetaris/harness-types`. Skip it when you have them already. The second installs the adapter and `@noetaris/harness-openai-models`.
 
-`@noetaris/harness-openai-models` is a peer dependency of the adapter. It holds facts about OpenAI models, such as the size of their context window. The adapter reads the key from the environment variable `OPENAI_API_KEY`.
+`@noetaris/harness-openai-models` is a peer dependency of the adapter. It holds facts about OpenAI models, such as the size of their context window. The adapter brings OpenAI's SDK, the `openai` package, in a version from 7.62 on. It reads the key from the environment variable `OPENAI_API_KEY`.
 
 ## Create the model
 
@@ -53,7 +53,8 @@ The second argument of `new OpenAI` sets how the adapter calls the API:
 | `topP` | Top-p sampling. Many reasoning models refuse it with a 400 error. | OpenAI's default |
 | `reasoningEffort` | How much a reasoning model thinks: `'none'`, `'minimal'`, `'low'`, `'medium'`, `'high'`, `'xhigh'` or `'max'`. Each model takes only some values, and models without reasoning refuse it. | the model's default |
 | `promptCacheKey` | A routing key for the prompt cache. | none |
-| `promptCacheRetention` | The longest time OpenAI may keep cached prompts: `'in_memory'` or `'24h'`. Models from gpt-5.5 on accept only `'24h'`. | OpenAI's default: `24h`, or `in_memory` for organizations with zero data retention |
+| `promptCacheRetention` | The longest time OpenAI may keep cached prompts: `'in_memory'` or `'24h'`. Models from gpt-5.5 on accept only `'24h'`. OpenAI's SDK marks it deprecated, but it still works and is still sent. | OpenAI's default: `24h`, or `in_memory` for organizations with zero data retention |
+| `cacheTtl` | The shortest time each cache write of a request lives: `'30m'` or `'12h'`. Sent as `prompt_cache_options.ttl`, on gpt-5.6 and later only. For models known to be older it is left out. | none sent: OpenAI's default, `30m` |
 | `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. They may hold private data. | `false` |
 
 ## Reasoning and tool calls
@@ -80,7 +81,20 @@ OpenAI caches the start of long prompts by itself. You do not have to mark anyth
 
 An agent written for Anthropic may use 4 cache points. Check that number before you move it to OpenAI.
 
+### How long the cache lives
+
+Two options set it, and both can be set together:
+
+| Option | Is | Models |
+|---|---|---|
+| `cacheTtl` | A minimum: each cache write lives at least this long, `'30m'` or `'12h'`. | gpt-5.6 and later |
+| `promptCacheRetention` | A maximum: OpenAI may keep cached prompts this long, `'in_memory'` or `'24h'`. | all; the only choice before gpt-5.6 |
+
+### Usage
+
 In `usage`, `cacheReadTokens` is always present. `cacheWriteTokens` is present only when OpenAI reports it. When it is absent, the written amount is unknown, not zero.
+
+`cacheWriteTokensByTtl` splits `cacheWriteTokens` by lifetime, with the keys `'30m'` and `'12h'`. Writes made with `cacheTtl: '12h'` are under `'12h'`. Keys with zero tokens are left out, so a call that wrote nothing gives `{}`. It is absent when `cacheWriteTokens` is, and when OpenAI's details do not add up to it.
 
 ## Images
 

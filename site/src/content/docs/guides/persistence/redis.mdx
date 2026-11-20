@@ -68,6 +68,39 @@ The store also checks `instanceId` when your own code calls `claim()`. A value t
 
 `SessionBusyError.retryAfter` can be absent with this store. That happens when the claim ended just after the refused claim. It also happens with a cluster client that reads from replicas, when a replica that lags behind does not have the claim key yet.
 
+## Text with a lone surrogate
+
+A JavaScript string is a list of UTF-16 units. An emoji such as 👋 takes two of them, a pair. Text that is cut in the middle of the pair keeps one half, a **lone surrogate**, for example `'Hello 👋'.slice(0, -1)`. The Lua scripts of this store cannot read such a string back.
+
+So the store refuses it before anything is sent to Redis:
+
+- An agent id or session id with a lone surrogate: `claim`, `save`, `load` and `claimExpiresIn` reject with a `TypeError`.
+- A run that holds a lone surrogate anywhere, object keys included: `save` rejects with a `TypeError` that names the path of the first bad string. Nothing is written.
+
+Valid pairs, such as emoji, are fine. The harness reports a refused save to `events.onStoreError`, like any other failed save:
+
+| Save | Phase | What happens |
+|---|---|---|
+| The final save of a run | `persist` | The run keeps its outcome. The session stays at its last saved version. |
+| A checkpoint | `checkpoint` | The run goes on. The next checkpoint tries again. |
+| The answer of `resume()` | `claim` | The error is a `StoreLoadError` with the `TypeError` as its `cause`. The resume ends with `$error`. |
+
+### Clean text where it enters
+
+The fix is to clean text before it goes into the state: user input, tool results, text from files. `text.toWellFormed()` replaces each lone surrogate with U+FFFD (�) and leaves valid pairs as they are. The sample agent keeps the notes a user sends:
+
+<Snippet file="examples/guides/persistence/redis/well-formed.ts" region="agent" title="well-formed.ts" />
+
+<Snippet file="examples/guides/persistence/redis/well-formed.ts" region="clean" title="well-formed.ts" />
+
+The demo sends cut text once as it came, and once through `addNote`:
+
+<Snippet file="examples/guides/persistence/redis/well-formed.ts" region="demo" title="well-formed.ts" />
+
+<Output file="examples/guides/persistence/redis/well-formed.out.txt" title="From a run against a real Redis server" />
+
+The first run ended with `done`, but nothing was saved. The cleaned run was saved. Clean the text at the place where it enters, not in the step that saves: by then it may already be in the state.
+
 ## What this store does not keep
 
 The store has one record for each session. Every save replaces it.

@@ -50,7 +50,8 @@ A new store object on the same folder finds the session again. This is what a co
 |---|---|
 | Layout | `<dir>/<agent id>/<session id>.jsonl` |
 | One file | One line for each saved run, oldest first. The last line is the current state. |
-| Ids | Characters that are not safe in a file name are encoded, so any id gets its own file. |
+| Ids | Characters that are not safe in a file name are encoded. On a file system that ignores letter case, such as the default on macOS and Windows, ids that differ only in case share a file. |
+| Ids with a lone surrogate | Refused with a `TypeError`, before the disk is touched. A lone surrogate is half of a UTF-16 pair, such as `'\ud800'`. The file system would write it as U+FFFD. |
 | The folder | Created on the first save. |
 | Locking | None. Use it from one process at a time. |
 
