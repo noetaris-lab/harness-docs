@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@noetaris/harness": "^0.15.0",
+    "@noetaris/harness": "^0.16.0",
     "@noetaris/harness-anthropic": "^0.13.0",
     "@noetaris/harness-google": "^0.15.0",
     "@noetaris/harness-ollama": "^0.13.0",

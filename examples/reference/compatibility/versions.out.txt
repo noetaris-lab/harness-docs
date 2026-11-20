@@ -1,4 +1,4 @@
-@noetaris/harness                  0.15.0
+@noetaris/harness                  0.16.0
 @noetaris/harness-anthropic        0.13.0
 @noetaris/harness-cli              0.1.0
 @noetaris/harness-google           0.15.0
