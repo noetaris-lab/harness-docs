@@ -52,6 +52,7 @@ The second argument of `new Ollama` sets how the adapter calls the server:
 | `topP`, `topK` | Top-p and top-k sampling. | The model's default |
 | `numCtx` | The context window, in tokens. It is sent to Ollama as `num_ctx`, and reported in `usage.contextWindowSize`. A value that differs from the loaded one makes the server load the model again, and a larger window takes more memory. | The server's default |
 | `keepAlive` | How long the server keeps the model loaded after a call: `'10m'`, `'1h'`, or a number of seconds. | A loaded model keeps its current time. A fresh load gets the server's default: 5 minutes, or `OLLAMA_KEEP_ALIVE`. |
+| `think` | Turns thinking on (`true`) or off (`false`) for a thinking model. Off, the answer gets the whole `maxTokens` budget. A model that cannot think refuses `true`, and `invoke` throws `OllamaApiError`. | Not sent. The server's default applies. |
 | `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. | `false` |
 
 ## Choose a model that fits the job

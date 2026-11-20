@@ -47,6 +47,7 @@ The second argument of `new OpenAI` sets how the adapter calls the API:
 | Option | Meaning | Default |
 |---|---|---|
 | `apiKey` | The API key. | `OPENAI_API_KEY` |
+| `maxRetries` | How often the SDK sends a failed request again: connection errors, 408, 409, 429 and 5xx. One `invoke` then still gives one pair of events. `0` turns retries off, for code that owns its retry policy. | `2`, the SDK's default |
 | `temperature` | Sampling temperature, from 0 to 2. Many reasoning models refuse it with a 400 error. | OpenAI's default |
 | `maxTokens` | The most tokens the model may write, reasoning tokens included. Sent as `max_output_tokens`. | OpenAI's default |
 | `topP` | Top-p sampling. Many reasoning models refuse it with a 400 error. | OpenAI's default |

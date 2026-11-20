@@ -31,7 +31,7 @@ Every adapter is created with `new Adapter(model, options?)`. The mocks report t
 | Accepted image types | jpeg, png, gif, webp | jpeg, png, gif, webp | any type is passed on | jpeg, png, webp, bmp |
 | An image type that is not accepted | throws before the request | throws before the request | Gemini decides | throws before the request |
 | `captureIO` | yes | yes | yes | yes |
-| Thinking text in `reasoning` | when the model thinks, unless `display: 'omitted'` | usually not: the adapter asks for no summary | with `includeThoughts: true` | from a thinking model |
+| Thinking text in `reasoning` | when the model thinks, unless `display: 'omitted'` | usually not: the adapter asks for no summary | with `includeThoughts: true` | from a thinking model, unless `think: false` |
 | Reasoning kept on tool calls (`providerState`) | yes | yes | yes, the thought signature | no |
 
 ## Prompt caching
@@ -67,11 +67,12 @@ Options of the constructor, next to the model name.
 |---|---|---|---|---|
 | `temperature`, `maxTokens`, `topP` | yes | yes | yes | yes |
 | `topK` | no | no | yes | yes |
-| Thinking | `thinking`, `effort` | `reasoningEffort` | `thinkingConfig` | no |
+| Thinking | `thinking`, `effort` | `reasoningEffort` | `thinkingConfig` | `think` |
 | `captureIO` | yes | yes | yes | yes |
 | Caching | `autoCache`, `cacheTtl` | `promptCacheKey`, `promptCacheRetention` | none | `keepAlive` |
 | Context window | no | no | no | `numCtx` |
 | Connection | `apiKey` | `apiKey` | `apiKey` | `baseUrl` |
+| Retries | `maxRetries`, default 2 | `maxRetries`, default 2 | none: one request per `invoke` | none: one request per `invoke` |
 
 The generated [API](../api/) pages have the type and the comment of each option.
 

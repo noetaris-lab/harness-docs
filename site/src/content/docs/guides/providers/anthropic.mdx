@@ -47,6 +47,7 @@ The second argument of `new Claude` sets how the adapter calls the API:
 | Option | Meaning | Default |
 |---|---|---|
 | `apiKey` | The API key. | `ANTHROPIC_API_KEY` |
+| `maxRetries` | How often the SDK sends a failed request again: connection errors, 408, 409, 429 and 5xx. One `invoke` then still gives one pair of events. `0` turns retries off, for code that owns its retry policy. | `2`, the SDK's default |
 | `temperature` | Sampling temperature, from 0 to 1. Opus 4.7 and later and every Claude 5 model refuse it with a 400 error. | Anthropic's default |
 | `maxTokens` | The most tokens the model may write in one call. Thinking tokens count toward it. | `16384` |
 | `topP` | Top-p sampling. Refused by the same models as `temperature`. | Anthropic's default |

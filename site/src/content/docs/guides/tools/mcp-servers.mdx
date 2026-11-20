@@ -80,8 +80,10 @@ The names `notes__add` and `notes__list` come from the `prefix` that `askWithNot
 | Rule | Detail |
 |---|---|
 | The separator | `__` by default. The option `prefixSeparator` changes it. |
+| The prefix | 1 to 32 letters, digits, `_` or `-`. Any other prefix is refused when the client is created, with a `TypeError`. |
+| The server's tool names | Letters, digits, `_` and `-`, 1 to 64 characters. A name that breaks this rule makes the tool listing fail with `MCPInvalidToolNameError`. Its fields `server` and `toolName` name the server and the tool. |
 | The length | A prefixed name has 64 characters at most. A longer one is shortened, and ends with 8 characters that keep long names apart. |
-| What providers accept | Anthropic and OpenAI take letters, digits, `_` and `-` in a tool name. The prefix and the server's own tool names are used as they are, so choose a prefix with these characters only. |
+| What providers accept | Letters, digits, `_` and `-`. OpenAI takes 64 characters at most, Anthropic 128. The package keeps every name within 64, which is safe for both. |
 
 :::caution[Upgrading from 0.3]
 Prefixed names used `/` before: `notes/add`. Saved conversations with tool calls, and lists of allowed tools, may still hold such names. Set `prefixSeparator: '/'` to keep them while you change that data.
@@ -94,6 +96,8 @@ Prefixed names used `/` before: `notes/add`. Saved conversations with tool calls
 <Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="manager" title="connect.ts" />
 
 `mcpTools` above takes a manager as well as a client. Here the tools are `work__add`, `work__list`, `home__add` and `home__list`. The manager does not guess a server for a name without a prefix: such a call rejects with `MCPToolNotFoundError`.
+
+A client of the manager that was disconnected is skipped. Its tools are left out of `tools()`, and calls for the tools of the other servers still work. A call that only the disconnected client could serve rejects with `MCPNotConnectedError`, whose `server` field names that server. Take such a client out with `manager.removeServer()`.
 
 A manager can also load its servers from a config file with `MCPManager.fromConfig(path)`, and follow changes of that file with `manager.watch(path)`. A reload is all or nothing: when one server of the new file fails to connect, the manager keeps the servers it had.
 
@@ -112,9 +116,19 @@ The tutorial asks before every MCP call in [chapter 6](../../../tutorial/ch-06/)
 ## Refresh and clean up
 
 - **The tool list is read once,** when the client connects. If a server's tools can change while your program runs, call `await client.discover()` to read them again, for example before each turn.
-- **`rediscover: 'per-session'` does nothing by itself.** The option only marks a client. The tools are listed again when your code calls `manager.bindObserver({})`, for example from the `onRunStart` hook of an observer.
-- **Disconnect at the end.** `await client.disconnect()` closes the connection, and stops a server that was started as a child process. Put it in a `finally`, as `askWithNotes` does. After that, `tools()` and `callTool()` throw.
+- **Disconnect at the end.** `await client.disconnect()` closes the connection, and stops a server that was started as a child process. Put it in a `finally`, as `askWithNotes` does. After that, `client.connected` is `false`, and `tools()` and `callTool()` throw `MCPNotConnectedError`.
 - **One client can serve many runs.** Create clients when your program starts, give the tools to the agent, and disconnect when it stops.
+
+### List the tools again at each run
+
+A manager can list the tools again by itself, each time a run starts. Mark its clients with `rediscover: 'per-session'`, and give the observer from `manager.observer()` to the agent.
+
+<Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="rediscover" title="connect.ts" />
+
+- **Where the observer goes.** Pass it to `createAgent` for every run, or in the resources of `agent.run` for one run. Next to an observer of your own, combine the two with `composeObservers`.
+- **When it lists.** At the start of each top-level run, in the background. The start of a fork branch does not list again, and a disconnected client is skipped.
+- **When a listing fails.** The client keeps its last list, and `onRediscoverError` gets the error.
+- **Who sees the new list.** `manager.tools()` does. A copy made before, such as the tools that `mcpTools` built, does not change. Build the tools again before a run that needs the new list.
 
 ## Related pages
 

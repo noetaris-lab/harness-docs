@@ -105,7 +105,7 @@ In an agent, this round is a loop of two steps. The tutorial builds it in [chapt
 | `text` | What the model wrote. It can be empty when the model only asks for tools. |
 | `reasoning` | The model's readable reasoning, often a summary, apart from `text`. Absent when the provider returns none. |
 | `toolCalls` | The tools it asks for. Empty when it does not. |
-| `stopReason` | `'end'`: the model finished. `'tool_use'`: it wants tools. `'max_tokens'`: the answer was cut at the output limit. `'refusal'`: the model declined, or the provider blocked the answer. |
+| `stopReason` | `'end'`: the model finished. `'tool_use'`: it wants tools. `'max_tokens'`: the answer was cut at the output limit. `'refusal'`: the model declined, or the provider blocked the prompt or the answer. |
 | `providerStopReason` | The provider's own stop value, when the adapter sets it. A value with no closer match is `'end'` in `stopReason`. |
 | `usage` | The token counts of the call. Always present. |
 

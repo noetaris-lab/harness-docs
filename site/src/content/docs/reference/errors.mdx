@@ -148,8 +148,9 @@ A call that was cancelled through its signal rejects with the reason of that sig
 | `MCPConfigParseError` | The MCP config file is not valid. Has `path` and `detail`. |
 | `MCPConfigExtensionError` | The config file is not `.json`, `.ts`, `.js` or `.mjs`. Has `path` and `extension`. |
 | `MCPServerNotFoundError` | No server is registered under that key. Has `key`. |
-| `MCPNotConnectedError` | The client was used after it was disconnected. |
+| `MCPNotConnectedError` | The client was used after it was disconnected, or a manager got a call that only a disconnected client could serve. Has `server`, the URL or command of that server. |
 | `MCPToolNotFoundError` | `callTool` got a name that is not in the tool listing. Nothing was sent to the server. Has `toolName`. |
+| `MCPInvalidToolNameError` | A server listed a tool whose name model providers do not accept: not 1 to 64 letters, digits, `_` or `-`. The tool listing fails. Has `server` and `toolName`. |
 | `MCPToolNameCollisionError` | Two tools of one server would be listed under the same name, after a long prefixed name was shortened. Has `toolName` and `serverToolNames`. |
 
 ## `@noetaris/harness-recorder`

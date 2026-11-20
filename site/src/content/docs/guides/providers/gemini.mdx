@@ -81,6 +81,16 @@ Gemini caches repeated starts of a prompt by itself. There is nothing to set.
 
 A user message can carry images as content blocks. [Image input](../image-input/) shows the block format. The adapter passes the media type to Gemini as it is, and Gemini decides whether it accepts it.
 
+## Blocked prompts and answers
+
+Gemini can block a prompt or an answer, for example for safety. The adapter returns both as a normal response, not as an error:
+
+- `stopReason` is `'refusal'`. For a blocked prompt, `text` is empty and there are no tool calls.
+- `providerStopReason` holds Gemini's own reason. For a blocked prompt it is the `blockReason`, such as `SAFETY`, `OTHER`, `BLOCKLIST` or `PROHIBITED_CONTENT`. For a blocked answer it is the `finishReason`.
+- The adapter emits `"llm.response"`, with the token counts, and no `"llm.error"`.
+
+So a step that calls the model should check for `'refusal'`, as it checks for `'max_tokens'`.
+
 ## Cancel a call
 
 Pass a signal with the call: `ctx.model.invoke(messages, { signal: ctx.signal })`. When the signal aborts, `invoke` rejects with the signal's reason. [Cancel & time out LLM calls](../cancel-and-timeout/) shows time limits and how to stop a run.
