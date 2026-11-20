@@ -116,7 +116,7 @@ A person who waits wants to see what the agent is doing. Open `src/chat.ts` and 
 
 `listeners` is a reserved key of the run resources. It maps an event name to a function. Each time a step emits `tool.call`, the harness calls your function with the event's payload.
 
-The payload arrives as `unknown`. `ToolCallEvent` is the type of the `tool.call` payload, so the listener casts to it and reads `toolName` and `input`.
+`ToolCallEvent` is the type of the `tool.call` payload. The listener declares its parameter with that type, and reads `toolName` and `input`. Nothing checks at run time that the payload has that type, so declare the type that the step really emits.
 
 Then open `src/main.ts`. Read the project folder from the command line, and pass `note` and `root` to `chat`:
 

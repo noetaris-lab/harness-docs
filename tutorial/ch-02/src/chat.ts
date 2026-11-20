@@ -29,8 +29,7 @@ export async function chat(io: ChatIO, model: LLM, root: string = process.cwd())
         model,
         // Called each time a step emits the event "tool.call".
         listeners: {
-          'tool.call': (payload: unknown) => {
-            const call = payload as ToolCallEvent;
+          'tool.call': (call: ToolCallEvent) => {
             io.note(`[tool] ${call.toolName} ${JSON.stringify(call.input)}`);
           },
         },

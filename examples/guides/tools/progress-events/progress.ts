@@ -13,13 +13,12 @@ export async function askWithProgress(model: LLM, question: string, print: (line
     { messages: [{ role: 'user', content: question }] },
     {
       // One function for each event name. The payload is what the step passed to ctx.emit.
+      // You declare its type; nothing checks that the step sent that type.
       listeners: {
-        'tool.call': (payload: unknown) => {
-          const call = payload as ToolCallEvent;
+        'tool.call': (call: ToolCallEvent) => {
           print(`  running ${call.toolName}…`);
         },
-        'tool.result': (payload: unknown) => {
-          const result = payload as ToolResultEvent;
+        'tool.result': (result: ToolResultEvent) => {
           print(`  ${result.toolName} ${result.error === undefined ? 'done' : 'failed'}`);
         },
       },
@@ -65,8 +64,7 @@ export async function indexWithProgress(print: (line: string) => void): Promise<
     {},
     {
       listeners: {
-        'index.progress': (payload: unknown) => {
-          const { file, done, total } = payload as { file: string; done: number; total: number };
+        'index.progress': ({ file, done, total }: { file: string; done: number; total: number }) => {
           print(`indexed ${done}/${total}: ${file}`);
         },
       },

@@ -125,8 +125,8 @@ export function createSpecialists({ harness, root, store, model: helperModel, im
       signal: ctx.signal,
       // Pass the helper's tool calls on as an event of this run.
       listeners: {
-        'tool.call': (payload: unknown) =>
-          ctx.emit('specialist.tool', { agent: who, ...(payload as ToolCallEvent) }),
+        'tool.call': (call: ToolCallEvent) =>
+          ctx.emit('specialist.tool', { agent: who, ...call }),
       },
     };
 

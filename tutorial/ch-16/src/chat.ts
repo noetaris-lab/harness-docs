@@ -206,22 +206,18 @@ export async function chat(
           sessionId,
           // Called each time a step emits the event "tool.call".
           listeners: {
-            'tool.call': (payload: unknown) => {
-              const call = payload as ToolCallEvent;
+            'tool.call': (call: ToolCallEvent) => {
               io.note(`[tool] ${call.toolName} ${describe(call.input)}`);
             },
             // A tool call of a helper agent, passed on by the step `delegate`.
-            'specialist.tool': (payload: unknown) => {
-              const call = payload as ToolCallEvent & { agent: string };
+            'specialist.tool': (call: ToolCallEvent & { agent: string }) => {
               io.note(`[${call.agent}] ${call.toolName} ${describe(call.input)}`);
             },
             // #region progress
-            'specialist.start': (payload: unknown) => {
-              const { agent, task } = payload as { agent: string; task: string };
+            'specialist.start': ({ agent, task }: { agent: string; task: string }) => {
               io.note(`[${agent}] started: ${task}`);
             },
-            'specialist.done': (payload: unknown) => {
-              const { agent, task } = payload as { agent: string; task: string };
+            'specialist.done': ({ agent, task }: { agent: string; task: string }) => {
               io.note(`[${agent}] done: ${task}`);
             },
             // #endregion progress

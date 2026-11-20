@@ -178,13 +178,11 @@ export async function chat(
         sessionId,
         // Called each time a step emits the event "tool.call".
         listeners: {
-          'tool.call': (payload: unknown) => {
-            const call = payload as ToolCallEvent;
+          'tool.call': (call: ToolCallEvent) => {
             io.note(`[tool] ${call.toolName} ${describe(call.input)}`);
           },
           // A tool call of a helper agent, passed on by the step `delegate`.
-          'specialist.tool': (payload: unknown) => {
-            const call = payload as ToolCallEvent & { agent: string };
+          'specialist.tool': (call: ToolCallEvent & { agent: string }) => {
             io.note(`[${call.agent}] ${call.toolName} ${describe(call.input)}`);
           },
         },

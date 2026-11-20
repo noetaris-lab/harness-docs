@@ -39,6 +39,8 @@ The output was made with a scripted model. It calls the tool a second time witho
 
 To show what a tool is called with, pass `{ captureIO: true }` to `runTool`. The input is then on the event. Shorten long values before you print them.
 
+Each listener declares the type of its payload, here `ToolCallEvent` and `ToolResultEvent`. The type of `listeners` allows that without a cast. Nothing checks at run time that a step emitted that type.
+
 The sample also uses `events.onBeforeStep` to print "thinking…" each time the model step starts. `events` are callbacks for points of the run that the harness fixes. `listeners` are for events that steps emit.
 
 ## Emit events of your own
