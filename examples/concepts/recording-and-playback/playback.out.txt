@@ -12,3 +12,8 @@ level 'trace':
   #2 approve  ok, again after #1     state after: unknown (trace-level)
   #3 publish  ok                     state after: unknown (trace-level)
   warnings: none
+a stopped step:
+  2 runs, 2 step attempts
+  #0 fetch    stopped                state after: {"notes":[],"approved":false}
+  #1 fetch    ok, again after #0     state after: {"notes":["fetched"],"approved":false}
+  warnings: none

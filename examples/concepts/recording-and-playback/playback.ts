@@ -45,11 +45,11 @@ async function record(sessionId: string, level: 'trace' | 'record'): Promise<voi
 
 // #region playback
 /** Plays a recorded session back. Nothing runs: the state is rebuilt from the records. */
-async function play(sessionId: string): Promise<void> {
+async function play(sessionId: string, agentId = 'publisher'): Promise<void> {
   const playback = await loadPlayback({
     traceStore: traces,
     sessionStore: sessions,
-    agentId: 'publisher',
+    agentId,
     sessionId,
     schema,
     version: 'v1',
@@ -66,6 +66,40 @@ async function play(sessionId: string): Promise<void> {
 }
 // #endregion playback
 
+// #region stopped
+let fetchCalls = 0;
+const fetcher = createHarness()(schema)
+  .store({ session: sessions })
+  .loop((l) =>
+    l
+      .start()
+      .step('fetch', {
+        run: async (_state, ctx) => {
+          // The first call waits until the run is stopped. Later calls finish at once.
+          if (fetchCalls++ === 0) {
+            await new Promise((_done, fail) => ctx.signal.addEventListener('abort', () => fail(ctx.signal.reason)));
+          }
+          return { notes: ['fetched'] };
+        },
+        route: () => 'done',
+      })
+      .on('done')
+      .end(),
+  );
+
+/** Stops the first run in the middle of its step. The next run of the session runs the step again. */
+async function recordStopped(sessionId: string): Promise<void> {
+  const recorder = createRecorder(traces, { level: 'record', version: 'v1' });
+  const agent = createAgent('fetcher', fetcher, {}, { observer: recorder });
+
+  const first = agent.run({}, { sessionId });
+  setTimeout(() => first.stop(), 20);
+  await first;
+  await agent.run({}, { sessionId });
+  await recorder.flush();
+}
+// #endregion stopped
+
 // #region main
 export async function main(): Promise<void> {
   await record('recorded', 'record');
@@ -75,5 +109,9 @@ export async function main(): Promise<void> {
   await record('traced', 'trace');
   console.log("level 'trace':");
   await play('traced');
+
+  await recordStopped('stopped');
+  console.log('a stopped step:');
+  await play('stopped', 'fetcher');
 }
 // #endregion main
