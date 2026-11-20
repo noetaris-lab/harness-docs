@@ -13,9 +13,8 @@ export function createModel(model: string): LLM {
 export function createTunedModel(model: string, tenantId: string): LLM {
   return new OpenAI(model, {
     // apiKey: '…',            // only when the key is not in OPENAI_API_KEY
-    temperature: 0.2,
-    maxTokens: 2048,
-    seed: 7, // the same seed makes answers more repeatable
+    maxTokens: 2048, // reasoning tokens count toward it
+    reasoningEffort: 'low', // how much a reasoning model thinks before it answers
     // Requests with the same key share a cache. One key for each tenant keeps them apart.
     promptCacheKey: tenantId,
     promptCacheRetention: '24h',

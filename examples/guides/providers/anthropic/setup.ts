@@ -14,7 +14,7 @@ export function createTunedModel(model: string): LLM {
   return new Claude(model, {
     // apiKey: '…',            // only when the key is not in ANTHROPIC_API_KEY
     temperature: 0.2,
-    maxTokens: 2048, // the default is 4096
+    maxTokens: 2048, // the default is 16384
     // Cache every request up to its last block, and keep marked blocks for an hour.
     autoCache: true,
     cacheTtl: { points: '1h', auto: '5m' },
@@ -25,8 +25,9 @@ export function createTunedModel(model: string): LLM {
 // #region thinking
 export function createThinkingModel(model: string): LLM {
   return new Claude(model, {
-    maxTokens: 8192,
-    thinking: { type: 'enabled', budgetTokens: 4096 },
+    // The model decides when and how much to think. Its thinking text comes back as `reasoning`.
+    thinking: { type: 'adaptive', display: 'summarized' },
+    effort: 'high',
   });
 }
 // #endregion thinking

@@ -16,8 +16,8 @@ export function createTunedModel(model: string): LLM {
     temperature: 0.2,
     maxTokens: 2048,
     topK: 40,
-    // For models that think before they answer: how many tokens they may use for it.
-    thinkingConfig: { thinkingBudget: 1024 },
+    // For models that think before they answer: how hard to think, and a summary of it as `reasoning`.
+    thinkingConfig: { thinkingLevel: 'low', includeThoughts: true },
   });
 }
 // #endregion options
