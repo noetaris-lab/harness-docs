@@ -35,7 +35,8 @@ test('where each kind of error shows up', async () => {
   const how = async (resources: Record<string, unknown>) => {
     let handle;
     try {
-      handle = agent.run({}, resources);
+      // The types refuse these resources; the cast lets them reach the checks at run time.
+      handle = agent.run({}, resources as never);
     } catch (error) {
       return `throws ${(error as Error).name}`;
     }

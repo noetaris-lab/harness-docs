@@ -57,10 +57,14 @@ export async function main(): Promise<void> {
 /** What happens when a slot is given in the wrong place, or not at all. */
 export async function mistakes(): Promise<void> {
   const attempts: Array<[string, () => unknown]> = [
+    // None of these compile. The harness checks them again at run time, for callers without types.
+    // @ts-expect-error The runtime slot is missing.
     ['run without the runtime slot', () => formal.run({}, {})],
+    // @ts-expect-error A required slot is not a run resource.
     ['run with the required slot', () => formal.run({}, { user: { name: 'Ana' }, greeting: 'Hello' })],
+    // @ts-expect-error The key is not a slot.
     ['run with an unknown key', () => formal.run({}, { user: { name: 'Ana' }, colour: 'blue' })],
-    // @ts-expect-error The types already refuse an agent without its required slot.
+    // @ts-expect-error The required slot is missing.
     ['agent without the required slot', () => createAgent('broken', harness, {})],
   ];
   for (const [what, attempt] of attempts) {
