@@ -12,6 +12,16 @@ test('the store object is created without a connection', async () => {
   await close();
 });
 
+test('the pool has timeouts, so a half-dead connection does not hang a save', async () => {
+  const { pool, close } = openStore('postgres://agent:agent@127.0.0.1:1/agent');
+  expect(pool.options).toMatchObject({
+    query_timeout: 15_000,
+    statement_timeout: 10_000,
+    idle_in_transaction_session_timeout: 30_000,
+  });
+  await close();
+});
+
 test.skipIf(!url)('two workers on one session, with a real database', async () => {
   await migrate(url!);
   // Running it again changes nothing.

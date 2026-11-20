@@ -7,8 +7,13 @@ import pg from 'pg';
 // #region open
 /** Opens the store on a PostgreSQL database. Call `close` when the program ends. */
 export function openStore(connectionString: string) {
-  // The store uses a pool that you create, and that you close.
-  const pool = new pg.Pool({ connectionString });
+  // The store uses a pool that you create, and that you close. It sets no timeout of its own.
+  const pool = new pg.Pool({
+    connectionString,
+    query_timeout: 15_000, // pg gives up on a call whose answer does not come in time
+    statement_timeout: 10_000, // the server ends a statement that runs or waits on a lock too long
+    idle_in_transaction_session_timeout: 30_000, // the server ends a session left idle inside a transaction
+  });
   // An idle connection that drops is reported here. Without a listener, it would end the process.
   pool.on('error', (error) => console.error('postgres pool:', error.message));
   const store = new PostgresSessionStore({ pool });
