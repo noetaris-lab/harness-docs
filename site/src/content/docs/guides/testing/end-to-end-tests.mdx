@@ -50,7 +50,9 @@ This test proves things no step test can: that the question is saved, that nothi
 
 <Snippet file="examples/guides/testing/end-to-end.test.ts" region="failure" title="triage.e2e.test.ts" />
 
-The mail fake fails once. The first run ends with `$error`, the second run with [the same `requestId`](../../../concepts/turns-and-request-id/) continues at the step that failed. The test asserts that the customer gets one mail, not two.
+The mail fake fails once. The first run ends with `$error`. `toErrorInfo(outage)` from `@noetaris/harness` builds the plain copy of the error that the harness saves in `state.$error`, so the test can compare the two.
+
+The second run with [the same `requestId`](../../../concepts/turns-and-request-id/) continues at the step that failed. The test asserts that the customer gets one mail, not two.
 
 Write such a test for every effect that must not happen twice.
 

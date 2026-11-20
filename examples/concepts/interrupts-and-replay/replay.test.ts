@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { captureOutput, saveOutput } from '../../_shared/capture.ts';
-import { allEffects, main, twoQuestions } from './replay.ts';
+import { allEffects, askInsideTry, main, twoQuestions } from './replay.ts';
 
 test('a side effect before an interrupt happens again on resume, unless it is in an earlier step', async () => {
   const output = await captureOutput(main);
@@ -27,4 +27,13 @@ test('a step with two interrupts runs three times, and keeps every answer', asyn
     ].join('\n'),
   );
   saveOutput(import.meta.url, 'two-questions', output);
+});
+
+test('a catch around ctx.interrupt passes the pause on, and still gets the real errors', async () => {
+  const output = await captureOutput(askInsideTry);
+
+  expect(output).toBe(
+    ['run:    signal $interrupt, status "new"', 'resume: signal done, status "failed: the payment service is down"', ''].join('\n'),
+  );
+  saveOutput(import.meta.url, 'catch', output);
 });

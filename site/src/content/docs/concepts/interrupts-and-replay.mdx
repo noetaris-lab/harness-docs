@@ -106,6 +106,18 @@ The step ran three times. Each attempt got one question further, because the ans
 
 Give each interrupt an id of your own. Without one, the harness numbers the calls of the step in order. That works until a replay takes a different path through the step, and an answer lands on the wrong question. An id built from your data, such as the id of the thing being approved, cannot be mixed up.
 
+## An interrupt inside a `try`
+
+The first time a step reaches `ctx.interrupt`, the call does not return. It pauses the run by throwing a special value through the step. So a `catch` around the call gets that value too, and must throw it again. Otherwise the run does not pause.
+
+`isInterruptPause(error)` from `@noetaris/harness` tells that value apart from a real error:
+
+<Snippet file="examples/concepts/interrupts-and-replay/replay.ts" region="catch" title="replay.ts" />
+
+<Output file="examples/concepts/interrupts-and-replay/catch.out.txt" />
+
+The first run pauses, because the `catch` passed the pause on. After the resume, `ctx.interrupt` returns the answer, and the `catch` gets the real failure of `pay`. The value has the name `InterruptPause` too, so a test of `error.name` also works. A `catch` that throws again everything it does not handle needs no special case.
+
 ## Finding the open question
 
 | Where | What it has | Use it when |
@@ -121,7 +133,7 @@ A session that waits for an answer accepts nothing else. A new request cannot sk
 
 `agent.resume` takes resources as its fourth argument, like `agent.run`. Nothing of them is saved with the session, so the process that resumes passes its own:
 
-- **`runtime()` values.** Every `runtime()` slot of the harness needs a value again. A missing one throws `MissingRuntimeSlotError`. Both kinds of provider are explained in [Providers & ctx](../providers-and-ctx/).
+- **`runtime()` values.** Every `runtime()` slot of the harness needs a value again. A missing one does not compile, and throws `MissingRuntimeSlotError` in code without types. Both kinds of provider are explained in [Providers & ctx](../providers-and-ctx/).
 - **`signal`, `listeners` and `events`.** They work as in `agent.run`, for the resumed run.
 
 `handle.resume` needs none of this. It reuses what was given to the call that made the handle.

@@ -1,4 +1,5 @@
 // #region setup
+import { toErrorInfo } from '@noetaris/harness';
 import { MockOllama } from '@noetaris/harness-ollama';
 import { InMemorySessionStore } from '@noetaris/harness-store';
 import type { LLMResponse } from '@noetaris/harness-types';
@@ -54,11 +55,14 @@ test('a refund waits for a person, and nothing is mailed until the answer', asyn
 // #region failure
 test('a mail failure pauses the session, and a second try sends once', async () => {
   const { agent, sendMail, mails } = setup([text('question'), text('We open at nine.')]);
-  sendMail.mockRejectedValueOnce(new Error('mail server down'));
+  const outage = new Error('mail server down');
+  sendMail.mockRejectedValueOnce(outage);
   const input = { email: 'an@example.com', message: 'When do you open?' };
 
   const failed = await agent.run(input, { sessionId: 'ticket-3', requestId: 'r1' });
   expect(failed.signal).toBe('$error');
+  // The plain copy of the error that the run saved.
+  expect(failed.state.$error).toEqual(toErrorInfo(outage));
 
   const retried = await agent.run(input, { sessionId: 'ticket-3', requestId: 'r1' });
   expect(retried.signal).toBe('done');

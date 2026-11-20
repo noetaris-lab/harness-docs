@@ -46,6 +46,8 @@ Every class sets `name` to its class name.
 
 It passes through `JSON.stringify` unchanged, so it is the same in the outcome, in a stored run, and in a session loaded by another process. A session store saves the stack trace and the own fields with it.
 
+`toErrorInfo(error)`, also from `@noetaris/harness`, makes this copy from a thrown value. It is the function the harness uses, and it never throws. In a test, use it to build the `$error` for a step or route that reads it, or to compare an outcome with the error that the test made a step throw. [End-to-end tests](../../guides/testing/end-to-end-tests/#a-failure-and-a-retry) shows the second use.
+
 A session that an older version saved with a JSON store may still hold `$error: {}`. Rows are not rewritten.
 
 ## `@noetaris/harness`
@@ -59,10 +61,11 @@ Thrown by `.loop()`, by `createAgent`, or by `h.definition()`.
 | `MissingLoopError` | The harness has no loop. Call `.loop()` first. |
 | `MissingSlotError` | A `required()` slot has no value in the slots of `createAgent`. Has `key`. |
 | `RuntimeSlotInAgentError` | A `runtime()` slot was given to `createAgent`. It belongs in `agent.run`. Has `key`. |
+| `ReservedRuntimeSlotError` | A `runtime()` slot has the name of a reserved resources key, such as `signal` or `sessionId`. Such a harness does not compile with `createAgent` either. Has `key`. |
 | `UnknownSlotError` | A slot was given that the harness does not declare. Has `key`. |
 | `MissingStoreSlotError` | A store slot declared with `required()` is missing from `options.stores`. Has `key`. |
 | `UnexpectedStoreSlotError` | `options.stores` has a key that the harness did not declare as `required()`. Has `key`. |
-| `InvalidAgentOptionError` | `observer` is not an object, `onObserverError` is not a function, or `checkpoint` is not `'off'` or `'step'`. Has `key` and `value`. |
+| `InvalidAgentOptionError` | `instanceId` is not a non-empty string, `observer` is not an object, `onObserverError` is not a function, or `checkpoint` is not `'off'` or `'step'`. Has `key` and `value`. |
 | `InvalidClaimOptionsError` | `claimOptions.ttlMs` is not a finite number above 0. |
 | `LoopNotDefinedError` | `h.definition()` was called before `.loop()`. |
 | `LoopValidationError` | Thrown by `.loop()` when the loop breaks a rule of its structure. `violations` lists every broken rule. |
@@ -70,6 +73,8 @@ Thrown by `.loop()`, by `createAgent`, or by `h.definition()`.
 ### Starting a run
 
 Thrown by `agent.run`, `agent.resume` or `agent.debug`, before a handle is returned. `NoInterruptError` is the exception: its row says how it arrives.
+
+In TypeScript, the mistakes of the first three rows do not compile, because the resources are typed by the `runtime()` slots. The calls check them again, for code without types.
 
 | Error | When |
 |---|---|

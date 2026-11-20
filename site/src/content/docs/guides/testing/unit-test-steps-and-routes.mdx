@@ -75,6 +75,8 @@ A step that throws does not make `runStep` reject. The error is in the result:
 
 <Snippet file="examples/guides/testing/steps-and-routes.test.ts" region="error" title="triage.test.ts" />
 
+`result.error` is the thrown error itself. A run saves a plain copy of it in `state.$error`, as an [`ErrorInfo`](../../../reference/errors/#the-shape-of-stateerror). To test a step or a route that reads `$error`, build that copy with `toErrorInfo(error)` from `@noetaris/harness`, and put it in the `state` you pass. It is the function the harness uses, so the copy is the same as in a real run.
+
 `runStep` and `runRoute` throw only for a mistake in the test itself: a step that does not exist, or a step without the function you asked for.
 
 <Snippet file="examples/guides/testing/steps-and-routes.test.ts" region="mistakes" title="triage.test.ts" />

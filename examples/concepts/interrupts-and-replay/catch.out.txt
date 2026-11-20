@@ -1,0 +1,2 @@
+run:    signal $interrupt, status "new"
+resume: signal done, status "failed: the payment service is down"

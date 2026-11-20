@@ -117,4 +117,44 @@ export async function twoQuestions(): Promise<void> {
 }
 // #endregion two
 
+// #region catch
+import { isInterruptPause } from '@noetaris/harness';
+
+/** A payment service that is down. */
+const pay = async (): Promise<void> => {
+  throw new Error('the payment service is down');
+};
+
+/** A step that asks inside a `try`. The `catch` passes the pause on, and handles real failures. */
+export async function askInsideTry(): Promise<void> {
+  const harness = createHarness()({ status: field<string>({ default: () => 'new' }) })
+    .store({ session: new InMemorySessionStore() })
+    .loop((l) =>
+      l
+        .start()
+        .step('refund', {
+          run: async (_state, ctx) => {
+            try {
+              const approved = await ctx.interrupt('Refund 40?', 'approve');
+              if (approved) await pay();
+              return { status: approved ? 'refunded' : 'refused' };
+            } catch (error) {
+              if (isInterruptPause(error)) throw error; // the pause: always pass it on
+              return { status: `failed: ${(error as Error).message}` }; // a real failure of pay()
+            }
+          },
+          route: () => 'done',
+        })
+        .on('done')
+        .end(),
+    );
+  const agent = createAgent('refunds', harness, {});
+
+  const paused = await agent.run({}, { sessionId: 'ticket-9' });
+  console.log(`run:    signal ${paused.signal}, status "${paused.state.status}"`);
+  const done = await agent.resume(true, 'ticket-9', 'approve');
+  console.log(`resume: signal ${done.signal}, status "${done.state.status}"`);
+}
+// #endregion catch
+
 export const allEffects = effects;
