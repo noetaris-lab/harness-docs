@@ -22,7 +22,7 @@ The first command installs the harness and the shared types, `@noetaris/harness`
 
 <Snippet file="examples/guides/providers/openai/setup.ts" region="create" title="setup.ts" />
 
-`new OpenAI(model)` takes the name of an OpenAI model. The adapter uses OpenAI's Chat Completions API. The result implements `LLM`, the interface your steps use.
+`new OpenAI(model)` takes the name of an OpenAI model. The adapter uses OpenAI's Responses API, so a model that is not on that API does not work, for example `gpt-5-search-api`. The result implements `LLM`, the interface your steps use.
 
 ## Use it in an agent
 
@@ -47,13 +47,21 @@ The second argument of `new OpenAI` sets how the adapter calls the API:
 | Option | Meaning | Default |
 |---|---|---|
 | `apiKey` | The API key. | `OPENAI_API_KEY` |
-| `temperature` | Sampling temperature, from 0 to 2. | OpenAI's default |
-| `maxTokens` | The most tokens the model may write, reasoning tokens included. Sent as `max_completion_tokens`. | OpenAI's default |
-| `topP` | Top-p sampling. | OpenAI's default |
-| `seed` | A seed for more repeatable answers. | none |
+| `temperature` | Sampling temperature, from 0 to 2. Many reasoning models refuse it with a 400 error. | OpenAI's default |
+| `maxTokens` | The most tokens the model may write, reasoning tokens included. Sent as `max_output_tokens`. | OpenAI's default |
+| `topP` | Top-p sampling. Many reasoning models refuse it with a 400 error. | OpenAI's default |
+| `reasoningEffort` | How much a reasoning model thinks: `'none'`, `'minimal'`, `'low'`, `'medium'`, `'high'`, `'xhigh'` or `'max'`. Each model takes only some values, and models without reasoning refuse it. | the model's default |
 | `promptCacheKey` | A routing key for the prompt cache. | none |
 | `promptCacheRetention` | The longest time OpenAI may keep cached prompts: `'in_memory'` or `'24h'`. Models from gpt-5.5 on accept only `'24h'`. | OpenAI's default: `24h`, or `in_memory` for organizations with zero data retention |
 | `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. They may hold private data. | `false` |
+
+## Reasoning and tool calls
+
+The adapter always sends `store: false`, so OpenAI keeps no copy of the response. There is no option to change it.
+
+A reasoning model's reasoning comes back in an encrypted form. The part before a tool call is kept on that call, in `providerState`. Copy `response.toolCalls` into the assistant message as they are. The adapter then sends the reasoning back on the next call, and the model does not start to reason again from the beginning.
+
+Reasoning after the last tool call, or in a reply without tool calls, is not kept. `usage.reasoningTokens` is the part of `outputTokens` the model spent on reasoning.
 
 ## Prompt caching
 

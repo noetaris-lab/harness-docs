@@ -50,8 +50,24 @@ The second argument of `new Gemini` sets how the adapter calls the API:
 | `temperature` | Sampling temperature. | Google's default |
 | `maxTokens` | The most tokens the model may write in one call. | Google's default |
 | `topP`, `topK` | Top-p and top-k sampling. | Google's default |
-| `thinkingConfig` | For models that think first: `thinkingBudget`, the token budget for thinking. | Not sent. Google's default for the model applies, and some models think by default. |
+| `thinkingConfig` | For models that think first. See below. | Not sent. Google's default for the model applies, and some models think by default. |
 | `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. They may hold private data. | `false` |
+
+### Thinking
+
+`thinkingConfig` takes a budget or a level, not both, and `includeThoughts`. The adapter sends it as it is, so the API refuses a value the model does not take:
+
+| Field | Models |
+|---|---|
+| `thinkingBudget` | Gemini 2.5. Gemini 3 takes it too, and Gemini 4 maps it to the nearest level. |
+| `thinkingLevel` | Gemini 3 and later: `'minimal'`, `'low'`, `'medium'`, `'high'` or `'xhigh'`. Each model takes only some levels. |
+| `includeThoughts` | With `true`, Gemini returns a summary of its thinking as `reasoning`. By default there is no summary. |
+
+`usage.outputTokens` includes the thinking tokens. `usage.reasoningTokens` is the thinking part of it, when Gemini reports it.
+
+Gemini 3 and later send a thought signature with each function call, and the next request must carry it back. The adapter keeps it on the tool call, in `providerState`. Copy `response.toolCalls` into the assistant message as they are.
+
+When the first tool call of a turn has no signature, for example in a history from another provider, the adapter sends Google's placeholder value. The request works, but the model loses its earlier thinking.
 
 ## Prompt caching
 

@@ -47,19 +47,31 @@ The second argument of `new Claude` sets how the adapter calls the API:
 | Option | Meaning | Default |
 |---|---|---|
 | `apiKey` | The API key. | `ANTHROPIC_API_KEY` |
-| `temperature` | Sampling temperature, from 0 to 1. | Anthropic's default |
-| `maxTokens` | The most tokens the model may write in one call. | `4096` |
-| `topP` | Top-p sampling. | Anthropic's default |
-| `thinking` | Extended thinking, with a token budget. | off |
+| `temperature` | Sampling temperature, from 0 to 1. Opus 4.7 and later and every Claude 5 model refuse it with a 400 error. | Anthropic's default |
+| `maxTokens` | The most tokens the model may write in one call. Thinking tokens count toward it. | `16384` |
+| `topP` | Top-p sampling. Refused by the same models as `temperature`. | Anthropic's default |
+| `thinking` | How the model thinks. See below. | the model's default |
+| `effort` | How much effort the model spends: `'low'`, `'medium'`, `'high'`, `'xhigh'` or `'max'`. Not every model takes every level. | Anthropic's default |
 | `autoCache` | Marks every request for caching up to its last block. | `false` |
 | `cacheTtl` | How long cache entries live: `points` for `cachePoint` marks, `auto` for `autoCache`. Each is `'5m'` or `'1h'`. | `'5m'` for both |
 | `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. They may hold private data. | `false` |
 
-### Extended thinking
+### Thinking
 
-With `thinking`, a model that supports it reasons before it answers. `budgetTokens` is how many tokens it may use to think. The budget counts toward `maxTokens`, so set `maxTokens` higher than the budget:
+With `thinking`, a model can reason before it answers. The adapter sends the value as it is. Each model takes only some types, and a type it does not take gives a 400 error:
+
+| `thinking` | Models |
+|---|---|
+| `{ type: 'enabled', budgetTokens }` | Claude 4.5, and Claude 4.6 (deprecated there). `budgetTokens` counts toward `maxTokens`. |
+| `{ type: 'adaptive', display? }` | Claude 4.6 and later. The model decides when and how much to think. `display` is `'summarized'` or `'omitted'`. |
+| `{ type: 'disabled' }` | Claude 4.5 to Opus 4.8, Opus 5, Sonnet 5, Haiku 5.5 |
+| `{ type: 'between_tools' }` | Sonnet 5.5 only. No thinking before the first answer. |
 
 <Snippet file="examples/guides/providers/anthropic/setup.ts" region="thinking" title="setup.ts" />
+
+The thinking text comes back as `reasoning`, apart from `text`. With `display: 'omitted'` there is none. Anthropic counts thinking inside `outputTokens` and reports no separate count, so `usage.reasoningTokens` is never set.
+
+In a tool loop, the thinking before a tool call is kept on that call, in `providerState`. Copy `response.toolCalls` into the assistant message as they are. The adapter then sends the thinking back on the next call, so the model keeps its reasoning. Thinking after the last tool call is not kept.
 
 ## Prompt caching
 
