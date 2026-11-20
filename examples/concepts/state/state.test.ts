@@ -8,8 +8,8 @@ test('updates and turn inputs are merged field by field', async () => {
 
   expect(output).toBe(
     [
-      'after turn 1: {"notes":["from the input","first ran","second saw 2 note"],"highest":5,"status":"done","owner":"ana"}',
-      'after turn 2: {"notes":["from the input","first ran","second saw 2 note","second turn","first ran","second saw 5 note"],"highest":9,"status":"done","owner":"ana"}',
+      'after turn 1: {"notes":["session opened","from the input","first ran","second saw 3 note"],"highest":5,"status":"done","owner":"ana"}',
+      'after turn 2: {"notes":["session opened","from the input","first ran","second saw 3 note","second turn","first ran","second saw 6 note"],"highest":9,"status":"done","owner":"ana"}',
       '',
     ].join('\n'),
   );

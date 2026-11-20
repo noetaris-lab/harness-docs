@@ -4,7 +4,7 @@ import { InMemorySessionStore } from '@noetaris/harness-store';
 
 const harness = createHarness()({
   // A reducer: an update is merged into the value. Here it is appended.
-  notes: field<string[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }),
+  notes: field<string[]>({ default: () => ['session opened'], reduce: (all, more) => [...all, ...more] }),
   // A reducer can be any merge rule. This one keeps the larger number.
   highest: field<number>({ default: () => 0, reduce: (current, update) => Math.max(current, update) }),
   // No reducer: an update replaces the value.
@@ -44,7 +44,7 @@ export async function main(): Promise<void> {
   const show = (label: string, state: Record<string, unknown>) =>
     console.log(`${label}: ${JSON.stringify({ notes: state.notes, highest: state.highest, status: state.status, owner: state.owner })}`);
 
-  // Turn 1 starts the session: a field in the input takes the input value, the others their default.
+  // Turn 1 starts the session from the defaults. The input is merged into them through the reducers.
   const first = await agent.run({ notes: ['from the input'], owner: 'ana' }, { sessionId: 's1' });
   show('after turn 1', first.state);
 
