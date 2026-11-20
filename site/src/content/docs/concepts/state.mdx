@@ -39,7 +39,7 @@ A field can have two functions:
 
 | Function | When it is called | If it is missing |
 |---|---|---|
-| `default()` | When a session starts and the input has no value for the field | The field is `undefined` until something sets it. |
+| `default()` | When a session starts, or a run has no session store. A field with a reducer merges the input into it. | The field is `undefined` until something sets it. |
 | `reduce(current, update)` | Each time an update has the field | The update replaces the value. |
 
 `default` is a function, not a value, so each session gets its own array or object.
@@ -68,13 +68,13 @@ A reducer also means that no update can take anything away. If the caller must b
 
 ## The input of a run is an update too
 
-The first argument of `agent.run` is an update as well. On every turn after the first, it is merged with the same rule. The harness in this sample has a session store, so turn 2 can continue turn 1.
+The first argument of `agent.run` is an update as well, and it is merged with the same rule. The harness in this sample has a session store, so turn 2 can continue turn 1.
 
 <Snippet file="examples/concepts/state/fields.ts" region="run" title="fields.ts" />
 
 <Output file="examples/concepts/state/fields.out.txt" />
 
-In turn 1 there is no saved state. A field that is in the input takes the input value as it is, and its reducer is not called. Every other field starts with its default.
+In turn 1 there is no saved state, so the run starts from the defaults. A field with a reducer merges the input into its default: the notes start with `'session opened'`, and `'from the input'` is appended. A field without a reducer, or without a default, takes the input value as it is. Without a session store, every run starts this way.
 
 In turn 2 the session exists. The run starts from the saved state, and the input is merged into it like a step update, through the reducers: `'second turn'` is appended to the notes, and `9` wins against the saved `5`. Then the loop runs again from its first step.
 

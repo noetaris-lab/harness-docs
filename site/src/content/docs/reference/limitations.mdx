@@ -66,29 +66,25 @@ The Anthropic, OpenAI and Gemini adapters keep the model's reasoning before a to
 
 **Today:** copy `response.toolCalls` into the conversation as they are, and keep them that way in the session state.
 
+### A stopped run needs a session store to continue
+
+A run that was stopped is saved as paused, and the next `agent.run` on its session continues it. Without a session store there is nothing to continue from. The state of the stopped run is in its outcome only, and a new `agent.run` starts at the first step. A store is how a run continues, so this is by design.
+
+One case works without a store: a `handle.resume` that is stopped before its first step. It settles with `signal: '$interrupt'`, and `resume` works on it again. See [Cancellation](../../concepts/cancellation/#stopping-a-resumed-run).
+
+**Today:** use a session store when your runs can be stopped. The in-memory store is enough for one process.
+
 ### The CLI
 
 `harness debug` runs the agent inside the CLI's process. It cannot attach to an agent that runs in a server. Its output is plain text.
 
 ## Current limits
 
-### A stopped run needs a session store to continue
-
-A run that was stopped is saved as paused, and the next `agent.run` on its session continues it. Without a session store there is nothing to continue from. The state of the stopped run is in its outcome only, and a new `agent.run` starts at the first step.
-
-**Today:** use a session store when your runs can be stopped. The in-memory store is enough for one process.
-
 ### Resources are not typed
 
 The input of `agent.run` and the state of an outcome have the types of your state schema. The resources of `agent.run`, `agent.resume` and `agent.debug` do not: they are a plain object. A missing `runtime()` value, an unknown key or a wrong reserved value is found when the call is made, not when the code is compiled.
 
 **Today:** wrap the call in a small function of your own that has the types you want. The call throws before the run starts, so a test that makes the call once finds the mistake.
-
-### The first input replaces the default of a reducer field
-
-On the first run of a session, a field that is in the input takes the input value as it is. Its reducer is not called, and its `default` is not used. On every later run, the input is merged into the stored value with the reducer. So a default that holds a first entry, such as a system message, is dropped by the first input.
-
-**Today:** do not put entries into the `default` of a field that the caller also sends. Add them in the first step, or keep them in a field of their own.
 
 ### A step longer than the claim TTL loses the claim
 
@@ -104,25 +100,11 @@ The harness also keeps these updates in memory until the join. A branch that wri
 
 **Today:** return plain data from branch steps. Keep long loops outside a branch, or write the field once at the end of the branch.
 
-### A fork branch that ignores `ctx.signal` runs on
-
-When one branch of a fork fails, the harness aborts the `ctx.signal` of the other branches and waits for them. A branch whose steps do not pass `ctx.signal` to their calls runs to its end, later steps included. What it wrote is dropped, but its side effects happened.
-
-**Today:** pass `ctx.signal` to model calls and to `fetch` in every branch step.
-
 ### Errors are saved with their stack trace
 
 `state.$error` holds a plain copy of the error: its name, message, stack trace and own fields. A session store saves all of it, in every stored run and checkpoint. An error object that carries a request, with headers or a token, puts them into the store.
 
 **Today:** keep secrets off error objects, or catch such an error in the step and throw a smaller one. Remove `stack` before you send a state to a client.
-
-### MCP tools
-
-- `rediscover: 'per-session'` does nothing by itself. The option only marks a client. The tools are listed again when your code calls `manager.bindObserver({})`, for example from an observer's `onRunStart`.
-- A `prefix` and a server's own tool names are passed to the model provider as they are. A name with a dot, a space or a slash is refused by Anthropic and OpenAI. A tool name without a prefix is not shortened when it is longer than 64 characters.
-- The prefixed names (`server__tool`) were not checked against the live services of Anthropic, OpenAI or Gemini. The name rule comes from the providers' documentation.
-
-**Today:** choose prefixes of letters, digits, `_` and `-`. See [Connect MCP servers](../../guides/tools/mcp-servers/).
 
 ## Not there
 

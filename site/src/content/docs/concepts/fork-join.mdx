@@ -78,7 +78,7 @@ A fork fails fast. When a step in one branch throws and nothing in that branch h
 
 - **The fork fails with the error of the branch that ended failed first.** The order of the branches in the definition does not decide it.
 - **A branch that the abort cut is stopped, not failed.** Its own error step does not run, and `events.onError` is not called for it.
-- **A branch that ignores `ctx.signal` runs on to its end,** later steps included. The fork waits for it and drops what it wrote.
+- **A branch that ignores `ctx.signal` ends the step it is in,** then stops at its next step boundary. Its `onRunEnd` has `$stopped`. The fork waits for it and drops what it wrote.
 - **A failed fork is not saved branch by branch.** When the run continues, the whole fork starts again.
 
 ### …the run is stopped

@@ -116,7 +116,7 @@ A run that makes progress keeps its claim. Before every step except the first, t
 
 So the TTL does not have to cover the whole run. **It has to cover each single step.** A turn of four model calls of 10 seconds each is safe with the default TTL of 30 seconds. For the first step, the time counts from the claim, so loading the session is inside it.
 
-The harness also checks the claim's time itself, before each step. When the time has passed, it ends the run with `LeaseExpiredError` and saves nothing, even when no other process wanted the session. That is what happens after a single step that is longer than the TTL.
+The harness also checks the claim's time itself, before each step and once more before the final save. When the time has passed, it ends the run with `LeaseExpiredError` and saves nothing, even when no other process wanted the session and the store would take the save. That is what happens after a single step that is longer than the TTL, the last step included.
 
 Such a step needs `ctx.keepAlive`:
 

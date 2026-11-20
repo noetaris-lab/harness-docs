@@ -109,7 +109,7 @@ With a session store, a stopped run is saved as paused. Nothing is lost:
 A step that was cut runs again from its first line when the run continues. Its update was never applied, so the state is as it was before the step. What the step did before the cut happens twice, so keep such steps safe to repeat.
 
 :::caution[Without a session store]
-A stopped run can only continue from a session store. Without one, its state is in the outcome only, and the next `agent.run` starts from the first step.
+A stopped run can only continue from a session store. Without one, its state is in the outcome only, and the next `agent.run` starts from the first step. This is by design: the store is how a run continues, and the in-memory store is enough. [Stopping a resumed run](#stopping-a-resumed-run) has one exception.
 :::
 
 ## Stopping a resumed run
@@ -121,7 +121,9 @@ A run that answers an interrupt can be stopped too, in the same two ways.
 
 The signal is not saved with the session. A process that calls `agent.resume` follows only the signal you pass to that call.
 
-If a resumed run is stopped, the answer it was given is kept in the saved state. The step that asked gets it when the next `agent.run` executes it. Do not answer again.
+With a session store, a resumed run that is stopped keeps the answer it was given in the saved state. The step that asked gets it when the next `agent.run` executes it. Do not answer again.
+
+Without a session store, one case can be continued: a `handle.resume` that is stopped before its first step. This happens, for example, when its `signal` was already aborted. The resumed run has used nothing, so it settles with `signal: '$interrupt'` and the state it resumed, and the answer is not kept. Call `resume` again, on that handle or on the one before it.
 
 ## Why it works this way
 
