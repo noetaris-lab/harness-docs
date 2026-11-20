@@ -54,6 +54,18 @@ They have no claims. Two processes on the same session are not kept apart.
 
 **Today:** use them with one process.
 
+### OpenAI models outside the Responses API
+
+The OpenAI adapter uses OpenAI's Responses API. A model that is not on that API, such as `gpt-5-search-api`, does not work with it.
+
+**Today:** pick a model that the Responses API serves.
+
+### Reasoning is kept only on tool calls
+
+The Anthropic, OpenAI and Gemini adapters keep the model's reasoning before a tool call on that call, in `providerState`. Reasoning after the last tool call, or in a reply without tool calls, is not sent back. A tool call rebuilt from `id`, `name` and `input` loses its `providerState`, and the model loses its earlier reasoning.
+
+**Today:** copy `response.toolCalls` into the conversation as they are, and keep them that way in the session state.
+
 ### The CLI
 
 `harness debug` runs the agent inside the CLI's process. It cannot attach to an agent that runs in a server. Its output is plain text.
