@@ -30,21 +30,30 @@ export async function callSubAgent(
       return (await store.load(agent.id, sessionId))!.finalState;
     }
 
-    // It waits for an answer. Ask through the caller: the first time this pauses the caller,
-    // after the caller is resumed it returns the answer.
-    if (status.phase === 'paused' && status.pendingInterrupts.length > 0) {
-      const pending = status.pendingInterrupts[0]!;
-      const answer = await ctx.interrupt(pending.prompt, `${sessionId}:${pending.interruptId}`);
-      await agent.resume(answer, sessionId, pending.interruptId, { parentRunId: ctx.runId });
-      continue;
+    // An earlier call has not settled yet, for example when the caller was stopped and
+    // resumed at once. `run` and `resume` would throw `SessionInFlightError` now.
+    if (status.phase === 'in-flight') {
+      throw new Error(`sub agent session ${sessionId} is still running`);
     }
 
-    // Not started yet, or stopped half-way: run it.
-    const outcome = await agent.run(status.phase === 'fresh' ? input : {}, {
-      sessionId,
-      parentRunId: ctx.runId,
-      signal: ctx.signal,
-    });
+    let outcome;
+    if (status.phase === 'paused' && status.pendingInterrupts.length > 0) {
+      // It waits for an answer. Ask through the caller: the first time this pauses the caller,
+      // after the caller is resumed it returns the answer.
+      const pending = status.pendingInterrupts[0]!;
+      const answer = await ctx.interrupt(pending.prompt, `${sessionId}:${pending.interruptId}`);
+      outcome = await agent.resume(answer, sessionId, pending.interruptId, {
+        parentRunId: ctx.runId,
+        signal: ctx.signal,
+      });
+    } else {
+      // Not started yet, or stopped half-way: run it.
+      outcome = await agent.run(status.phase === 'fresh' ? input : {}, {
+        sessionId,
+        parentRunId: ctx.runId,
+        signal: ctx.signal,
+      });
+    }
     if (outcome.signal === '$error') throw outcome.state.$error;
     if (outcome.signal === null) throw new Error(`sub agent ${agent.id} was stopped`);
   }
