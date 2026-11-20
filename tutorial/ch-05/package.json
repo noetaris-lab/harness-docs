@@ -8,13 +8,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@noetaris/harness": "^0.16.0",
+    "@noetaris/harness": "^0.16.1",
     "@noetaris/harness-anthropic": "^0.13.0",
     "@noetaris/harness-google": "^0.15.0",
     "@noetaris/harness-ollama": "^0.13.0",
-    "@noetaris/harness-openai": "^0.14.0",
+    "@noetaris/harness-openai": "^0.14.1",
     "@noetaris/harness-openai-models": "^0.2.2",
-    "@noetaris/harness-store": "^0.6.1",
+    "@noetaris/harness-store": "^0.6.2",
     "@noetaris/harness-types": "^0.12.0"
   },
   "devDependencies": {
