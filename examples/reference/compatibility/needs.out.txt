@@ -2,22 +2,22 @@
   needs next to it: -
   brings along:     -
 @noetaris/harness-anthropic
-  needs next to it: @noetaris/harness >=0.7.0, @noetaris/harness-types >=0.10.0
+  needs next to it: @noetaris/harness >=0.7.0, @noetaris/harness-types >=0.12.0
   brings along:     @anthropic-ai/sdk ^0.96.0
 @noetaris/harness-cli
   needs next to it: @noetaris/harness >=0.13.0, @noetaris/harness-recorder >=0.1.1
   brings along:     tsx ^4.23.15
 @noetaris/harness-google
-  needs next to it: @noetaris/harness >=0.7.0, @noetaris/harness-types >=0.10.0
+  needs next to it: @noetaris/harness >=0.7.0, @noetaris/harness-types >=0.12.0
   brings along:     @google/genai ^2.7.0
 @noetaris/harness-mcp
   needs next to it: -
   brings along:     @modelcontextprotocol/sdk ^1.29.0
 @noetaris/harness-ollama
-  needs next to it: @noetaris/harness >=0.7.0, @noetaris/harness-types >=0.10.0
+  needs next to it: @noetaris/harness >=0.7.0, @noetaris/harness-types >=0.11.0
   brings along:     -
 @noetaris/harness-openai
-  needs next to it: @noetaris/harness >=0.7.0, @noetaris/harness-openai-models >=0.2.0, @noetaris/harness-types >=0.10.0
+  needs next to it: @noetaris/harness >=0.7.0, @noetaris/harness-openai-models >=0.2.2, @noetaris/harness-types >=0.12.0
   brings along:     openai ^7.32.0
 @noetaris/harness-openai-models
   needs next to it: -
