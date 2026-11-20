@@ -32,6 +32,16 @@ The store does not own the pool. You create it, with the settings your applicati
 
 The store adds no listener to the pool, so add your own `error` listener, as the sample does. The pool reports there when an idle connection drops.
 
+The store sets no timeout of its own. A connection can be half dead: the server or the network is gone, but the socket is not closed. A call on it then waits until the operating system gives up, which can take many minutes. So the sample sets three timeouts on the pool:
+
+| Option | Checked by | Effect |
+|---|---|---|
+| `query_timeout` | `pg`, in your process | A call whose answer does not come in time rejects. This also covers a half-dead connection. |
+| `statement_timeout` | the server | A statement that runs, or waits on a lock, too long is ended. |
+| `idle_in_transaction_session_timeout` | the server | A session left idle inside a transaction is ended, and its locks are freed. |
+
+The two server settings free the locks of a stuck or vanished client, so the saves of other workers do not wait behind it. Pick values well above your slowest normal call.
+
 Give the store to the harness as usual, with `.store({ session: store })`.
 
 ## Create the tables
@@ -42,8 +52,8 @@ Give the store to the harness as usual, with `.store({ session: store })`.
 
 Call it at every start, from every worker. Workers that start at the same moment do not disturb each other: `migrate()` runs in one transaction under a database lock, so the calls run one after the other. On a database that is already migrated, it only reads and locks no table.
 
-:::note[If you set timeouts on the pool]
-`migrate()` does not change `statement_timeout` or `lock_timeout`. With one of them set, a call that waits for another worker can fail with the PostgreSQL error `57014` or `55P03`. Nothing is half done then. Call `migrate()` again.
+:::note[Timeouts and `migrate()`]
+`migrate()` does not change `statement_timeout` or `lock_timeout`. With one of them set, as in the sample, a call that waits for another worker can fail with the PostgreSQL error `57014` or `55P03`. Nothing is half done then. Call `migrate()` again.
 :::
 
 ## What is stored
@@ -61,6 +71,12 @@ Rows are never removed by the store. A long session, or one that saves a checkpo
 
 The state is saved as JSON. Keep it plain data, and keep large values such as images out of it.
 
+## Transactions and lost connections
+
+The store opens its transactions, in `save()` and `migrate()`, with `BEGIN ISOLATION LEVEL READ COMMITTED`. This holds even when the database, the role or the connection has REPEATABLE READ or SERIALIZABLE as its default. `save()` needs it: after a lost race for one version, it reads the version that the winner stored. Under a stricter level, the loser would get the database error `40001` instead of `ConcurrentModificationError`.
+
+When the connection drops during a `save()`, the call rejects with the connection error. Nothing was written, unless the connection dropped while the `COMMIT` was on its way: then `load()` tells whether the run is stored. Rarely, a `save()` that would fail with `LeaseLostError` or `ConcurrentModificationError` rejects with the connection error instead. Nothing was written then either, and a retry gives the right error.
+
 ## Several workers
 
 With this store, a run claims its session before it starts. A second worker that asks for the same session is told that it is busy:
@@ -68,6 +84,8 @@ With this store, a run claims its session before it starts. A second worker that
 <Snippet file="examples/guides/persistence/postgres/store.ts" region="agent" title="store.ts" />
 
 The fourth argument of `createAgent` holds the agent options. `instanceId` is a name for this process, for example the host name. The harness writes it into every run that the process saves, and the store writes it into every claim.
+
+The store also checks `instanceId` when your own code calls `claim()`. A value that is not a non-empty string rejects with a `TypeError`, before any query. The harness never passes such a value: `createAgent` already refuses it.
 
 The demo lets two such workers meet on one session:
 
@@ -88,6 +106,7 @@ You wrote no code for this. A claim lives 30 seconds by default, or the value of
 
 - Call `migrate()` at the start of every worker, or once per deployment. Both are safe.
 - Add an `error` listener to the pool.
+- Set timeouts on the pool: `query_timeout`, `statement_timeout` and `idle_in_transaction_session_timeout`.
 - Size the pool for your workers: each run uses a connection for short moments, at its start, at each save and at its end.
 - Give each worker an `instanceId`, so stored runs and claims say whose they are.
 - Answer `SessionBusyError` with "try again later", after `retryAfter` milliseconds, and give requests a `requestId` so that a repeat is safe.

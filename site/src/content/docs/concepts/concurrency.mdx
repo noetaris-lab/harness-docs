@@ -71,7 +71,7 @@ With the PostgreSQL and Redis stores, the `SessionBusyError` also says how long 
 
 A claim has a lifetime, the claim TTL. It exists because processes die. A dead process cannot give its claim back, so the claim must end by itself.
 
-The TTL is chosen in this order: `claimOptions` of the call, `claimOptions` of the agent, the environment variable `HARNESS_CLAIM_TTL_MS`, and 30 seconds if none is set.
+The TTL is chosen in this order: `claimOptions` of the call, `claimOptions` of the agent, the environment variable `HARNESS_CLAIM_TTL_MS`, and 30 seconds if none is set. A value of `HARNESS_CLAIM_TTL_MS` that is not a number of milliseconds above 0 is not used. The process then gets one warning, the first time.
 
 | A short TTL | A long TTL |
 |---|---|
@@ -123,7 +123,7 @@ Such a step needs `ctx.keepAlive`:
 | Call | Effect |
 |---|---|
 | `await ctx.keepAlive()` | Extends the claim once, now. |
-| `const stop = ctx.keepAlive({ every: ms })` | Extends it every `ms` milliseconds until you call `stop()`. Call `stop` in a `finally` block. |
+| `const stop = ctx.keepAlive({ every: ms })` | Extends it every `ms` milliseconds until you call `stop()`. Call `stop` in a `finally` block. Its type is `KeepAliveStop`. |
 
 The step of the sample does this when `keepAlive` is set. This is the second run of the function above:
 
@@ -132,6 +132,8 @@ The step of the sample does this when `keepAlive` is set. This is the second run
 A's step ran three times longer than its claim's lifetime, and B was still refused.
 
 Model calls are the usual long step. Choose an interval well below the TTL.
+
+A [debug session](../../guides/debugging/debug-sessions/) holds a run at a stop for as long as you like. While it holds the run, it extends the claim by itself, every third of the TTL.
 
 A store may have claims and no way to extend them: `claim` without `extendClaim`. With such a store, nothing here applies, and the TTL must cover the whole run. The PostgreSQL and Redis stores can extend.
 

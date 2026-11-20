@@ -3,7 +3,7 @@ title: Store schemas
 description: How each session store lays out its data - the stored run, the files of the local file store, the tables of the PostgreSQL store, and the keys of the Redis store.
 ---
 
-This page shows where each store puts its data, so that you can back it up, look into it, and clean it. The layouts belong to the store packages. They hold for `@noetaris/harness-store` 0.6, `@noetaris/harness-store-postgres` 0.4 and `@noetaris/harness-store-redis` 0.2, and can change with a new version.
+This page shows where each store puts its data, so that you can back it up, look into it, and clean it. The layouts belong to the store packages. They hold for `@noetaris/harness-store` 0.6, `@noetaris/harness-store-postgres` 0.6 and `@noetaris/harness-store-redis` 0.4, and can change with a new version.
 
 Read the data as you like. Write it only through the store.
 
@@ -82,6 +82,8 @@ The table names are fixed. To keep several environments apart, use a schema or a
 To delete old sessions, delete their rows from `session_runs`. Delete whole sessions, not single versions.
 
 `migrate()` is safe when several instances call it at the same moment. It runs in one transaction, under the advisory lock `pg_advisory_xact_lock(4540306354163545750)`. Do not use that key for a lock of your own. On a database that is already migrated it only reads the catalog, and takes no table lock.
+
+The store opens its transactions, in `save()` and `migrate()`, at the isolation level READ COMMITTED. This holds when the database, the role or the connection has a stricter default.
 
 ## Redis
 

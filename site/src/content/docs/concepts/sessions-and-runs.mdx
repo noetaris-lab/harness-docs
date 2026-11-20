@@ -55,7 +55,7 @@ The sample uses the store in memory, from `@noetaris/harness-store`:
 | `fresh` | The store has nothing for this id. | nothing | `run` starts the session. |
 | `completed` | The last run reached an end of the loop. | `signal` | `run` starts a new turn. |
 | `paused` | The last run stopped in the middle. | `step`, `signal`, `pendingInterrupts` | With open interrupts: `resume` with an answer. Without: `run` continues it. |
-| `running` | The last save is a checkpoint, and the run has not ended since. | `step`, `instanceId`, `checkpointedAt` | Nothing, if its process is alive. `run` continues it if the process died. |
+| `running` | The last save is a checkpoint, and no later run was saved. | `step`, `instanceId`, `checkpointedAt` | Nothing, if its process is alive. `run` continues it if the process died. |
 
 ```mermaid
 flowchart TD
@@ -87,7 +87,7 @@ With `checkpoint: 'step'`, the session is saved after every step, and a run in p
 
 The worker itself says `in-flight`. The other instance says `running`: `step` is the step that runs next, or is running now, and `instanceId` is the process that saved the checkpoint.
 
-`in-flight` tells you that the run is alive, because it is in this process. `running` cannot tell you that: the run is still going in another instance, or that instance died. Without a session store, the only answers are `in-flight` and `fresh`.
+`in-flight` tells you that the run is alive, because it is in this process. `running` cannot tell you that: the run is still going in another instance, that instance died, or the run's final save failed. Without a session store, the only answers are `in-flight` and `fresh`.
 
 ## History
 

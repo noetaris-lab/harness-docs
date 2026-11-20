@@ -47,7 +47,7 @@ A wrong value makes the call throw `InvalidRunResourceError`, before the session
 - `checkpoint` must be `'off'` or `'step'`.
 - `claimOptions` must be an object with a `ttlMs` that is a finite number above 0. Leave the key out to get the default.
 
-The claim lifetime is resolved in this order: the run's `claimOptions`, the agent's `claimOptions`, the environment variable `HARNESS_CLAIM_TTL_MS`, then 30 000 ms.
+The claim lifetime is resolved in this order: the run's `claimOptions`, the agent's `claimOptions`, the environment variable `HARNESS_CLAIM_TTL_MS`, then 30 000 ms. A variable that is set but is not a number above 0 is not used, and the process gets one warning.
 
 The resources are read once, when the call is made. A callback that you add to the `listeners` or `events` object later is not called.
 
@@ -151,11 +151,13 @@ The second argument of a step's `run` function. It has your slots and the framew
 | `ctx.emit(name, payload?)` | `void` | Sends an event to the run's `listeners` and to the observer's `onEvent`. Never throws into the step. |
 | `ctx.within(type, payload, fn)` | `Promise<T>` | Runs `fn` inside the observer's scope for an event the step already emitted. Returns the result of `fn`. `runTool` calls it for you. |
 | `ctx.keepAlive()` | `Promise<void>` | Extends the session's claim once. |
-| `ctx.keepAlive({ every })` | `() => void` | Extends the claim every `every` milliseconds. Returns the function that stops it. Call that in `finally`. |
+| `ctx.keepAlive({ every })` | `KeepAliveStop` | Extends the claim every `every` milliseconds. Returns the function that stops it, a `() => void`. Call that in `finally`. |
 
 A `route` function gets no `ctx`. It gets only the state.
 
 Without a session store, or with a store without claims, `ctx.keepAlive` does nothing.
+
+`KeepAliveStop` is exported by `@noetaris/harness`. `StopFn` is an older name of the same type. It still works, but it is deprecated.
 
 ## Related pages
 

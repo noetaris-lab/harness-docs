@@ -9,7 +9,7 @@ The packages read very few environment variables. Most settings are options in c
 
 | Variable | Read by | Meaning | Default | A wrong value |
 |---|---|---|---|---|
-| `HARNESS_CLAIM_TTL_MS` | `@noetaris/harness` | The lifetime of a session claim in milliseconds, when neither the run nor the agent sets `claimOptions`. Read on every run. | `30000` | is ignored: the default applies |
+| `HARNESS_CLAIM_TTL_MS` | `@noetaris/harness` | The lifetime of a session claim in milliseconds, when neither the run nor the agent sets `claimOptions`. Read on every run. | `30000` | is ignored: the default applies. The first time, the process gets a warning (`process.emitWarning`). |
 | `HARNESS_RECORDER_MAX_BUFFERED` | `@noetaris/harness-recorder` | The most records the recorder holds in memory at once, when the `maxBuffered` option is not set. | `10000` | is ignored: the default applies |
 | `GEMINI_API_KEY` | `@noetaris/harness-google` | The API key, when the `apiKey` option is not set. | none | the provider refuses the request |
 

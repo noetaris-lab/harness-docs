@@ -55,7 +55,7 @@ The harness renews the claim at every step boundary, with or without checkpoints
 
 `keepAliveMs` is a number of the sample, 10 000 by default.
 
-`ctx.keepAlive({ every })` is on the step's `ctx`. `every` is in milliseconds, and the call returns a function that stops the renewal. Stop it in a `finally` block when the step's work is over. Choose an interval well below the TTL, for example a third of it.
+`ctx.keepAlive({ every })` is on the step's `ctx`. `every` is in milliseconds, and the call returns a function that stops the renewal, of type `KeepAliveStop`. Stop it in a `finally` block when the step's work is over. Choose an interval well below the TTL, for example a third of it.
 
 A step that loses its claim is not stopped in the middle. Its run ends at the next step boundary with `LeaseExpiredError`, and saves nothing. What the step did outside the store stays done, so keep long steps alive.
 

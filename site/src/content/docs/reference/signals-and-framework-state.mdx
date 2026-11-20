@@ -60,7 +60,7 @@ Three keys are always in the state. Only the harness writes them. A step can rea
 |---|---|---|
 | `in-flight` | `step`, always `null` | This agent instance is running the session now. The answer comes from the agent's memory, and the store is not read. |
 | `fresh` | | The store has nothing for the session. |
-| `running` | `step`, `checkpointedAt`, `instanceId` (when the agent has one) | The newest record is a checkpoint. A run is working in another instance, or its process died. Only with `checkpoint: 'step'`. |
+| `running` | `step`, `checkpointedAt`, `instanceId` (when the agent has one) | The newest record is a checkpoint. A run is working in another instance, its process died, or its final save failed. Only with `checkpoint: 'step'`. |
 | `paused` | `step`, `signal`, `pendingInterrupts` | The last run did not reach an end: a question, an error, or a stop. |
 | `completed` | `signal` | The last run reached an end of the loop. |
 
@@ -71,6 +71,7 @@ A stored run has the phases `running`, `paused` and `completed`. `fresh` is the 
 `in-flight` is per agent instance:
 
 - It is the answer from the moment `run`, `resume` or `handle.resume` returns its handle until that handle settles. For the step that is running, read `handle.currentStep`.
+- After the handle settles, the answer is the stored phase again. With checkpoints on, a run whose final save failed leaves its last checkpoint in the store, so this agent then says `running` too.
 - Another process, and a second agent created in the same process, read the store. For a session that this agent runs, they get the phase from before the run, or `running` once the run has saved a checkpoint.
 - A session held by `agent.debug` is `in-flight` while its run is held at a stop or executing.
 

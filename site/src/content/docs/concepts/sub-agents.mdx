@@ -71,6 +71,8 @@ All three are in one function. `CallerCtx` is a small interface of your own: the
 
 The loop inside the function reads the status, acts, and reads the status again. It handles a sub agent that asks several questions, one after the other.
 
+The status can also be `in-flight`: an earlier call in this process has not settled yet. This can happen when the caller was stopped and then resumed at once. `agent.run` and `agent.resume` would throw `SessionInFlightError` then, so the function fails the step with its own error. Every other phase goes to `agent.run`, which starts the sub agent or continues it.
+
 ## In a step
 
 Both agents of the sample share one session store. The list `log` notes what ran:

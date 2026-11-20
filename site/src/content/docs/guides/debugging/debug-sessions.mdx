@@ -111,7 +111,7 @@ At a question, `stop()` leaves the question open and saved. You can answer it la
 
 - **One command at a time.** A second command while one runs is refused with `DebugCommandError`.
 - **The session is locked.** While it is debugged, `run`, `resume` and `debug` on the same session throw `SessionInDebugError` in this process.
-- **Other processes are kept out only by claims.** With a store that has claims, the debug session keeps its claim alive while it is held. Without claims, another process can start the same session.
+- **Other processes are kept out only by claims.** With a store that has claims, the debug session keeps its claim alive while it is held: it extends the claim every third of the claim TTL. Without claims, another process can start the same session.
 - **Debugging copies the state.** Before every step, the whole state is copied. Debug with small states, and not in production traffic.
 - **Effects are real.** A step that sends a mail sends it in a debug session too.
 

@@ -135,6 +135,8 @@ The framework recognises these by `name`. A store of your own must throw errors 
 
 "store" is `@noetaris/harness-store`, "store-postgres" is `@noetaris/harness-store-postgres`, and "store-redis" is `@noetaris/harness-store-redis`. All of these are exported.
 
+The PostgreSQL and Redis stores also check `options.instanceId` of `claim()`. A value that is not a non-empty string rejects with a plain `TypeError`, before the database is touched. The Redis store also refuses a string with a lone surrogate. The harness never passes such a value, so only a direct call of `claim()` sees this error.
+
 ## Model adapters
 
 | Error | Package | When |

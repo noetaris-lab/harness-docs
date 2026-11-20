@@ -64,6 +64,10 @@ The claims work as with PostgreSQL: the second worker got `SessionBusyError` whi
 
 The claim record holds the `instanceId` of the worker that made the claim, when the agent has one. So `GET` on the claim key tells you which worker holds a session now. The stored run tells you who saved it: its `metadata.instanceId`.
 
+The store also checks `instanceId` when your own code calls `claim()`. A value that is not a non-empty string rejects with a `TypeError`, before anything is sent to Redis. So does a string with a lone surrogate, half of a UTF-16 pair such as `'\ud800'`: the Lua scripts of the store could not read it back. The harness never passes such a value.
+
+`SessionBusyError.retryAfter` can be absent with this store. That happens when the claim ended just after the refused claim. It also happens with a cluster client that reads from replicas, when a replica that lags behind does not have the claim key yet.
+
 ## What this store does not keep
 
 The store has one record for each session. Every save replaces it.

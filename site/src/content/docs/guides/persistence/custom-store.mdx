@@ -88,7 +88,7 @@ Let claims expire by themselves. A process that dies cannot release anything.
 The harness calls these methods at fixed moments:
 
 - **`claim`** before a run starts. Its options hold `ttlMs`, and `instanceId` when the agent has one. Keeping the `instanceId` with the claim lets an operator see who holds a session.
-- **`extendClaim`** before every step except the first, and when a step calls `ctx.keepAlive`. When it throws an error named `LeaseNotFoundError` or `LeaseLostError`, the run ends there with `LeaseExpiredError`. Any other error is ignored, and the next step tries again.
+- **`extendClaim`** before every step except the first, when a step calls `ctx.keepAlive`, and every third of the TTL while a debug session holds the run at a stop. When it throws an error named `LeaseNotFoundError` or `LeaseLostError`, the run ends there with `LeaseExpiredError`. Any other error is ignored, and the next step tries again.
 - **`claimExpiresIn`** once, right after a `claim` that returned `null`. The harness puts the answer into `SessionBusyError.retryAfter`.
 
 A store with `claim` and without `extendClaim` works too. Its claims are never extended, so the TTL must cover a whole run.
