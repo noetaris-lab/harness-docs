@@ -33,12 +33,12 @@ The contract leaves you four things to map:
 |---|---|
 | `system` | A string or a list of text blocks. Send it in the provider's own place for a system prompt. |
 | A user message | A string or content blocks. Use `toBlocks` to always get blocks. |
-| An assistant message | Text, and maybe `toolCalls`. Keep the call ids. |
+| An assistant message | Text, and maybe `toolCalls`. Keep the call ids. A call can carry `providerState`: read only your provider's key in it. |
 | A tool message | The result of one call, with the id of that call. |
 
 And three things to return, always:
 
-- `stopReason`: one of `'end'`, `'tool_use'`, `'max_tokens'`.
+- `stopReason`: one of `'end'`, `'tool_use'`, `'max_tokens'`, `'refusal'`. Map a value with no closer match to `'end'`. You may also set `providerStopReason` to the provider's own value.
 - `toolCalls`: an empty array when there are none.
 - `usage`: `inputTokens` and `outputTokens` always. `inputTokens` is the whole input, cached tokens included. Add `cacheReadTokens` or `cacheWriteTokens` only when the provider reports them. Leave a count out when it is unknown, and never use `0` for "unknown".
 

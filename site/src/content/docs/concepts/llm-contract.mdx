@@ -90,10 +90,11 @@ sequenceDiagram
   M-->>Y: stopReason end, text
 ```
 
-Two rules keep a conversation valid for every provider:
+Three rules keep a conversation valid for every provider:
 
 - The assistant message with `toolCalls` must stay in the conversation, before the results.
 - Every tool call needs one `tool` message with its id.
+- Copy the tool calls of the response as they are. A call can carry `providerState`, data the provider needs back on the next call, such as the model's reasoning before the call. A call rebuilt from `id`, `name` and `input` loses it.
 
 In an agent, this round is a loop of two steps. The tutorial builds it in [chapter 2](../../tutorial/ch-02/).
 
@@ -102,8 +103,10 @@ In an agent, this round is a loop of two steps. The tutorial builds it in [chapt
 | Field | Meaning |
 |---|---|
 | `text` | What the model wrote. It can be empty when the model only asks for tools. |
+| `reasoning` | The model's readable reasoning, often a summary, apart from `text`. Absent when the provider returns none. |
 | `toolCalls` | The tools it asks for. Empty when it does not. |
-| `stopReason` | `'end'`: the model finished. `'tool_use'`: it wants tools. `'max_tokens'`: the answer was cut at the output limit. |
+| `stopReason` | `'end'`: the model finished. `'tool_use'`: it wants tools. `'max_tokens'`: the answer was cut at the output limit. `'refusal'`: the model declined, or the provider blocked the answer. |
+| `providerStopReason` | The provider's own stop value, when the adapter sets it. A value with no closer match is `'end'` in `stopReason`. |
 | `usage` | The token counts of the call. Always present. |
 
 ### Usage
@@ -111,7 +114,8 @@ In an agent, this round is a loop of two steps. The tutorial builds it in [chapt
 | Field | Meaning | Present |
 |---|---|---|
 | `inputTokens` | All input tokens of the call, cached ones included | always |
-| `outputTokens` | The tokens the model wrote | always |
+| `outputTokens` | The tokens the model wrote, reasoning included | always |
+| `reasoningTokens` | The part of the output spent on reasoning | when the provider reports it |
 | `cacheReadTokens` | The part of the input read from the provider's cache | when the provider reports it |
 | `cacheWriteTokens` | The part of the input written to the cache | when the provider reports it |
 | `cacheWriteTokensByTtl` | The written part, split by cache lifetime | when the provider reports it |
@@ -119,7 +123,7 @@ In an agent, this round is a loop of two steps. The tutorial builds it in [chapt
 
 Two rules make these numbers safe to use across providers.
 
-**The cache counts are parts of `inputTokens`, not extra.** The uncached part is `inputTokens` minus the two cache counts.
+**The cache counts are parts of `inputTokens`, not extra.** The uncached part is `inputTokens` minus the two cache counts. In the same way, `reasoningTokens` is a part of `outputTokens`.
 
 **Absent means unknown, and `0` is a real count.** Do not treat a missing `cacheReadTokens` as "nothing was cached".
 
@@ -139,7 +143,7 @@ For tool calls, the helper `runTool` from the same package does the same job. It
 
 - **The core does not need it.** The harness runs steps and never touches a message, so these types live in their own package.
 - **It is the only thing adapters and steps share.** A new provider is a new adapter. No step and no part of the harness changes.
-- **Small means stable.** Three message roles, two block types, three options, four response fields. Provider features that do not fit all providers stay in the adapter's own options.
+- **Small means stable.** Three message roles, two block types, three options, four required response fields. Provider features that do not fit all providers stay in the adapter's own options.
 
 ## Related pages
 

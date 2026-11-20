@@ -48,11 +48,12 @@ Sent after a call that succeeded.
 |---|---|---|
 | `callId`, `modelId`, `providerName` | string | As above. |
 | `tokens.input` | number | All input tokens, cached ones included. |
-| `tokens.output` | number | The tokens the model wrote. |
+| `tokens.output` | number | The tokens the model wrote, reasoning included. |
+| `tokens.reasoning` | number | The part of the output spent on reasoning. Absent when the provider does not report it. |
 | `tokens.cacheRead` | number | The part of the input that was read from the cache. Absent when the provider does not report it. |
 | `tokens.cacheWrite` | number | The part of the input that was written to the cache. Absent when not reported. |
 | `tokens.cacheWriteByTtl` | `{ [ttl]: number }` | `cacheWrite` split by lifetime, for example `5m` and `1h`. Absent when not reported. |
-| `stopReason` | `end` \| `tool_use` \| `max_tokens` | Why the model stopped. |
+| `stopReason` | `end` \| `tool_use` \| `max_tokens` \| `refusal` | Why the model stopped. |
 | `contextWindowSize` | number | The model's context window, when the adapter knows it. |
 | `output` | `LLMResponse` | Only with `captureIO`. The response `invoke` returns. |
 
