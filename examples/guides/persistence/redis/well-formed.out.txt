@@ -1,0 +1,3 @@
+onStoreError (persist): save: run.initialState.notes[0] must be a well-formed string — got a string with a lone surrogate
+as it came: done, stored: nothing
+cleaned: done, stored: ["Hello �"]
