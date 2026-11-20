@@ -49,7 +49,7 @@ Three keys are always in the state. Only the harness writes them. A step can rea
 - They start fresh in each new turn.
 - A `route` sees `$error` only when its step has `optin: '$error'`.
 - `$error` is plain data, so it is the same after a store saved and loaded it. `instanceof` is always `false` on it: compare `name`. [Errors](../errors/#the-shape-of-stateerror) has every field.
-- `$error` and `$interrupt` are part of the type of `outcome.state`. `$interruptResponses` is in the state at run time, but not in that type.
+- All three are part of the type `FrameworkState`, so a step and `outcome.state` read them without a cast. `$interruptResponses` is optional in that type.
 - `setState` of a debug session refuses keys that start with `$`.
 
 ## Session phases

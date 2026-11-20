@@ -80,12 +80,6 @@ One case works without a store: a `handle.resume` that is stopped before its fir
 
 ## Current limits
 
-### Resources are not typed
-
-The input of `agent.run` and the state of an outcome have the types of your state schema. The resources of `agent.run`, `agent.resume` and `agent.debug` do not: they are a plain object. A missing `runtime()` value, an unknown key or a wrong reserved value is found when the call is made, not when the code is compiled.
-
-**Today:** wrap the call in a small function of your own that has the types you want. The call throws before the run starts, so a test that makes the call once finds the mistake.
-
 ### A step longer than the claim TTL loses the claim
 
 The harness extends a run's claim at every step boundary, so a run of many steps keeps its claim. Inside one step nothing extends it. A single step that takes longer than the claim TTL (30 seconds by default) loses the claim, and the run ends with `LeaseExpiredError` and saves nothing.

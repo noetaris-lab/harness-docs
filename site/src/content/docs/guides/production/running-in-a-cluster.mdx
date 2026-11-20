@@ -29,7 +29,7 @@ Both are options of `createAgent`, in its fourth argument. In the sample, `harne
 
 | Option of `createAgent` | Set it to | Why |
 |---|---|---|
-| `instanceId` | A name that is different for each process: a host name, a pod name | Stored runs then say who made them, in `metadata.instanceId`, and claims say who holds them. Observers get it in the run context. |
+| `instanceId` | A name that is different for each process: a host name, a pod name. A non-empty string: an empty one makes `createAgent` throw `InvalidAgentOptionError`. | Stored runs then say who made them, in `metadata.instanceId`, and claims say who holds them. Observers get it in the run context. |
 | `checkpoint` | `'step'` | A turn whose process dies continues at the step that was running, not at the start. |
 
 To see which instance holds a session now, read its claim: the column `instance_id` of `session_claims` in PostgreSQL, or the claim key in Redis. [Store schemas](../../../reference/store-schemas/) has both.

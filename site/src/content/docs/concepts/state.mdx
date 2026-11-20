@@ -117,13 +117,13 @@ With a session store, the state is saved after each run, and loaded again later,
 Inside steps and routes, the state has the type you declared. The agent keeps that type at its edge too.
 
 - **The input** of `agent.run` can hold the declared fields only, with their types. A wrong key in an input written as an object literal is a type error.
-- **The outcome's `state`** has the declared fields, plus `$error` and `$interrupt`. You read its values without a cast.
+- **The outcome's `state`** has the declared fields, plus `$error`, `$interrupt` and `$interruptResponses`. You read its values without a cast.
+- **The resources** of `agent.run`, `agent.resume` and `agent.debug` are typed by the `runtime()` slots of the harness. A missing slot or an unknown key does not compile. See [Run resources & ctx](../../reference/run-resources-and-ctx/#types).
 
-Three things are not covered:
+Two things are not covered:
 
-- **Resources are not typed.** A missing slot or an unknown key in the resources of `agent.run`, `agent.resume` or `agent.debug` is an error when the call is made, not when the code is compiled.
 - **A field without a `default`** that nothing has set is `undefined` at run time. Its type does not say so.
-- **`Agent` without a type argument** is the loose type: any input, and a plain record as state. Use it for a variable that holds agents of different harnesses.
+- **`Agent` without type arguments** is the loose type: any input, any resources, and a plain record as state. Use it for a variable that holds agents of different harnesses.
 
 ## Why state works this way
 

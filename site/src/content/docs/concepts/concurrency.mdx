@@ -137,7 +137,7 @@ A store may have claims and no way to extend them: `claim` without `extendClaim`
 
 ## Instance identity
 
-`instanceId` is a name for one process: a host name, a pod name, anything that tells your processes apart. You choose it and give it to `createAgent`. The harness does not make one up.
+`instanceId` is a name for one process: a host name, a pod name, anything that tells your processes apart. You choose it and give it to `createAgent`. It must be a non-empty string, or `createAgent` throws `InvalidAgentOptionError`. The harness reads it once, and does not make one up.
 
 It is not used for any decision. It is written down in four places, so that you can find out who did what:
 
