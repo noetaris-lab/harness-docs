@@ -71,6 +71,16 @@ Mermaid for flows, sequences and state. Tables for comparisons.
   `site/src/lib/snippet.ts` takes a root folder, so it can run on an export of the last commit
   (`git archive HEAD tutorial`) and on the working tree.
 - Read every `*.out.txt` that a test rewrote, and the page text around its `<Output>`.
+- **The reader has tests from chapter 11 on.** When a later chapter changes what one of those
+  tests checks, the page shows the change of the test too.
+- **Say what a real run shows.** The outputs come from a scripted model. Where a real model, or a
+  second run of the same command, gives the reader something else, the page says what differs.
+
+### Conversations in samples
+
+A tool call must always get a `tool` message. No sample ends a turn, or handles an error, with a
+call left open: the next model call on that conversation would be rejected by the provider. A
+test sends one more message after such an ending and checks the conversation.
 
 ## Checks
 
@@ -118,6 +128,10 @@ is clear, and the diagram shows what the text says.
 4. Fix the samples and their tests, then the pages.
 5. Update `reference/limitations.mdx`: remove a limit that is gone, and add one that is new.
 6. `pnpm verify`.
+7. Some tests are skipped in `pnpm verify`, because they need a service. After a store release,
+   run them by hand: the PostgreSQL and Redis samples with `PG_URL` / `REDIS_URL` set, and
+   the cluster test of the last tutorial chapter with `CLUSTER=1` (see the comment in
+   `tutorial/ch-16/test/cluster.test.ts`). Their `*.out.txt` files change only then.
 
 ## Commits
 
