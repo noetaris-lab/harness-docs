@@ -32,11 +32,15 @@ Nothing in the agent names the provider. The model is one value:
 
 The agent has one step, and that step calls `ctx.model.invoke`. `createAssistant` takes any `LLM`.
 
+The model is a `required()` provider here: it is given once, in `createAgent`. That is why `run` below gets an empty object for the values of one run. The first agent of Getting Started uses `runtime()`, where the model is given with each run. Both work, and [Providers & ctx](../../../concepts/providers-and-ctx/#which-kind-for-the-model) compares them.
+
 To run it, start a run with one user message and read the last message of the final state:
 
 <Snippet file="examples/guides/providers/assistant.ts" region="ask" title="assistant.ts" />
 
-Call `ask(createModel('<model name>'), 'What is a harness?')`. To switch providers later, you change only `createModel`.
+A model call that fails does not make `run` reject. The run ends with the signal `$error`, and `state.$error` holds the error. The helper throws it, so a wrong model name, for example, shows up at once. [Error handling](../../../concepts/error-handling/) explains what else you can do with a failed step.
+
+Call `ask(createModel('<model name>'), 'What is a harness?')` from a file of your own, and run that file with `tsx`, as in [Your first agent](../../../getting-started/first-agent/). Take the model name from [OpenAI's list of models](https://platform.openai.com/docs/models). If you followed Getting Started, you already have such an agent: change `pick-model.ts` there so that it creates the adapter with the options below. To switch providers later, you change only `createModel`.
 
 ## Options
 
@@ -47,7 +51,7 @@ The second argument of `new OpenAI` sets how the adapter calls the API:
 | Option | Meaning | Default |
 |---|---|---|
 | `apiKey` | The API key. | `OPENAI_API_KEY` |
-| `maxRetries` | How often the SDK sends a failed request again: connection errors, 408, 409, 429 and 5xx. One `invoke` then still gives one pair of events. `0` turns retries off, for code that owns its retry policy. | `2`, the SDK's default |
+| `maxRetries` | How often the SDK sends a failed request again: connection errors, 408, 409, 429 and 5xx. The retries stay inside one `invoke`: observers still see one `llm.request` event, and one `llm.response` or `llm.error` event. `0` turns retries off, for code that owns its retry policy. | `2`, the SDK's default |
 | `temperature` | Sampling temperature, from 0 to 2. Many reasoning models refuse it with a 400 error. | OpenAI's default |
 | `maxTokens` | The most tokens the model may write, reasoning tokens included. Sent as `max_output_tokens`. | OpenAI's default |
 | `topP` | Top-p sampling. Many reasoning models refuse it with a 400 error. | OpenAI's default |
@@ -55,7 +59,7 @@ The second argument of `new OpenAI` sets how the adapter calls the API:
 | `promptCacheKey` | A routing key for the prompt cache. | none |
 | `promptCacheRetention` | The longest time OpenAI may keep cached prompts: `'in_memory'` or `'24h'`. Models from gpt-5.5 on accept only `'24h'`. OpenAI's SDK marks it deprecated, but it still works and is still sent. | OpenAI's default: `24h`, or `in_memory` for organizations with zero data retention |
 | `cacheTtl` | The shortest time each cache write of a request lives: `'30m'` or `'12h'`. Sent as `prompt_cache_options.ttl`, on gpt-5.6 and later only. For models known to be older it is left out. | none sent: OpenAI's default, `30m` |
-| `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. They may hold private data. | `false` |
+| `captureIO` | Puts the messages, tools, system prompt and the response on the `llm.request` and `llm.response` events that the adapter sends to observers. See [Events & observer hooks](../../../reference/events/). They may hold private data. | `false` |
 
 ## Reasoning and tool calls
 
@@ -92,9 +96,11 @@ Two options set it, and both can be set together:
 
 ### Usage
 
-In `usage`, `cacheReadTokens` is always present. `cacheWriteTokens` is present only when OpenAI reports it. When it is absent, the written amount is unknown, not zero.
+In `usage`, `cacheReadTokens` is always present. `cacheWriteTokens` is present only on models that take cache points: gpt-5.6 and later, and unknown names. For older models it is absent, and the written amount is unknown, not zero.
 
-`cacheWriteTokensByTtl` splits `cacheWriteTokens` by lifetime, with the keys `'30m'` and `'12h'`. Writes made with `cacheTtl: '12h'` are under `'12h'`. Keys with zero tokens are left out, so a call that wrote nothing gives `{}`. It is absent when `cacheWriteTokens` is, and when OpenAI's details do not add up to it.
+`cacheWriteTokensByTtl` splits `cacheWriteTokens` by lifetime, with the keys `'30m'` and `'12h'`. Writes made with `cacheTtl: '12h'` are under `'12h'`. When OpenAI sends the split, keys with zero tokens are left out, so a call that wrote nothing gives `{}`.
+
+When OpenAI sends only the total, all of it is under `'30m'`, OpenAI's default lifetime. `cacheWriteTokensByTtl` is absent when `cacheWriteTokens` is, and when OpenAI's details do not add up to it.
 
 ## Images
 

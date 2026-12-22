@@ -25,7 +25,7 @@ Send the system prompt as blocks, and put `cachePoint: true` on the last block t
 
 <Snippet file="examples/concepts/prompt-caching/prefix.ts" region="ask" title="prefix.ts" />
 
-One mark is enough for most agents. It is safe on every provider: adapters that cannot use it leave it out.
+One mark is enough for most agents. Adapters that cannot use it leave it out. So it is safe on every provider, with one exception: an OpenAI model under a name that the adapter does not know, such as a deployment name or an alias. See [OpenAI](../openai/#prompt-caching).
 
 A mark can sit on a text block of the system prompt, or on a text or image block of a user message. Assistant and tool messages have no place for one.
 

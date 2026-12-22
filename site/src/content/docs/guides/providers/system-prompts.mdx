@@ -54,7 +54,7 @@ Two reasons to split it this way.
 
 **The mark.** `cachePoint: true` on the last fixed block tells providers that cache on request where the reusable part ends.
 
-Gemini and Ollama ignore the mark. OpenAI uses it on newer models and leaves it out on older ones. One mark is safe everywhere.
+Gemini and Ollama ignore the mark. OpenAI uses it on newer models and leaves it out on older ones. One mark is safe on every provider, with one exception: an OpenAI model under a name that the adapter does not know, such as a deployment name or an alias. See [OpenAI](../openai/#prompt-caching).
 
 ## What to keep out
 

@@ -26,15 +26,15 @@ Both end the call with a rejection. They mean different things, and the step can
 
 | What happened | `ctx.signal.aborted` | The error's `name` | A good reaction |
 |---|---|---|---|
-| The run was stopped | `true` | `AbortError` | End the turn quietly. |
+| The run was stopped | `true` | `AbortError` after `stop()`. After a deadline on the turn, the name of that signal's reason: `TimeoutError` for `AbortSignal.timeout`. | End the turn quietly. |
 | The call hit its time limit | `false` | `TimeoutError` | Try again, use another model, or tell the person. |
 | Anything else | `false` | another name | Let it fail. |
 
 The step above turns the first two into values in the state, and the route makes signals of them. The caller then sees `stopped` or `timeout` as the signal of the outcome, not an error to pick apart.
 
-Check `ctx.signal.aborted` first. It is the one sure sign that the run itself was stopped.
+Check `ctx.signal.aborted` first. It is the one sure sign that the run itself was stopped. The name alone is not enough: a [deadline on the whole turn](#give-a-whole-turn-a-deadline) also ends the call with a `TimeoutError`, and then the run is stopped.
 
-You do not have to catch a stop. A step that lets the abort pass is cut: the run ends with `signal: null`, and the session pauses on that step, ready to run it again. The step here catches the abort because it wants to end the turn, with a signal of its own.
+You do not have to catch a stop. A step that lets the abort pass is cut: the run ends with `signal: null`. With a session store, the session pauses on that step, and the next `agent.run` on the session runs it again ([Cancellation](../../../concepts/cancellation/)). The step here catches the abort because it wants to end the turn, with a signal of its own.
 
 ## Stop a run
 

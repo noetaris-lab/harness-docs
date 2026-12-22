@@ -32,11 +32,15 @@ Nothing in the agent names the provider. The model is one value:
 
 The agent has one step, and that step calls `ctx.model.invoke`. `createAssistant` takes any `LLM`.
 
+The model is a `required()` provider here: it is given once, in `createAgent`. That is why `run` below gets an empty object for the values of one run. The first agent of Getting Started uses `runtime()`, where the model is given with each run. Both work, and [Providers & ctx](../../../concepts/providers-and-ctx/#which-kind-for-the-model) compares them.
+
 To run it, start a run with one user message and read the last message of the final state:
 
 <Snippet file="examples/guides/providers/assistant.ts" region="ask" title="assistant.ts" />
 
-Call `ask(createModel('qwen3:4b'), 'What is a harness?')`. To switch providers later, you change only `createModel`.
+A model call that fails does not make `run` reject. The run ends with the signal `$error`, and `state.$error` holds the error. The helper throws it, so a wrong model name, for example, shows up at once. [Error handling](../../../concepts/error-handling/) explains what else you can do with a failed step.
+
+Call `ask(createModel('qwen3:4b'), 'What is a harness?')` from a file of your own, and run that file with `tsx`, as in [Your first agent](../../../getting-started/first-agent/). If you followed Getting Started, you already have such an agent: change `pick-model.ts` there so that it creates the adapter with the options below. To switch providers later, you change only `createModel`.
 
 ## Options
 
@@ -50,10 +54,10 @@ The second argument of `new Ollama` sets how the adapter calls the server:
 | `temperature` | Sampling temperature. | The model's default |
 | `maxTokens` | The most tokens the model may write in one call. | The model's default |
 | `topP`, `topK` | Top-p and top-k sampling. | The model's default |
-| `numCtx` | The context window, in tokens. It is sent to Ollama as `num_ctx`, and reported in `usage.contextWindowSize`. A value that differs from the loaded one makes the server load the model again, and a larger window takes more memory. | The server's default |
+| `numCtx` | The context window, in tokens. It is sent to Ollama as `num_ctx`, and reported in `usage.contextWindowSize`. A value that differs from the loaded one makes the server load the model again, and a larger window takes more memory. Other programs that use the same model with another size make the server load it again on every switch. | The server's default |
 | `keepAlive` | How long the server keeps the model loaded after a call: `'10m'`, `'1h'`, or a number of seconds. | A loaded model keeps its current time. A fresh load gets the server's default: 5 minutes, or `OLLAMA_KEEP_ALIVE`. |
-| `think` | Turns thinking on (`true`) or off (`false`) for a thinking model. Off, the answer gets the whole `maxTokens` budget. A model that cannot think refuses `true`, and `invoke` throws `OllamaApiError`. | Not sent. The server's default applies. |
-| `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. | `false` |
+| `think` | Asks the server to turn the thinking of a thinking model on (`true`) or off (`false`). The model decides whether it obeys. Some models keep thinking with `false`, and their thinking then comes back inside `text`: `qwen3:4b` did so on Ollama 0.40. Check the answer of your model before you rely on it. A model that cannot think refuses `true`, and `invoke` throws `OllamaApiError`. | Not sent. The server's default applies. |
+| `captureIO` | Puts the messages, tools, system prompt and the response on the `llm.request` and `llm.response` events that the adapter sends to observers. See [Events & observer hooks](../../../reference/events/). | `false` |
 
 ## Choose a model that fits the job
 
@@ -87,9 +91,13 @@ Ollama takes the text of a message and its images as two separate lists. The pos
 
 ## Common errors
 
-The adapter throws `OllamaApiError` when the server answers with an error. Its `status` is the HTTP status. When the server cannot be reached at all, the error comes from the network call. `OllamaApiError` is exported by `@noetaris/harness-ollama`, as the imports under "Create the model" show.
+The adapter throws `OllamaApiError` when the server answers with an error. Its `status` is the HTTP status. `OllamaApiError` is exported by `@noetaris/harness-ollama`, as the imports under "Create the model" show.
+
+When the server cannot be reached at all, the error comes from the network call. Node's `fetch` throws a `TypeError` with the message `fetch failed`, and its `cause` holds the reason. For a server that is not running, `cause.code` is `ECONNREFUSED`.
 
 <Snippet file="examples/guides/providers/ollama/setup.ts" region="errors" title="setup.ts" />
+
+A call that takes longer than 5 minutes also ends with `fetch failed`. The adapter does not stream, and Node's `fetch` waits 5 minutes at most for the start of the response. A cold load, a large context or long thinking can take that long on a slow machine. Give slow calls your own time limit: [Cancel & time out LLM calls](../cancel-and-timeout/).
 
 ## Cancel a call
 

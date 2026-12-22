@@ -1,5 +1,5 @@
 // #region fallback
-import type { ObserverAware } from '@noetaris/harness';
+import type { ObserverAware, TelemetryContext } from '@noetaris/harness';
 import type { LLM } from '@noetaris/harness-types';
 
 /**
@@ -21,8 +21,9 @@ export function withFallback(primary: LLM, backup: LLM, onFallback?: (error: unk
   });
 
   // Adapters report their calls to observers through `withTelemetry`. Pass it on to both
-  // models, so traces and token counts still work.
-  const scoped = (model: LLM, telemetry: Parameters<ObserverAware['withTelemetry']>[0]): LLM => {
+  // models, so traces and token counts still work. `withTelemetry` returns `unknown`, because
+  // the harness package knows no model types. The cast says what an adapter returns.
+  const scoped = (model: LLM, telemetry: TelemetryContext): LLM => {
     const aware = model as Partial<ObserverAware>;
     return typeof aware.withTelemetry === 'function' ? (aware.withTelemetry(telemetry) as LLM) : model;
   };

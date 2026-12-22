@@ -13,7 +13,7 @@ export function createModel(model: string): LLM {
 export function createTunedModel(model: string): LLM {
   return new Claude(model, {
     // apiKey: '…',            // only when the key is not in ANTHROPIC_API_KEY
-    maxRetries: 0, // one request per invoke: your code owns the retries
+    maxRetries: 0, // no retries by the SDK: your code owns them
     temperature: 0.2,
     maxTokens: 2048, // the default is 16384
     // Cache every request up to its last block, and keep marked blocks for an hour.

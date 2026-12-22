@@ -32,11 +32,15 @@ Nothing in the agent names the provider. The model is one value:
 
 The agent has one step, and that step calls `ctx.model.invoke`. `createAssistant` takes any `LLM`.
 
+The model is a `required()` provider here: it is given once, in `createAgent`. That is why `run` below gets an empty object for the values of one run. The first agent of Getting Started uses `runtime()`, where the model is given with each run. Both work, and [Providers & ctx](../../../concepts/providers-and-ctx/#which-kind-for-the-model) compares them.
+
 To run it, start a run with one user message and read the last message of the final state:
 
 <Snippet file="examples/guides/providers/assistant.ts" region="ask" title="assistant.ts" />
 
-Call `ask(createModel('<model name>'), 'What is a harness?')`. To switch providers later, you change only `createModel`.
+A model call that fails does not make `run` reject. The run ends with the signal `$error`, and `state.$error` holds the error. The helper throws it, so a wrong model name, for example, shows up at once. [Error handling](../../../concepts/error-handling/) explains what else you can do with a failed step.
+
+Call `ask(createModel('<model name>'), 'What is a harness?')` from a file of your own, and run that file with `tsx`, as in [Your first agent](../../../getting-started/first-agent/). Take the model name from [Anthropic's list of models](https://platform.claude.com/docs/en/models/overview). If you followed Getting Started, you already have such an agent: change `pick-model.ts` there so that it creates the adapter with the options below. To switch providers later, you change only `createModel`.
 
 ## Options
 
@@ -47,7 +51,7 @@ The second argument of `new Claude` sets how the adapter calls the API:
 | Option | Meaning | Default |
 |---|---|---|
 | `apiKey` | The API key. | `ANTHROPIC_API_KEY` |
-| `maxRetries` | How often the SDK sends a failed request again: connection errors, 408, 409, 429 and 5xx. One `invoke` then still gives one pair of events. `0` turns retries off, for code that owns its retry policy. | `2`, the SDK's default |
+| `maxRetries` | How often the SDK sends a failed request again: connection errors, 408, 409, 429 and 5xx. The retries stay inside one `invoke`: observers still see one `llm.request` event, and one `llm.response` or `llm.error` event. `0` turns retries off, for code that owns its retry policy. | `2`, the SDK's default |
 | `temperature` | Sampling temperature, from 0 to 1. Opus 4.7 and later and every Claude 5 model refuse it with a 400 error. | Anthropic's default |
 | `maxTokens` | The most tokens the model may write in one call. Thinking tokens count toward it. | `16384` |
 | `topP` | Top-p sampling. Refused by the same models as `temperature`. | Anthropic's default |
@@ -55,7 +59,13 @@ The second argument of `new Claude` sets how the adapter calls the API:
 | `effort` | How much effort the model spends: `'low'`, `'medium'`, `'high'`, `'xhigh'` or `'max'`. Not every model takes every level. | Anthropic's default |
 | `autoCache` | Marks every request for caching up to its last block. | `false` |
 | `cacheTtl` | How long cache entries live: `points` for `cachePoint` marks, `auto` for `autoCache`. Each is `'5m'` or `'1h'`. | `'5m'` for both |
-| `captureIO` | Puts the messages, tools, system prompt and the response on the adapter's events. They may hold private data. | `false` |
+| `captureIO` | Puts the messages, tools, system prompt and the response on the `llm.request` and `llm.response` events that the adapter sends to observers. See [Events & observer hooks](../../../reference/events/). They may hold private data. | `false` |
+
+### The context window
+
+With the first `invoke` of an adapter instance, the adapter also asks Anthropic's Models API for the context window of the model. It does so once. The size is then in `usage.contextWindowSize` of every response, and it is left out when the lookup fails.
+
+[See how full the context is](../openai-model-facts/#see-how-full-the-context-is) shows how to use the number. It works with every adapter.
 
 ### Thinking
 
@@ -66,7 +76,7 @@ With `thinking`, a model can reason before it answers. The adapter sends the val
 | `{ type: 'enabled', budgetTokens }` | Claude 4.5, and Claude 4.6 (deprecated there). `budgetTokens` counts toward `maxTokens`. |
 | `{ type: 'adaptive', display? }` | Claude 4.6 and later. The model decides when and how much to think. `display` is `'summarized'` or `'omitted'`. |
 | `{ type: 'disabled' }` | Claude 4.5 to Opus 4.8, Opus 5, Sonnet 5, Haiku 5.5 |
-| `{ type: 'between_tools' }` | Sonnet 5.5 only. No thinking before the first answer. |
+| `{ type: 'between_tools' }` | Sonnet 5.5 only, with `effort` `'high'` or lower. No thinking before the first answer. |
 
 <Snippet file="examples/guides/providers/anthropic/setup.ts" region="thinking" title="setup.ts" />
 

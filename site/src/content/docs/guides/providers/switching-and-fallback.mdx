@@ -20,6 +20,8 @@ The samples on this page run the agent with a small helper. It asks one question
 
 <Snippet file="examples/guides/providers/assistant.ts" region="ask" title="assistant.ts" />
 
+A model call that fails does not make `run` reject. The run ends with the signal `$error`, and `state.$error` holds the error. The helper throws it, so a wrong model name, for example, shows up at once. [Error handling](../../../concepts/error-handling/) explains what else you can do with a failed step.
+
 ### Choose the provider from the environment
 
 To switch without changing code, read the choice from the environment. This helper imports only the adapter that was asked for, so you install only the ones you use:

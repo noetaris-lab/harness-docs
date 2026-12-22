@@ -17,21 +17,25 @@ export function createTunedModel(model: string): LLM {
     maxTokens: 2048,
     numCtx: 8192, // the context window: sent to the server, and reported in `usage.contextWindowSize`
     keepAlive: '30m', // keep the model loaded, and with it the prompt cache
-    think: false, // no thinking: the answer gets the whole maxTokens budget
   });
 }
 // #endregion options
 
 // #region errors
-/** Runs a call and explains the two errors you meet most often with Ollama. */
+/** Runs a call and explains the three errors you meet most often with Ollama. */
 export async function explainErrors(model: LLM): Promise<string> {
   try {
     const response = await model.invoke([{ role: 'user', content: 'hello' }]);
     return response.text;
   } catch (error) {
     if (error instanceof OllamaApiError && error.status === 404) return 'The model is not installed. Run: ollama pull <model>';
-    if (error instanceof OllamaApiError) return `Ollama refused the request (${error.status}): ${error.message}`;
-    return `Cannot reach the Ollama server. Is it running? (${(error as Error).message})`;
+    // The message of the error holds the HTTP status and the server's answer.
+    if (error instanceof OllamaApiError) return `Ollama refused the request: ${error.message}`;
+    // Node's `fetch` puts the reason of a failed network call in `cause`.
+    const cause = (error as Error).cause as { code?: string } | undefined;
+    if (cause?.code === 'ECONNREFUSED') return 'Cannot reach the Ollama server. Is it running?';
+    // Anything else is not one of the three: a stopped call, a call that took too long, a bug.
+    throw error;
   }
 }
 // #endregion errors
