@@ -51,7 +51,7 @@ A step cannot have both a `route` and a `.next()`. If the route decides, there i
 
 ### How the run moves
 
-Run the sample, and print each step as it settles. The printing is done by an **observer**: an object the harness calls at each point of a run. `Observer` is a type from `@noetaris/harness`, and [Observers, events & lifecycle](../observers-events-lifecycle/) explains it.
+Run the sample, and print each step as it settles. The printing is done by an **observer**: an object the harness calls at each point of a run. It is passed to this run as `observer`, in the second argument of `agent.run`. `Observer` is a type from `@noetaris/harness`, and [Observers, events & lifecycle](../observers-events-lifecycle/) explains it.
 
 <Snippet file="examples/concepts/the-loop/review-loop.ts" region="run" title="review-loop.ts" />
 
@@ -142,4 +142,5 @@ The tutorial builds a loop step by step, from one step in [chapter 1](../../tuto
 - [Providers & ctx](../providers-and-ctx/)
 - [Error handling](../error-handling/)
 - [Fork / Join](../fork-join/)
+- [Harness & loop builder](../../reference/harness-and-loop-builder/)
 - [Errors](../../reference/errors/)

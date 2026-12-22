@@ -35,7 +35,7 @@ You can use both on the same run. `ctx.signal` is a signal of the run, not your 
 
 The harness does not pass `ctx.signal` to a model call. It could not: it never makes one. A step that wants its call to end with the run passes the signal itself.
 
-In this sample, `forwardSignal` and `timeoutMs` are switches of the sample, not options of the harness. They let one loop show several cases.
+In this sample, the step `ask` joins `ctx.signal` with a time limit of its own and passes the result to the call. `forwardSignal` is a switch of the sample, not an option of the harness. It lets one loop show a step that passes the signal, and a step that does not.
 
 <Snippet file="examples/concepts/cancellation/stop.ts" region="harness" title="stop.ts" />
 
@@ -45,7 +45,7 @@ This is on purpose. A step may want to cut some calls and finish others. A call 
 
 The sample runs the same loop five times, once for each scenario. Here `model` is a test model that answers after 200 ms, and rejects when its signal aborts. The stop comes after 40 ms.
 
-<Snippet file="examples/concepts/cancellation/stop.ts" region="scenario" title="stop.ts" />
+The helper `runScenario` creates the agent and starts the run. It stops the run after 40 ms, with `run.stop()` or by aborting the `signal` resource, and prints the outcome. "Cut short" in the output means that the run ended long before the 200 ms of the model call.
 
 These are the five scenarios, and what `runScenario` printed for each:
 
@@ -100,11 +100,11 @@ It does not promise anything about the provider. The provider may have done part
 
 ## After a stop
 
-With a session store, a stopped run is saved as paused. Nothing is lost:
+With a [session store](../sessions-and-runs/), a stopped run is saved as paused. Nothing is lost:
 
 - `agent.status(sessionId)` reports the phase `paused`, with no open interrupt.
 - The next `agent.run` on the session merges its input and continues from the step where the run stopped.
-- `resume` is not the way to continue. It is only for answering interrupts, and fails with `NoInterruptError` here.
+- `resume` is not the way to continue. It is only for answering an [interrupt](../interrupts-and-replay/), a question that a step asked. Here it fails with `NoInterruptError`.
 
 A step that was cut runs again from its first line when the run continues. Its update was never applied, so the state is as it was before the step. What the step did before the cut happens twice, so keep such steps safe to repeat.
 
@@ -113,6 +113,8 @@ A stopped run can only continue from a session store. Without one, its state is 
 :::
 
 ## Stopping a resumed run
+
+This section is about runs that answer a question of a step. Read [Interrupts & replay](../interrupts-and-replay/) first if `resume` is new to you.
 
 A run that answers an interrupt can be stopped too, in the same two ways.
 
@@ -123,7 +125,7 @@ The signal is not saved with the session. A process that calls `agent.resume` fo
 
 With a session store, a resumed run that is stopped keeps the answer it was given in the saved state. The step that asked gets it when the next `agent.run` executes it. Do not answer again.
 
-Without a session store, one case can be continued: a `handle.resume` that is stopped before its first step. This happens, for example, when its `signal` was already aborted. The resumed run has used nothing, so it settles with `signal: '$interrupt'` and the state it resumed, and the answer is not kept. Call `resume` again, on that handle or on the one before it.
+Without a session store, one case can still continue: a `handle.resume` that is stopped before its first step, for example because its `signal` was already aborted. Nothing ran, so the outcome is `signal: '$interrupt'` with the same state, and the answer is not kept. Call `resume` again, on that handle or on the one before it.
 
 ## Why it works this way
 
@@ -135,4 +137,6 @@ Without a session store, one case can be continued: a `handle.resume` that is st
 
 - [Cancel & time out LLM calls](../../guides/providers/cancel-and-timeout/)
 - [Error handling](../error-handling/)
+- [Sessions & runs](../sessions-and-runs/)
+- [Interrupts & replay](../interrupts-and-replay/)
 - [Signals & framework state](../../reference/signals-and-framework-state/)

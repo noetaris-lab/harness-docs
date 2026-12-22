@@ -1,7 +1,7 @@
+// #region harness
 import { createAgent, createHarness, field, type CheckpointMode, type Observer } from '@noetaris/harness';
 import { InMemorySessionStore } from '@noetaris/harness-store';
 
-// #region harness
 /** Builds an order pipeline on `store`. `charges` counts how often the card was charged. */
 function pipeline(store: InMemorySessionStore, charges: { count: number }, diesInShip: boolean) {
   return createHarness()({

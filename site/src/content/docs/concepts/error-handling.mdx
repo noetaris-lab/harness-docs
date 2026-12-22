@@ -48,7 +48,7 @@ The samples on this page share a helper and a schema. `flaky(n)` returns a funct
 
 <Output file="examples/concepts/error-handling/unhandled.out.txt" />
 
-The run ends with the signal `$error`, and the error is in `state.$error`. The session is paused at the step that failed. When you run the session again, that step runs again.
+The run ends with the signal `$error`, and the error is in `state.$error`. The session is paused at the step that failed: `agent.status` reports the phase `paused` (see [Sessions & runs](../sessions-and-runs/)). When you run the session again, that step runs again.
 
 This default is safe, and often enough: a failed turn can be tried again without losing what came before.
 
@@ -59,6 +59,8 @@ Normally a route is not called when its step throws. A step can ask for it with 
 <Snippet file="examples/concepts/error-handling/levels.ts" region="route" title="levels.ts" />
 
 <Output file="examples/concepts/error-handling/route.out.txt" />
+
+The step `work` failed twice and returned nothing for those attempts, so the step `count` counted them. The third attempt succeeded.
 
 Use this when the answer to an error depends on the step: try again, take another path, or give up with a signal of your own.
 
@@ -140,7 +142,7 @@ Two helpers of a run can fail without being part of it: the store and the observ
 
 <Output file="examples/concepts/error-handling/around.out.txt" />
 
-**Observers never break a run.** An observer that throws is cut off from that call, the error goes to `onObserverError`, and the run goes on. The same holds for `listeners` and `events` callbacks.
+**Observers never break a run.** A throw from an observer hook is caught. The error goes to `onObserverError`, and the run goes on. The same holds for `listeners` and `events` callbacks.
 
 **A store that cannot save is reported, and the run keeps its outcome.** The error goes to `events.onStoreError` with a phase: `load`, `claim`, `checkpoint` or `persist`. In the sample the run still ends with `done`.
 

@@ -60,6 +60,8 @@ The updates are your data: messages, tool results, whatever your steps return. C
 
 ## Playback
 
+`loadPlayback` reads both stores and returns one object. The helper `play` prints it:
+
 <Snippet file="examples/concepts/recording-and-playback/playback.ts" region="playback" title="playback.ts" />
 
 The sample records one session at the level `record` and one at `trace`, and plays both back. A third session, at the end, has a step that was stopped:

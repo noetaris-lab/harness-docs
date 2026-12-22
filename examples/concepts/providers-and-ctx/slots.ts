@@ -45,11 +45,11 @@ export const casual = createAgent('casual', harness, { greeting: 'Hi' });
 
 // #region run
 export async function main(): Promise<void> {
-  const print = (state: Record<string, unknown>) => (state.lines as string[]).forEach((line) => console.log(line));
-
   // The runtime slot comes with each run, next to reserved keys such as sessionId.
-  print((await formal.run({}, { user: { name: 'Ana' }, sessionId: 'visit-1' })).state);
-  print((await casual.run({}, { user: { name: 'Binh' }, sessionId: 'visit-2' })).state);
+  const first = await formal.run({}, { user: { name: 'Ana' }, sessionId: 'visit-1' });
+  const second = await casual.run({}, { user: { name: 'Binh' }, sessionId: 'visit-2' });
+
+  for (const line of [...first.state.lines, ...second.state.lines]) console.log(line);
 }
 // #endregion run
 

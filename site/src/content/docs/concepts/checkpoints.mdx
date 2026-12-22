@@ -14,6 +14,8 @@ By default a session is saved when a run ends or pauses. While a turn is working
 
 If the process dies in the middle, the turn is gone. The next attempt starts it again from the first step. Every step that had already finished runs a second time: the same model calls, the same tool calls, the same charge on a card.
 
+With checkpoints, the session is saved after each finished step. After a crash, the next run starts at the step that was running. The steps before it do not run again. The diagram shows an order that dies in `ship`:
+
 ```mermaid
 flowchart TD
   A[reserve] --> B[charge]
@@ -23,8 +25,6 @@ flowchart TD
   C -->|the process dies here| X([crash])
   S2 --> R[the next run starts at ship]
 ```
-
-With checkpoints, the session is saved after each finished step. After a crash, the next run starts at the step that was running. The steps before it do not run again.
 
 ## Turning it on
 

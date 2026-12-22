@@ -65,7 +65,7 @@ The harness does not pass anything for you. In particular, it does not pass the 
 
 ## Tools and tool calls
 
-A `Tool` is what the model reads: a `name`, a `description`, and an `inputSchema`, which is a JSON Schema object.
+A `Tool` is what the model reads: a `name`, a `description`, and an `inputSchema`, which is a JSON Schema object. The function that does the work is yours. In this sample it is `weatherIn`.
 
 <Snippet file="examples/concepts/llm-contract/tool-round.ts" region="tool" title="tool-round.ts" />
 
@@ -150,4 +150,4 @@ For tool calls, the helper `runTool` from the same package does the same job. It
 - [Providers & ctx](../providers-and-ctx/)
 - [Write a custom adapter](../../guides/providers/custom-adapter/)
 - [Provider capabilities](../../reference/provider-capabilities/)
-- [Events](../../reference/events/)
+- [Events & observer hooks](../../reference/events/)

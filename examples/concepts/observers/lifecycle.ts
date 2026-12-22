@@ -70,14 +70,14 @@ export async function callbacks(): Promise<void> {
       sessionId: 'callbacks',
       // Points of this run, fixed by the harness.
       events: {
-        onBeforeStep: (name: string) => console.log(`events.onBeforeStep  ${name}`),
-        onAfterStep: (name: string, state: Record<string, unknown>) => console.log(`events.onAfterStep   ${name} count=${state.count}`),
-        onInterrupt: (prompt: unknown, id: string) => console.log(`events.onInterrupt   ${id}: ${prompt}`),
+        onBeforeStep: (name) => console.log(`events.onBeforeStep  ${name}`),
+        onAfterStep: (name, state) => console.log(`events.onAfterStep   ${name} count=${state.count}`),
+        onInterrupt: (prompt, id) => console.log(`events.onInterrupt   ${id}: ${prompt}`),
         onComplete: () => console.log('events.onComplete'),
       },
       // Events that steps emit, by name.
       listeners: {
-        progress: (payload: unknown) => console.log(`listeners.progress   ${JSON.stringify(payload)}`),
+        progress: (payload) => console.log(`listeners.progress   ${JSON.stringify(payload)}`),
       },
     },
   );
@@ -92,14 +92,18 @@ export async function links(): Promise<void> {
   const linker: Observer = {
     onRunStart: (ctx) => {
       names.set(ctx.runId, `run ${names.size + 1}`);
-      const from = ctx.resumedFrom
-        ? `resumedFrom ${nameOf(ctx.resumedFrom.runId)}, carrier ${JSON.stringify(ctx.resumedFrom.carrier)}`
-        : ctx.continuedFrom
-          ? `continuedFrom ${nameOf(ctx.continuedFrom.runId)}`
-          : ctx.branchedFrom
-            ? `branchedFrom ${nameOf(ctx.branchedFrom.runId)} of session ${ctx.branchedFrom.sessionId}`
-            : 'no earlier run';
-      console.log(`${nameOf(ctx.runId)} on ${ctx.sessionId.startsWith('links') ? ctx.sessionId : 'the branch'}: ${from}`);
+      // At most one of the three fields is set. It names the run that came before this one.
+      let from = 'no earlier run';
+      if (ctx.resumedFrom) {
+        from = `resumedFrom ${nameOf(ctx.resumedFrom.runId)}, carrier ${JSON.stringify(ctx.resumedFrom.carrier)}`;
+      } else if (ctx.continuedFrom) {
+        from = `continuedFrom ${nameOf(ctx.continuedFrom.runId)}`;
+      } else if (ctx.branchedFrom) {
+        from = `branchedFrom ${nameOf(ctx.branchedFrom.runId)} of session ${ctx.branchedFrom.sessionId}`;
+      }
+      // A branched session has a generated id, so the sample prints a fixed name for it.
+      const session = ctx.sessionId.startsWith('links') ? ctx.sessionId : 'the branch';
+      console.log(`${nameOf(ctx.runId)} on ${session}: ${from}`);
     },
     // Strings to keep with the run. The next run gets them as `carrier`.
     carry: (ctx) => ({ note: `left by ${nameOf(ctx.runId)}` }),

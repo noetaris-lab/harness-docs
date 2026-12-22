@@ -64,7 +64,9 @@ The sample has two state fields, `amount` and `status`. Its helper `effect` stan
 
 <Snippet file="examples/concepts/interrupts-and-replay/replay.ts" region="run" title="replay.ts" />
 
-The first half of the output is this step. The mail goes out twice:
+`main` runs `refund` for two harnesses: `unsafe`, and `safe`, which is shown further down. The prompt of an interrupt is typed `unknown`, so `refund` says which shape the sample gave it.
+
+The first half of the output is the step above. The mail goes out twice:
 
 <Output file="examples/concepts/interrupts-and-replay/replay.out.txt" />
 
@@ -102,7 +104,7 @@ The id says which question an answer belongs to. A step can ask more than once:
 
 <Output file="examples/concepts/interrupts-and-replay/two-questions.out.txt" />
 
-The step ran three times. Each attempt got one question further, because the answers of the earlier attempts were kept. The answers of a turn live in the state field `$interruptResponses`, and a new turn starts without them.
+The step ran three times. Each attempt got one question further, because the answers of the earlier attempts were kept. The answers live in the state field `$interruptResponses` until the step that asked has finished. Then the harness empties it.
 
 Give each interrupt an id of your own. Without one, the harness numbers the calls of the step in order. That works until a replay takes a different path through the step, and an answer lands on the wrong question. An id built from your data, such as the id of the thing being approved, cannot be mixed up.
 
@@ -123,9 +125,11 @@ The first run pauses, because the `catch` passed the pause on. After the resume,
 | Where | What it has | Use it when |
 |---|---|---|
 | `outcome.state.$interrupt` | The one open question of a plain pause: `{ interruptId, prompt }` | You just ran or resumed, and the loop has no fork. |
-| `agent.status(sessionId)` | `pendingInterrupts`: every open question, each with its id, prompt and step | Always works. Needed when a fork is paused, and when you have only a session id. |
+| `agent.status(sessionId)` | `pendingInterrupts`: every open question, each with its id, prompt and step | You have a session store. Then it always works: also when a fork is paused, and when you have only a session id. |
 
 A [fork](../fork-join/) can pause with several open questions, one in each branch. Then `state.$interrupt` is empty and the status has them all. Reading the status is the safe habit.
+
+Without a session store, `agent.status` has nothing to read and answers `fresh`. A paused fork then shows its questions only through `events.onInterrupt` or an observer. Use a store when a fork can ask.
 
 A session that waits for an answer accepts nothing else. A new request cannot skip an open question. With a session store, a new `agent.run` on the session resolves with `$error` and a `SessionPendingInterruptError` in `state.$error`. Without a store, the call throws that error.
 

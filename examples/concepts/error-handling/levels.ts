@@ -47,10 +47,11 @@ export async function handledByRoute(): Promise<void> {
       .start()
       .step('work', {
         optin: '$error',
-        run: (state) => ({ tries: state.tries + 1, result: work() }),
-        // Called after a success and after a failure. On a failure the update was not applied.
+        run: () => ({ result: work() }),
+        // Called after a success and after a failure.
         route: (state) => {
           if (state.$error === null) return 'done';
+          // `tries` is the number of failed attempts before this one.
           return state.tries < 3 ? 'again' : 'failed';
         },
       })
@@ -60,23 +61,26 @@ export async function handledByRoute(): Promise<void> {
       .end()
       .on('failed')
       .end()
-      // The failed attempt changed nothing, so a small step counts it.
+      // A failed step returns no update, so it cannot count its own failures. A small step does.
       .step('count', { run: (state) => ({ tries: state.tries + 1 }) })
       .next('work'),
   );
 
   const outcome = await createAgent('route', harness, {}).run({}, {});
-  console.log(`signal ${outcome.signal}, result: ${outcome.state.result}, $error: ${outcome.state.$error}`);
+  console.log(
+    `signal ${outcome.signal}, result: ${outcome.state.result}, failed tries: ${outcome.state.tries}, $error: ${outcome.state.$error}`,
+  );
 }
 // #endregion route
 
 // #region on-error
 /** 3. One error step for the whole loop. */
 export async function handledByLoop(): Promise<void> {
+  const work = flaky(5);
   const harness = createHarness()(schema).loop((l) =>
     l
       .start()
-      .step('work', { run: () => ({ result: flaky(5)() }) })
+      .step('work', { run: () => ({ result: work() }) })
       .step('publish', { run: () => ({}), route: () => 'done' })
       .on('done')
       .end()

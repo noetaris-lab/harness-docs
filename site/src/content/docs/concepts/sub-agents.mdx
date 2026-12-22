@@ -71,6 +71,12 @@ All three are in one function. `CallerCtx` is a small interface of your own: the
 
 The loop inside the function reads the status, acts, and reads the status again. It handles a sub agent that asks several questions, one after the other.
 
+Three details of the code:
+
+- The result is read from the store, so the function gets the store too.
+- A session that already started gets an empty input. Its input is in its saved state.
+- `parentRunId` and `signal` connect the two runs: see [Linking the runs](#linking-the-runs) and [Resuming a sub agent](#resuming-a-sub-agent).
+
 The status can also be `in-flight`: an earlier call in this process has not settled yet. This can happen when the caller was stopped and then resumed at once. `agent.run` and `agent.resume` would throw `SessionInFlightError` then, so the function fails the step with its own error. Every other phase goes to `agent.run`, which starts the sub agent or continues it.
 
 ## In a step
@@ -103,7 +109,7 @@ Read the list at the end:
 - The researcher had two runs: the one that paused, and the one that continued with the answer.
 - The search itself happened once.
 
-The id of the question the caller asked is built from the sub session and the sub agent's own id. Two sub agents with a question called `paid` cannot be confused.
+The id of the question the caller asked is built from the sub session id and the id of the sub agent's own question. Two sub agents with a question called `paid` cannot be confused.
 
 ### A second turn
 

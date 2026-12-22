@@ -33,6 +33,8 @@ All outputs on this page come from one small setup. Each call of `instance` make
 
 <Snippet file="examples/concepts/concurrency/two-instances.ts" region="agent" title="two-instances.ts" />
 
+The options `keepAlive` and `claimTtlMs`, and the `instanceId`, are used further down: in [Fencing](#fencing), [Keep-alive](#keep-alive) and [Instance identity](#instance-identity).
+
 `ClaimingMemoryStore` is not a class of a package. It is a small in-memory store with claims and fencing, built in [Write a custom store](../../guides/persistence/custom-store/). It stands in for PostgreSQL or Redis here. `InMemorySessionStore` has no claims.
 
 A helper, `describe`, prints the signal, the error name and the log of an outcome:
@@ -88,7 +90,9 @@ Here A's step takes 150 ms, and its claim lives 50 ms. The function runs twice: 
 
 <Output file="examples/concepts/concurrency/without-keep-alive.out.txt" />
 
-A's claim ran out while A was still working. B asked, got the session, ran and saved. Then A finished and tried to save. A is now **stale**: it works on a session that belongs to someone else.
+A's claim ran out while A was still working. B asked, got the session, ran and saved. Then A finished. A is now **stale**: it worked on a session that belongs to someone else.
+
+The harness saw that A's claim time had passed. It ended A's run with `$error` and a `LeaseExpiredError`, and did not save. The session holds B's work only. The diagram shows the order:
 
 ```mermaid
 sequenceDiagram
@@ -100,15 +104,19 @@ sequenceDiagram
   Note over S: A's claim runs out
   B->>S: claim: granted
   B->>S: save with B's lease: accepted
-  A->>S: save with A's lease: refused
-  Note over A: run ends with LeaseExpiredError
+  Note over A: step ends, claim time has passed
+  Note over A: no save, run ends with LeaseExpiredError
 ```
 
-**Fencing** is what refuses A. Every save a run makes while it holds a claim carries its lease. A store that fences checks, in the same step as the version check, that the session's claim is still that lease. If not, it writes nothing.
+Two guards keep a stale run from saving.
 
-A's run ended with `$error` and a `LeaseExpiredError`. The session holds B's work only.
+**The harness checks the time of its own claim.** It does this before each step, and once more before the final save. When the time has passed, it ends the run with `LeaseExpiredError` and saves nothing, even when no other process wanted the session. This is the guard that the sample shows: A never called `save`.
 
-Fencing protects the session store. It cannot undo what A's step did elsewhere before the save was refused: a file it wrote, a mail it sent. A step with effects outside the store should keep its claim alive, so it does not become stale in the first place.
+**The store checks the lease.** The first guard uses the clock of process A. A process can be frozen, or its clock can be wrong, so the store checks too. This is **fencing**.
+
+Every save a run makes while it holds a claim carries its lease. A store that fences checks, in the same step as the version check, that the session's claim is still that lease. If not, it writes nothing, and the run also ends with `LeaseExpiredError`. [Write a custom store](../../guides/persistence/custom-store/#fencing) builds this check and tests a refused save.
+
+Both guards protect the session store. They cannot undo what A's step did elsewhere: a file it wrote, a mail it sent. A step with effects outside the store should keep its claim alive, so it does not become stale in the first place.
 
 ## Keep-alive
 
@@ -116,7 +124,7 @@ A run that makes progress keeps its claim. Before every step except the first, t
 
 So the TTL does not have to cover the whole run. **It has to cover each single step.** A turn of four model calls of 10 seconds each is safe with the default TTL of 30 seconds. For the first step, the time counts from the claim, so loading the session is inside it.
 
-The harness also checks the claim's time itself, before each step and once more before the final save. When the time has passed, it ends the run with `LeaseExpiredError` and saves nothing, even when no other process wanted the session and the store would take the save. That is what happens after a single step that is longer than the TTL, the last step included.
+A single step that is longer than the TTL breaks this rule, the last step included. The harness's own check then ends the run with `LeaseExpiredError`, as in [Fencing](#fencing).
 
 Such a step needs `ctx.keepAlive`:
 

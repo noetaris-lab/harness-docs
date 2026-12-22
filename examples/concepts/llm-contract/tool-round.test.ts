@@ -14,7 +14,7 @@ test('a tool round is two calls with the tool call and its result in between', a
   expect(model.lastMessages).toEqual([
     { role: 'user', content: 'Do I need an umbrella in Hanoi?' },
     { role: 'assistant', content: '', toolCalls: [{ id: 'call-1', name: 'get_weather', input: { city: 'Hanoi' } }] },
-    { role: 'tool', toolCallId: 'call-1', content: 'Rain, 24°C' },
+    { role: 'tool', toolCallId: 'call-1', content: 'Rain, 24°C in Hanoi' },
   ]);
   expect(model.lastOptions.system).toBe('You are a weather assistant. Use the tool, then answer in one sentence.');
   expect(model.lastOptions.tools?.[0]?.name).toBe('get_weather');

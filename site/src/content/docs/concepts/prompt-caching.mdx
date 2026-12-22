@@ -81,6 +81,8 @@ Every response has `usage`, and it means the same for every provider:
 
 A count can be absent. That means the provider does not report it. It does not mean zero. A provider that reports no counts may still be caching.
 
+`splitInput` counts an absent count as plain input. The cost it leads to is then the full price, which may be too high.
+
 | Provider | Reads reported | Writes reported |
 |---|---|---|
 | Anthropic | always | always, also split by lifetime |
@@ -100,7 +102,7 @@ The two factors are the provider's prices for cached tokens, relative to its nor
 
 The first call pays a little more, because it writes. Each later call pays a fraction. An agent that makes ten calls in a turn pays the higher price once and the lower price nine times.
 
-The last line is a provider that reports no cache counts. The formula then shows the full price, which may be too high. Without counts you cannot know.
+The last line is a provider that reports no cache counts. The formula then shows the full price, which is an upper limit. Without counts you cannot know.
 
 ## When the cache does not hit
 

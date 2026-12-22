@@ -39,14 +39,16 @@ A field can have two functions:
 
 | Function | When it is called | If it is missing |
 |---|---|---|
-| `default()` | When a session starts, or a run has no session store. A field with a reducer merges the input into it. | The field is `undefined` until something sets it. |
+| `default()` | When a session starts, or a run has no session store | The field is `undefined` until something sets it. |
 | `reduce(current, update)` | Each time an update has the field | The update replaces the value. |
 
 `default` is a function, not a value, so each session gets its own array or object.
 
 ## How an update is merged
 
-The sample goes on with a session store and two steps. The store is in memory. It is there so that a second turn can continue the first one, later on this page.
+The sample goes on with two steps and a **session store**. A store saves the state under a `sessionId` when a run ends, so the next `agent.run` with the same id continues from it. Each such call is a **turn**. [Sessions & runs](../sessions-and-runs/) explains this.
+
+Here the store is in memory.
 
 <Snippet file="examples/concepts/state/fields.ts" region="steps" title="fields.ts" />
 
@@ -64,11 +66,11 @@ A key that is not in the update is left as it is. To clear a field that has no r
 
 A reducer puts the merge rule in one place. Every step can then return only what is new, and no step can forget to keep the old values. Use one for a field that grows, such as a conversation.
 
-A reducer also means that no update can take anything away. If the caller must be able to reset a field, do not give it a reducer. The tutorial meets this in [chapter 4](../../tutorial/ch-04/).
+With an append reducer, no update can take anything away. If the caller must be able to reset a field, do not give it a reducer. The tutorial meets this in [chapter 4](../../tutorial/ch-04/).
 
 ## The input of a run is an update too
 
-The first argument of `agent.run` is an update as well, and it is merged with the same rule. The harness in this sample has a session store, so turn 2 can continue turn 1.
+The first argument of `agent.run` is an update as well, and it is merged with the same rule. The sample runs two turns on the session `s1`.
 
 <Snippet file="examples/concepts/state/fields.ts" region="run" title="fields.ts" />
 
@@ -86,9 +88,9 @@ Three fields are always part of the state. Their names start with `$`, and only 
 
 | Field | Holds | Steps use it to |
 |---|---|---|
-| `$error` | A plain copy of what the last failed step threw, or `null` | Read the error in an error step. |
+| `$error` | A plain copy of what the step that just failed threw. `null` again once a step succeeds. | Read the error in an error step. |
 | `$interrupt` | The open question of a paused run, or `null` | Nothing, usually. Callers read it from the outcome. |
-| `$interruptResponses` | The answers given so far in this turn | Nothing. `ctx.interrupt` reads it for you. |
+| `$interruptResponses` | The answers that the paused step has not used yet. Empty again when that step finishes. | Nothing. `ctx.interrupt` reads it for you. |
 
 They start fresh in each new turn.
 
@@ -96,13 +98,15 @@ A step can read these fields. If its update contains one of them, that key is ig
 
 <Snippet file="examples/concepts/state/framework-fields.ts" region="framework" title="framework-fields.ts" />
 
-Run it, and print the signal, the log, and the names of the framework fields in the outcome:
+Run it, and print the signal, the log, and the framework fields of the outcome:
 
 <Snippet file="examples/concepts/state/framework-fields.ts" region="run" title="framework-fields.ts" />
 
 <Output file="examples/concepts/state/framework-fields.out.txt" />
 
-The error step read the message from `$error`. All three fields are in the state of every outcome.
+The error step read the message from `$error`. It also tried to set `$interruptResponses`, and the outcome shows that it did not. `$error` is `null` in the outcome, because the error step succeeded. So only an error step sees the error, or a route that asks for it: see [Error handling](../error-handling/).
+
+All three fields are in the state of every outcome.
 
 ## What can be in the state
 
@@ -137,4 +141,5 @@ Two things are not covered:
 - [Providers & ctx](../providers-and-ctx/)
 - [Sessions & runs](../sessions-and-runs/)
 - [Fork / Join](../fork-join/)
+- [Harness & loop builder](../../reference/harness-and-loop-builder/)
 - [Signals & framework state](../../reference/signals-and-framework-state/)

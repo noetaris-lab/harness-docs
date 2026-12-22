@@ -18,7 +18,7 @@ test('what two instances on one session do, with and without claims', async () =
   expect(claims).toContain('B, while A works: signal $error (SessionBusyError)');
   expect(claims).toContain('B, after A: signal done, log ["A worked","B worked"]');
 
-  // A step longer than the claim: B took over, and A's save was refused.
+  // A step longer than the claim: B took over. A's run ended with an error, and saved nothing.
   const lost = section('a long step without keepAlive');
   expect(lost).toContain("B, after A's claim time: signal done");
   expect(lost).toContain('A: signal $error (LeaseExpiredError)');

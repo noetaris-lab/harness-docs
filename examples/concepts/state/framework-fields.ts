@@ -15,8 +15,8 @@ const harness = createHarness()({
     .step('recover', {
       run: (state) => ({
         log: [`recovered from: ${state.$error?.message}`],
-        // A step cannot write a framework field. This key is ignored.
-        $error: null,
+        // A step cannot write a framework field. This made-up answer is ignored.
+        $interruptResponses: { approve: true },
       }),
       route: () => 'recovered',
     })
@@ -32,5 +32,7 @@ export async function main(): Promise<void> {
   console.log(`signal: ${outcome.signal}`);
   console.log(`log: ${JSON.stringify(outcome.state.log)}`);
   console.log(`framework fields in the outcome: ${Object.keys(outcome.state).filter((key) => key.startsWith('$')).join(', ')}`);
+  console.log(`$error in the outcome: ${JSON.stringify(outcome.state.$error)}`);
+  console.log(`$interruptResponses in the outcome: ${JSON.stringify(outcome.state.$interruptResponses)}`);
 }
 // #endregion run

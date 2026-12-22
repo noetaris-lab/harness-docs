@@ -45,6 +45,8 @@ The sample uses the store in memory, from `@noetaris/harness-store`:
 
 <Snippet file="examples/concepts/sessions-and-runs/lifecycle.ts" region="agent" title="lifecycle.ts" />
 
+The agent is a shopping cart. The step `confirm` asks a person when the cart has three or more items: `ctx.interrupt(question, id)` pauses the run. `agent.resume(answer, sessionId, id)` continues it with the answer. [Interrupts & replay](../interrupts-and-replay/) explains both.
+
 <Snippet file="examples/concepts/sessions-and-runs/lifecycle.ts" region="phases" title="lifecycle.ts" />
 
 <Output file="examples/concepts/sessions-and-runs/phases.out.txt" />
@@ -69,7 +71,7 @@ flowchart TD
 
 The arrows are what a run can do to a session. A session that is `completed` is not closed: the next `run` on it is the next turn.
 
-A paused session has three causes, and `pendingInterrupts` and `signal` tell them apart: a question (`$interrupt`, with entries in `pendingInterrupts`), an unhandled error (`$error`), or a stop.
+A paused session has three causes, and `pendingInterrupts` and `signal` tell them apart: a question (`$interrupt`, with entries in `pendingInterrupts`), an unhandled error (`$error`), or a stop (no `signal`, and no entries).
 
 ### A run in progress
 
@@ -99,13 +101,19 @@ A store can keep every stored run of a session, not only the newest. `store.load
 
 The four versions tell the story of the session. Turn 1 completed. Turn 2 paused on its question, was saved again with the answer, and then completed.
 
+Versions 1 and 2 differ only in the last column. Version 2 is the save that `resume` makes before the step runs again: it holds the answer in `$interruptResponses`.
+
 So the history has one record for each save, not one for each turn. A turn with a question has several. With checkpoints, every finished step adds one more.
 
 ## Branching
 
 `store.branch(agentId, sessionId, runId)` creates a new session that starts from the state of one stored run. It returns the new session id.
 
-In the sample, the branch starts after turn 1, where the cart had only tea. The new turn adds honey there. The original session is not touched: it still has its three items.
+<Snippet file="examples/concepts/sessions-and-runs/lifecycle.ts" region="branch" title="lifecycle.ts" />
+
+<Output file="examples/concepts/sessions-and-runs/branch.out.txt" />
+
+The branch starts after turn 1, where the cart had only tea. The new turn adds honey there. The original session is not touched: it still has its three items.
 
 Use a branch to go back ("undo the last turn"), to try a different answer from the same point, or to copy a session before a risky change. The tutorial builds an undo command with it in [chapter 4](../../tutorial/ch-04/).
 

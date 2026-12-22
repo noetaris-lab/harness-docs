@@ -72,7 +72,7 @@ A call with a `requestId` first asks: has this session seen this request? The an
 | paused by a stop or an error | merges its input and continues | continues, **without** merging the input again |
 | a checkpoint of a run whose process died | merges its input and continues | continues, without merging the input again |
 
-The second sample shows the rows about pauses and errors:
+The second sample shows the rows about pauses and errors. Its step asks a question with `ctx.interrupt`, and `agent.resume` gives the answer. [Interrupts & replay](../interrupts-and-replay/) explains both.
 
 <Snippet file="examples/concepts/turns-and-request-id/requests.ts" region="paused" title="requests.ts" />
 
@@ -92,7 +92,7 @@ Three things are worth a closer look.
 
 - **Your side effects.** If you send an email or post a comment after the run, a repeat would send it again. A repeated request fires no observer hook, so an observer that sets a flag in `onRunStart` tells you whether the run was real. The tutorial uses this in [chapter 15](../../tutorial/ch-15/).
 - **Choosing the id.** Use something the sender controls and repeats exactly: a message id, a delivery id, a job id. A new random id for each attempt protects nothing.
-- **Two at the same moment.** Two identical requests that arrive together are safe only with a store that has claims. One of them runs, and the other gets `SessionBusyError` and can try again. Without claims, both may run.
+- **Two at the same moment.** In one process, the second call on the same agent throws `SessionInFlightError`. Between processes, two identical requests are safe only with a store that has claims: one runs, and the other resolves with `$error` and a `SessionBusyError`, and can try again. Without claims, both may run. See [Concurrency](../concurrency/).
 
 ## Limits
 
@@ -116,4 +116,6 @@ A cache of handled request ids next to your agent would also work, until the cac
 - [Idempotent requests](../../guides/production/idempotent-requests/)
 - [Retry & recovery](../../guides/production/retry-and-recovery/)
 - [Sessions & runs](../sessions-and-runs/)
+- [Interrupts & replay](../interrupts-and-replay/)
+- [Concurrency](../concurrency/)
 - [Store capabilities](../../reference/store-capabilities/)

@@ -24,11 +24,11 @@ The two halves change at different speeds. Models are replaced every few months,
 |---|---|
 | Running steps in order and following signals | What each step does |
 | Merging step updates into the state | The state fields and their reducers |
-| Saving and loading sessions | Which store to use |
-| Pausing on an interrupt and resuming | When to ask, and what |
-| Running fork branches in parallel | What each branch does |
-| Calling observers at each point of a run | What to do with that information |
-| Claims and checkpoints between processes | Delivering a request again after a crash |
+| Saving and loading [sessions](../sessions-and-runs/) | Which store to use |
+| Pausing on an [interrupt](../interrupts-and-replay/) and resuming | When to ask, and what |
+| Running [fork](../fork-join/) branches in parallel | What each branch does |
+| Calling [observers](../observers-events-lifecycle/) at each point of a run | What to do with that information |
+| [Claims](../concurrency/) and [checkpoints](../checkpoints/) between processes | Delivering a request again after a crash |
 | Nothing about models | Every model call: when, with which messages, tools and options |
 
 The last row is the important one.
@@ -59,6 +59,8 @@ This sample makes the point with a "model" that is a plain object. Look at the t
 <Output file="examples/concepts/architecture/any-model.out.txt" />
 
 No adapter package was involved. The harness ran a step, and the step called a function.
+
+Here the model is given once, to `createAgent`, and the harness declares it with `required()`. In [Your first agent](../../getting-started/first-agent/) it was given to each run, with `runtime()`. Both work. [Providers & ctx](../providers-and-ctx/) explains the choice.
 
 ### Why it is built this way
 

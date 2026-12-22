@@ -41,8 +41,9 @@ const harness = createHarness()({
 // #region run
 export async function main(): Promise<void> {
   const agent = createAgent('notes', harness, {});
-  const show = (label: string, state: Record<string, unknown>) =>
-    console.log(`${label}: ${JSON.stringify({ notes: state.notes, highest: state.highest, status: state.status, owner: state.owner })}`);
+  // Print the four declared fields, and leave out the fields the harness owns.
+  const show = (label: string, state: object) =>
+    console.log(`${label}: ${JSON.stringify(state, ['notes', 'highest', 'status', 'owner'])}`);
 
   // Turn 1 starts the session from the defaults. The input is merged into them through the reducers.
   const first = await agent.run({ notes: ['from the input'], owner: 'ana' }, { sessionId: 's1' });

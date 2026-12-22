@@ -45,7 +45,7 @@ const harness = createHarness<Ctx>()({
 
 // #region run
 export async function main(): Promise<void> {
-  // The harness learns about the model only here, as a value for the slot `model`.
+  // The harness learns about the model only here: it is a value you hand to `createAgent`.
   const agent = createAgent('echo', harness, { model: shout });
 
   const outcome = await agent.run({ messages: [{ role: 'user', content: 'hello, harness' }] }, {});

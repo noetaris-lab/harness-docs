@@ -29,6 +29,9 @@ const getWeather: Tool = {
     required: ['city'],
   },
 };
+
+// The function behind the tool. The model never sees it: your code calls it.
+const weatherIn = (city: string): string => `Rain, 24°C in ${city}`;
 // #endregion tool
 
 // #region round
@@ -45,7 +48,8 @@ export async function askWeather(model: LLM): Promise<void> {
   messages.push({ role: 'assistant', content: first.text, toolCalls: first.toolCalls });
   // Run each tool yourself, and answer each call with a tool message that has the call's id.
   for (const call of first.toolCalls) {
-    messages.push({ role: 'tool', toolCallId: call.id, content: 'Rain, 24°C' });
+    const { city } = call.input as { city: string };
+    messages.push({ role: 'tool', toolCallId: call.id, content: weatherIn(city) });
   }
 
   // Call 2. The model sees the call next to its result.

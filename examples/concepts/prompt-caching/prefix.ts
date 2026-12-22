@@ -27,6 +27,7 @@ export async function ask(model: LLM, customer: string, question: string): Promi
 // #region cost
 /** The tokens of one call, split by price. The three parts add up to `inputTokens`. */
 export function splitInput(usage: LLMResponse['usage']) {
+  // An absent count is unknown, not zero. It is counted as plain here, so the cost is an upper limit.
   const read = usage.cacheReadTokens ?? 0;
   const written = usage.cacheWriteTokens ?? 0;
   return { read, written, plain: usage.inputTokens - read - written };

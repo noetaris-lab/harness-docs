@@ -12,7 +12,8 @@ test('an unhandled step error pauses the run, and the next run tries the step ag
 
 test('a route that opted in decides what an error means', async () => {
   const output = await captureOutput(handledByRoute);
-  expect(output).toContain('signal done, result: ok after 3 tries');
+  // `tries` holds the failed attempts only: the step that failed could not count itself.
+  expect(output).toContain('signal done, result: ok after 3 tries, failed tries: 2');
   saveOutput(import.meta.url, 'route', output);
 });
 

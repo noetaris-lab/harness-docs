@@ -30,6 +30,8 @@ In this sample, `ran` counts how often each branch step ran, and `wait` is a tim
 
 `.join(name, …)` declares a normal step. The name makes it clear where the branches meet.
 
+The `hotels` branch asks a question. Ignore that for now: the section [a branch pauses](#a-branch-pauses) comes back to it.
+
 ## State in a fork
 
 Each branch starts with its own copy of the state. Its steps return updates, as always, and those updates stay inside the branch while it runs. Branches do not see each other's work.
@@ -58,9 +60,13 @@ The kept updates use memory until the join. A branch that loops many times and w
 
 ## What a fork does when…
 
+The sample runs the trip agent, reads the open question from the status, and answers it:
+
 <Snippet file="examples/concepts/fork-join/trip.ts" region="run" title="trip.ts" />
 
 <Output file="examples/concepts/fork-join/trip.out.txt" />
+
+The first line shows that the branches ran at the same time: two steps of 60 ms took about 60 ms, not 120. The sections below explain the other lines.
 
 ### …a branch pauses
 
@@ -68,18 +74,19 @@ A branch pauses like any step, with `ctx.interrupt`: see [Interrupts & replay](.
 
 After the answer, **only the paused branch ran again**. `findFlight` ran once, `findHotel` twice: its first attempt and its replay. The result of the finished branch went straight to the join.
 
-A fork can pause with several open questions, one for each paused branch. The outcome's `state.$interrupt` cannot hold more than one, so for a fork it is empty. `agent.status(sessionId).pendingInterrupts` lists them all, each with the path of its step, such as `search/hotels/findHotel`. The session stays paused until every one of them is answered.
+A fork can pause with several open questions, one for each paused branch. The outcome's `state.$interrupt` cannot hold more than one, so for a fork it is empty. `agent.status(sessionId).pendingInterrupts` lists them all, each with the path of its step, such as `search/hotels/findHotel`. This needs a session store.
 
-When you answer one question, every branch that is still paused runs again. A branch whose own question is still open reaches it again and pauses again.
+The session stays paused until every one of them is answered. When you answer one question, every branch that is still paused runs again. A branch whose own question is still open reaches it again and pauses again.
 
 ### …a branch fails
 
 A fork fails fast. When a step in one branch throws and nothing in that branch handles it, the harness aborts the `ctx.signal` of the other branches and waits until they have ended. Paused branches are dropped, and the fork counts as one failed step. The loop's [error step](../error-handling/#the-loop-handles-it) takes over, or the run pauses with `$error`.
 
 - **The fork fails with the error of the branch that ended failed first.** The order of the branches in the definition does not decide it.
-- **A branch that the abort cut is stopped, not failed.** Its own error step does not run, and `events.onError` is not called for it.
-- **A branch that ignores `ctx.signal` ends the step it is in,** then stops at its next step boundary. Its `onRunEnd` has `$stopped`. The fork waits for it and drops what it wrote.
+- **A branch that the abort cut, or that finished its step after the abort, is stopped, not failed.** Its own error step does not run, and what it wrote is dropped.
 - **A failed fork is not saved branch by branch.** When the run continues, the whole fork starts again.
+
+What observers and `events` callbacks see in this case is in [Observers, events & lifecycle](../observers-events-lifecycle/) and [Events & observer hooks](../../reference/events/#observer-hooks).
 
 ### …the run is stopped
 
@@ -127,4 +134,5 @@ When the amount of parallel work depends on the data, declare a fixed number of 
 - [Error handling](../error-handling/)
 - [Checkpoints](../checkpoints/)
 - [Cancellation](../cancellation/)
+- [Harness & loop builder](../../reference/harness-and-loop-builder/)
 - [Limitations](../../reference/limitations/)

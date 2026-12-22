@@ -21,5 +21,8 @@ test('framework fields are read by steps and written by the harness only', async
 
   expect(output).toContain('signal: recovered');
   expect(output).toContain('log: ["recovered from: the disk is full"]');
+  // The error step returned an answer for `$interruptResponses`. The harness dropped that key.
+  expect(output).toContain('$interruptResponses in the outcome: {}');
+  expect(output).toContain('$error in the outcome: null');
   saveOutput(import.meta.url, 'framework-fields', output);
 });

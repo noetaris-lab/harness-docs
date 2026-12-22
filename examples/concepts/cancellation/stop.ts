@@ -6,7 +6,7 @@ interface Ctx {
   model: LLM;
   /** Whether the step hands the run's signal to the model call. */
   forwardSignal: boolean;
-  /** A time limit for the model call, in milliseconds. 0: none. */
+  /** A time limit for the model call, in milliseconds. */
   timeoutMs: number;
 }
 
@@ -22,13 +22,12 @@ const harness = createHarness<Ctx>()({
       .start()
       .step('ask', {
         run: async (_state, ctx) => {
-          // The harness never passes ctx.signal to the model. The step decides.
-          const signals: AbortSignal[] = [];
-          if (ctx.forwardSignal) signals.push(ctx.signal);
-          if (ctx.timeoutMs > 0) signals.push(AbortSignal.timeout(ctx.timeoutMs));
+          // The call ends when the run is stopped, or at the time limit, whichever comes first.
+          const signal = AbortSignal.any([ctx.signal, AbortSignal.timeout(ctx.timeoutMs)]);
           const response = await ctx.model.invoke(
             [{ role: 'user', content: 'Tell me a long story.' }],
-            signals.length > 0 ? { signal: AbortSignal.any(signals) } : {},
+            // The harness never passes ctx.signal to the model. The step decides.
+            ctx.forwardSignal ? { signal } : {},
           );
           return { answer: response.text };
         },
@@ -58,7 +57,7 @@ export async function runScenario(model: LLM, scenario: Scenario): Promise<void>
   const agent = createAgent('storyteller', harness, {
     model,
     forwardSignal: scenario.forwardSignal,
-    timeoutMs: scenario.timeoutMs ?? 0,
+    timeoutMs: scenario.timeoutMs ?? 5_000,
   });
   const controller = new AbortController();
   const started = Date.now();

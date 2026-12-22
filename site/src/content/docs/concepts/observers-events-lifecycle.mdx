@@ -40,17 +40,7 @@ Every step that starts also settles, exactly once, whatever happened in between.
 
 They do not exclude each other. All three are meant only to watch: none of them is a way to change the state or the path of a run.
 
-All three are guarded. When your code throws, the run goes on as if it had returned, and the error goes to `onObserverError`. The `hookName` there says where it came from:
-
-| | `hookName` |
-|---|---|
-| An observer hook | The name of the hook, such as `onStepEnd` |
-| A `listeners` callback | `'listener'`, with the name of the event as `eventName` |
-| An `events` callback | `'events.'` and the name of the callback, such as `'events.onAfterStep'` |
-
-See [An observer cannot break a run](#an-observer-cannot-break-a-run). So a throw in a callback is not a way to stop a run: call `handle.stop()`, or throw in the step.
-
-`listeners` and `events` are not saved with the session. A run that is resumed in another process with `agent.resume` calls only the ones passed to that call. Also, `events.onAfterStep` gets the live state object, not a copy: read it, and do not change it.
+All three are guarded: code of yours that throws never breaks the run. See [A watcher cannot break a run](#a-watcher-cannot-break-a-run).
 
 ## Observers
 
@@ -65,6 +55,8 @@ The sample is a loop with two steps, on an in-memory session store. The first st
 <Snippet file="examples/concepts/observers/lifecycle.ts" region="hooks" title="lifecycle.ts" />
 
 <Output file="examples/concepts/observers/hooks.out.txt" />
+
+Read it from top to bottom: each line is one hook call. `wrap` encloses the step, and inside `count` it also encloses `db.query`.
 
 | Hook | Called |
 |---|---|
@@ -107,11 +99,21 @@ A recorder needs nothing else. If you write one hook, write this one.
 - **To one run:** `observer` in the resources of `agent.run` or `agent.resume`. It is added to the agent's observer, not put in its place.
 - **Several at once:** `composeObservers([a, b])` makes one observer out of many.
 
-### An observer cannot break a run
+### A watcher cannot break a run
 
-A hook that throws is cut off from that call. The error goes to `onObserverError`, or to `console.error`, and the run goes on. `onObserverError` is an option of `createAgent`, or a resource of `agent.run` for one call. The same holds for the observer that model adapters call.
+A throw from an observer hook is caught. The error goes to `onObserverError`, or to `console.error`, and the run goes on as if the hook had returned. `onObserverError` is an option of `createAgent`, or a resource of `agent.run` for one call. The same holds for the observer that model adapters call.
 
-The same sink gets the errors of `listeners` and `events` callbacks. A hook gets the error object that was thrown, while `state.$error` holds a plain copy of it: see [Error handling](../error-handling/).
+The same sink gets the errors of `listeners` and `events` callbacks. The `hookName` there says where the error came from:
+
+| | `hookName` |
+|---|---|
+| An observer hook | The name of the hook, such as `onStepEnd` |
+| A `listeners` callback | `'listener'`, with the name of the event as `eventName` |
+| An `events` callback | `'events.'` and the name of the callback, such as `'events.onAfterStep'` |
+
+So a throw in a hook or a callback is not a way to stop a run: call `handle.stop()`, or throw in the step.
+
+A hook such as `onStepError` gets the error object that a step threw, while `state.$error` holds a plain copy of it: see [Error handling](../error-handling/).
 
 ## Events from steps
 
@@ -124,6 +126,8 @@ An event is not state. It is not saved, it does not reach the next step, and it 
 <Output file="examples/concepts/observers/callbacks.out.txt" />
 
 `events.onComplete` did not fire here: the run paused on its question, and a paused run is not complete.
+
+`listeners` and `events` are not saved with the session. A run that is resumed in another process with `agent.resume` calls only the ones passed to that call. Also, `events.onAfterStep` gets the live state object, not a copy: read it, and do not change it.
 
 Some event names are already in use, by the packages around the core:
 
@@ -140,7 +144,7 @@ Because adapters and `runTool` emit these, a tracing or cost observer works with
 
 Hooks are notifications. They return before the work happens, so they cannot surround it. Tracing needs to surround work: a span must be open while the code inside it runs.
 
-`wrap` is the hook for that. The harness calls it around each step's `run`. A step can also mark a piece of its own work with `ctx.within(type, payload, fn)`, and observers get to wrap that too. In the output above, `db.query` is wrapped inside the step `count`.
+`wrap` is the hook for that. The harness calls it around each step's `run`. A step can also mark a piece of its own work with `ctx.within(type, payload, fn)`, and observers get to wrap that too. In the first output of this page, `db.query` is wrapped inside the step `count`.
 
 The harness does not trust a wrapper with the work itself. `fn` runs exactly once, and the step gets `fn`'s own result, whatever the wrapper does.
 
@@ -176,5 +180,5 @@ The tutorial uses an observer from a package in [chapter 12](../../tutorial/ch-1
 - [OpenTelemetry setup](../../guides/observability/opentelemetry-setup/)
 - [Progress events](../../guides/tools/progress-events/)
 - [Recording & playback](../recording-and-playback/)
-- [Events](../../reference/events/)
+- [Events & observer hooks](../../reference/events/)
 - [Telemetry](../../reference/telemetry/)

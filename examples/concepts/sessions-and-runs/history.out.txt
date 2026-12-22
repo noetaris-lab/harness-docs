@@ -1,6 +1,4 @@
-version 0  completed signal: ordered    items: tea
-version 1  paused    signal: $interrupt items: tea, cup, spoon
-version 2  paused    signal: $interrupt items: tea, cup, spoon
-version 3  completed signal: ordered    items: tea, cup, spoon
-branch: signal ordered, items: tea, honey
-original: items: tea, cup, spoon
+version 0  completed signal: ordered    items: tea              answers: {}
+version 1  paused    signal: $interrupt items: tea, cup, spoon  answers: {}
+version 2  paused    signal: $interrupt items: tea, cup, spoon  answers: {"confirm":true}
+version 3  completed signal: ordered    items: tea, cup, spoon  answers: {}

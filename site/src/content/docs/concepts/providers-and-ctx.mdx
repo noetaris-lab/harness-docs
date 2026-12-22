@@ -65,7 +65,7 @@ The loop and the steps are the same. The agents differ in one value.
 
 ### Which kind for the model
 
-Both `required()` and `runtime()` work for a model. `runtime()` is flexible: each call can choose its model. `required()` is simpler for agents that pause.
+Both `required()` and `runtime()` work for a model. `runtime()` is flexible: each call can choose its model. `required()` is simpler for agents that pause to ask a person (see [Interrupts & replay](../interrupts-and-replay/)).
 
 The reason is `agent.resume`. `runtime()` values are not saved with the session, so a call that resumes a paused run in another process must pass every one of them again, in its fourth argument. A missing one throws `MissingRuntimeSlotError`. A `required()` value is part of the agent, and needs nothing at the call.
 
@@ -99,7 +99,7 @@ A route gets none of this. It has only the state.
 
 ## Reserved keys of a run
 
-The second argument of `agent.run` carries your `runtime()` values. It also carries options for the run itself, under names you cannot use for a slot. `agent.resume` takes the same object as its fourth argument:
+The second argument of `agent.run` carries your `runtime()` values. It also carries options for the run itself, under names you cannot use for a slot. `agent.resume` takes the same object as its fourth argument. Each key has its own page, and [Run resources & ctx](../../reference/run-resources-and-ctx/) lists them all.
 
 | Key | Purpose |
 |---|---|
@@ -124,5 +124,6 @@ None of these reach `ctx` under their own name. The session id and the signal do
 ## Related pages
 
 - [LLM contract](../llm-contract/)
+- [Harness & loop builder](../../reference/harness-and-loop-builder/)
 - [Run resources & ctx](../../reference/run-resources-and-ctx/)
 - [Switching & fallback providers](../../guides/providers/switching-and-fallback/)

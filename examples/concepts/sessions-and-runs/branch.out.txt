@@ -1,0 +1,2 @@
+branch: signal ordered, items: tea, honey
+original: items: tea, cup, spoon

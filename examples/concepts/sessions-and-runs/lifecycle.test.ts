@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { captureOutput, saveOutput } from '../../_shared/capture.ts';
-import { history, phases, running } from './lifecycle.ts';
+import { branch, history, phases, running } from './lifecycle.ts';
 
 test('a session moves through its phases, and its history can be branched', async () => {
   const first = await captureOutput(phases);
@@ -16,9 +16,17 @@ test('a session moves through its phases, and its history can be branched', asyn
   saveOutput(import.meta.url, 'phases', first);
 
   const second = await captureOutput(history);
-  expect(second).toContain('branch: signal ordered, items: tea, honey');
-  expect(second).toContain('original: items: tea, cup, spoon');
+  const versions = second.trim().split('\n');
+  expect(versions).toHaveLength(4);
+  // Versions 1 and 2 are both paused. Only version 2 holds the answer that `resume` saved.
+  expect(versions[1]).toContain('answers: {}');
+  expect(versions[2]).toContain('answers: {"confirm":true}');
   saveOutput(import.meta.url, 'history', second);
+
+  const third = await captureOutput(branch);
+  expect(third).toContain('branch: signal ordered, items: tea, honey');
+  expect(third).toContain('original: items: tea, cup, spoon');
+  saveOutput(import.meta.url, 'branch', third);
 });
 
 test('with checkpoints, another instance sees a run in progress as running', async () => {

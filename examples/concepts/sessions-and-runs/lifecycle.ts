@@ -54,17 +54,25 @@ export async function history(): Promise<void> {
   const runs = await store.loadHistory('shop', 'cart-1');
   for (const run of runs) {
     const items = (run.finalState.items as string[]).join(', ');
-    console.log(`version ${run.version}  ${run.phase.padEnd(9)} signal: ${String(run.signal ?? '-').padEnd(10)} items: ${items}`);
+    const answers = JSON.stringify(run.finalState.$interruptResponses);
+    console.log(
+      `version ${run.version}  ${run.phase.padEnd(9)} signal: ${String(run.signal ?? '-').padEnd(10)} items: ${items.padEnd(16)} answers: ${answers}`,
+    );
   }
+}
+// #endregion history
 
-  // A new session that starts from the state after turn 1.
+// #region branch
+export async function branch(): Promise<void> {
+  // A new session that starts from the state after turn 1, the oldest stored run.
+  const runs = await store.loadHistory('shop', 'cart-1');
   const afterTurn1 = runs[0]!;
   const copy = await store.branch('shop', 'cart-1', afterTurn1.runId);
   const outcome = await agent.run({ items: ['honey'] }, { sessionId: copy });
   console.log(`branch: signal ${outcome.signal}, items: ${(outcome.state.items).join(', ')}`);
   console.log(`original: items: ${((await store.load('shop', 'cart-1'))!.finalState.items as string[]).join(', ')}`);
 }
-// #endregion history
+// #endregion branch
 
 // #region running
 /** With `checkpoint: 'step'`, a run in progress is visible to other instances: each finished step is saved. */

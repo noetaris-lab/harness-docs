@@ -4,7 +4,7 @@ import { InMemorySessionStore } from '@noetaris/harness-store';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** How often each branch step ran. */
-export const ran: Record<string, number> = { flights: 0, hotels: 0 };
+export const ran = { flights: 0, hotels: 0 };
 
 const harness = createHarness()({
   city: field<string>({ default: () => '' }),
@@ -23,7 +23,7 @@ const harness = createHarness()({
           .start()
           .step('findFlight', {
             run: async (state) => {
-              ran.flights! += 1;
+              ran.flights += 1;
               await wait(60);
               return { flight: `flight to ${state.city}` };
             },
@@ -37,7 +37,7 @@ const harness = createHarness()({
           .start()
           .step('findHotel', {
             run: async (state, ctx) => {
-              ran.hotels! += 1;
+              ran.hotels += 1;
               await wait(60);
               // This branch asks a question. The other branch does not wait for it.
               const stars = await ctx.interrupt('How many stars?', 'stars');
