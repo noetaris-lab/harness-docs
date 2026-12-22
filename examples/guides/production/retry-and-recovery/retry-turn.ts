@@ -1,7 +1,7 @@
 // #region setup
 import type { Agent, ErrorInfo } from '@noetaris/harness';
 
-/** Errors that say "not now", not "this failed": do not count them as failed attempts of a step. */
+/** Errors that say "not now", not "this failed". They are retried like the others, and reported as "the session is busy". */
 const WAIT_AND_RETRY = new Set(['SessionBusyError', 'LeaseExpiredError']);
 /** Errors that a retry cannot fix. */
 const DO_NOT_RETRY = new Set(['SessionPendingInterruptError']);

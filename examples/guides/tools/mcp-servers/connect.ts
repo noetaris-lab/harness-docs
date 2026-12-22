@@ -69,8 +69,15 @@ export async function askWithNotes(model: LLM, question: string, command: string
 
 // #region manager
 /** Two servers behind one manager. A call goes to the server that lists the tool. */
-export async function connectTwo(command: string, args: string[]): Promise<MCPManager> {
-  return new MCPManager([await connectStdio(command, args, 'work'), await connectStdio(command, args, 'home')]);
+export async function connectTwo(command: string, args: string[]) {
+  const clients = [await connectStdio(command, args, 'work'), await connectStdio(command, args, 'home')];
+  // Keep the clients: the manager has no method that closes all its servers.
+  return { manager: new MCPManager(clients), clients };
+}
+
+/** Closes every connection, and stops the servers that were started as child processes. */
+export async function closeAll(clients: MCPClient[]): Promise<void> {
+  await Promise.all(clients.map((client) => client.disconnect()));
 }
 // #endregion manager
 

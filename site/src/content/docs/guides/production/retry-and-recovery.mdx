@@ -69,7 +69,9 @@ Remember that the failed attempt's update is not applied. Count attempts in a st
 
 ## Retry a turn
 
-When a step throws and nothing in the loop handles it, the run ends with `$error`. With a session store, nothing is lost: the session is saved as paused at the step that failed. Running the session again runs that step again.
+A turn is one request on a session, and everything the agent does to answer it. [Turns & requestId](../../../concepts/turns-and-request-id/) explains it.
+
+When a step throws and nothing in the loop handles it, the run ends with the signal `$error`, and a copy of the error is in `state.$error`. With a session store, nothing is lost: the session is saved as paused at the step that failed. Running the session again runs that step again.
 
 So the caller can retry the turn. The sample starts with the options of the function, and two sets of error names. `Agent` is the type of what `createAgent` returns.
 
@@ -108,11 +110,13 @@ Do not retry:
 - **`SessionPendingInterruptError`.** The session waits for a person. Answer the question.
 - **A rejected run.** A promise that rejects means a mistake in the loop definition, such as an unknown signal. Fix the code.
 
-Wait, then try again. These are not failures of the turn:
+Wait, then try again. These errors say "not now", not "this failed":
 
 - **`SessionBusyError`.** Another process is working on the session. With the same `requestId` you then get that process's result.
 - **`LeaseExpiredError`.** This process was too slow and lost the session to another one. Its work was not saved.
 - **`SessionInFlightError`.** This process already runs the session. `agent.run` throws this error; it is not in the outcome, so `runTurn` lets it through to its caller.
+
+`runTurn` counts the first two like any other failed attempt, so `attempts` is the limit for both kinds together. The only difference is the reason it gives to `onRetry`: "the session is busy".
 
 ## After a crash
 

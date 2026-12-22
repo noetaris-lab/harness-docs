@@ -40,6 +40,8 @@ Return text from a tool. A result goes back to the model as a message, and a mes
 
 `Ctx` says what the steps get: a model and the tools. `createHarness<Ctx>()` takes the state fields, and `.provide` says where each part of `Ctx` comes from.
 
+`required()` means that the value is given once, to `createAgent`. Getting started used `runtime()`, where the value comes with each run. The choices are compared in [Where tools come from](#where-tools-come-from).
+
 <Snippet file="examples/guides/tools/tool-loop/tool-loop.ts" region="loop" title="tool-loop.ts" />
 
 The four numbered comments are the whole pattern:
@@ -57,9 +59,19 @@ The last step, `give_up`, is for a model that never stops asking. It is explaine
 
 <Snippet file="examples/guides/tools/tool-loop/tool-loop.ts" region="run" title="tool-loop.ts" />
 
+To run it with a real model, add a small program that calls `ask`:
+
+<Snippet file="examples/guides/tools/tool-loop/main.ts" region="main" title="main.ts" />
+
+`pickModel()` is the helper from [Your first agent](../../../getting-started/first-agent/). It reads the provider and the model name from the environment. With Ollama:
+
+<Snippet file="examples/guides/tools/tool-loop/commands.sh" region="run" title="" />
+
+For another provider, change the two variables as [Your first agent](../../../getting-started/first-agent/#3-run-it) shows. The program prints the signal and the conversation:
+
 <Output file="examples/guides/tools/tool-loop/tool-loop.out.txt" />
 
-This output was made in a test, with a scripted model that gives the same two answers each time. For a real model, pass a model object of a provider, as shown in the provider guides: [Anthropic](../../providers/anthropic/), [OpenAI](../../providers/openai/), [Gemini](../../providers/gemini/) or [Ollama](../../providers/ollama/).
+This output was made in a test, with a scripted model that gives the same two answers each time. With a real model the words of the answer differ, and the call ids are long random strings, not `call-1`.
 
 The model asked for two tools in one message. Each call got its own result, and the second model call wrote the answer.
 

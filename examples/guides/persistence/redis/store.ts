@@ -1,7 +1,7 @@
 // #region imports
 import { RedisSessionStore } from '@noetaris/harness-store-redis';
 import { Redis } from 'ioredis';
-import { createWorker } from '../postgres/store.ts';
+import { createWorker } from '../worker.ts';
 // #endregion imports
 
 // #region open

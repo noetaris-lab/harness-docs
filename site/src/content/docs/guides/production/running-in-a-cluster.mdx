@@ -7,6 +7,8 @@ import Snippet from '../../../../components/Snippet.astro';
 
 This guide lists what to set up before more than one process serves the same agent. Each item is short. The reasons are in [Concurrency](../../../concepts/concurrency/) and [Checkpoints](../../../concepts/checkpoints/).
 
+The guide speaks of turns. A turn is one request on a session, and everything the agent does to answer it. [Turns & requestId](../../../concepts/turns-and-request-id/) explains them.
+
 The samples of steps 2, 4 and 5 are parts of one small file, `instance.ts`: an agent with one step that calls a model, and a function that handles a request. It starts with these imports:
 
 <Snippet file="examples/guides/production/running-in-a-cluster/instance.ts" region="imports" title="instance.ts" />
@@ -45,7 +47,7 @@ A claim ends by itself when its owner does not renew it. That time is the claim 
 | For a process | The environment variable `HARNESS_CLAIM_TTL_MS` |
 | Default | 30 seconds |
 
-A short TTL means a dead instance is replaced sooner. It also means a slow step loses its claim sooner. Start with the default, and lower it only when the next step is in place.
+A short TTL means a dead instance is replaced sooner. It also means a slow step loses its claim sooner. Start with the default. Lower it only after you have set up keep-alive, which is item 4 below.
 
 ## 4. Keep the claim alive in long steps
 

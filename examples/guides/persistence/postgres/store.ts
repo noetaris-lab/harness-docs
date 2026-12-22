@@ -1,7 +1,7 @@
 // #region imports
-import { createAgent, createHarness, field, type SessionStore } from '@noetaris/harness';
 import { PostgresSessionStore } from '@noetaris/harness-store-postgres';
 import pg from 'pg';
+import { createWorker } from '../worker.ts';
 // #endregion imports
 
 // #region open
@@ -32,31 +32,6 @@ export async function migrate(connectionString: string): Promise<void> {
   }
 }
 // #endregion migrate
-
-// #region agent
-/** A job that takes a moment, so that two workers can meet on the same session. */
-export function createWorker(store: SessionStore, instanceId: string) {
-  const harness = createHarness()({
-    log: field<string[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }),
-  })
-    .store({ session: store })
-    .loop((l) =>
-      l
-        .start()
-        .step('work', {
-          run: async () => {
-            await new Promise((done) => setTimeout(done, 100));
-            return { log: [`${instanceId} worked`] };
-          },
-          route: () => 'done',
-        })
-        .on('done')
-        .end(),
-    );
-  // The fourth argument holds the agent options. `instanceId` names this process.
-  return createAgent('job', harness, {}, { instanceId });
-}
-// #endregion agent
 
 // #region demo
 export async function demo(connectionString: string, sessionId: string): Promise<void> {

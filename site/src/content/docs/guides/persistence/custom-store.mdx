@@ -40,7 +40,15 @@ Give the store to a harness like any other store: `.store({ session: new MapSess
 
 ## Load and save
 
+`save` can throw two errors. The file defines them above the class:
+
+<Snippet file="examples/guides/persistence/custom-store/map-store.ts" region="errors" title="map-store.ts" />
+
+Then the two required methods:
+
 <Snippet file="examples/guides/persistence/custom-store/map-store.ts" region="required" title="map-store.ts" />
+
+The first check in `save`, the one that throws `LeaseLostError`, belongs to claims. Skip it for now: [Fencing](#fencing) explains it. A store without claims leaves it out.
 
 ### The version check
 
@@ -48,9 +56,7 @@ Every stored run has a `version`. The first run of a session has 0, and each sav
 
 This one rule is what keeps two writers from overwriting each other. It must be **atomic**: reading the newest version and writing the new run must be one step that no other writer can get between. In a database that is a transaction, a unique key on session and version, or a compare-and-set.
 
-The error must have the name `ConcurrentModificationError`. The harness recognises it by that name, not by its class:
-
-<Snippet file="examples/guides/persistence/custom-store/map-store.ts" region="errors" title="map-store.ts" />
+The error must have the name `ConcurrentModificationError`. The harness recognises it by that name, not by its class. That is why the class above sets `this.name`.
 
 ### Copies, not references
 

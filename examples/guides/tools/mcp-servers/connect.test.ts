@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { captureOutput, saveOutput } from '../../../_shared/capture.ts';
 import { callTools, say, scripted } from '../../../_shared/scripted.ts';
 import { createToolAgent } from '../tool-loop/tool-loop.ts';
-import { askWithNotes, callMcpTool, connectStdio, connectTwo, mcpTools, refreshingManager } from './connect.ts';
+import { askWithNotes, callMcpTool, closeAll, connectStdio, connectTwo, mcpTools, refreshingManager } from './connect.ts';
 
 // The sample server, started with Node and tsx as a child process.
 const server = fileURLToPath(new URL('./notes-server.ts', import.meta.url));
@@ -48,7 +48,7 @@ test('with a prefix, a tool is listed and called under the prefixed name', async
 });
 
 test('a manager sends each call to the server that lists the tool', async () => {
-  const manager = await connectTwo(process.execPath, ['--import', 'tsx', server]);
+  const { manager, clients } = await connectTwo(process.execPath, ['--import', 'tsx', server]);
   try {
     const tools = mcpTools(manager);
     expect(Object.keys(tools)).toEqual(['work__add', 'work__list', 'home__add', 'home__list']);
@@ -61,9 +61,10 @@ test('a manager sends each call to the server that lists the tool', async () => 
     // The manager does not guess the server for a name without a prefix.
     await expect(callMcpTool(manager, 'add', { text: 'x' })).rejects.toBeInstanceOf(MCPToolNotFoundError);
   } finally {
-    await manager.removeServer(process.execPath);
-    await manager.removeServer(process.execPath);
+    await closeAll(clients);
   }
+  // Both child processes were stopped.
+  expect(clients.map((each) => each.connected)).toEqual([false, false]);
 });
 
 test('MCP tools work in the tool loop next to local tools', async () => {

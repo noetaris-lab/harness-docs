@@ -31,8 +31,8 @@ export async function askWithProgress(model: LLM, question: string, print: (line
     },
   );
 
-  const last = (outcome.state.messages as Array<{ role: string; content?: string }>).at(-1);
-  return last?.content ?? '';
+  const last = outcome.state.messages.at(-1);
+  return last?.role === 'assistant' ? (last.content ?? '') : '';
 }
 // #endregion tool-progress
 

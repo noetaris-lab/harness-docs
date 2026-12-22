@@ -26,7 +26,7 @@ If your steps run tools with `runTool`, the events are already there. `runTool` 
 
 <Snippet file="examples/guides/tools/progress-events/progress.ts" region="tool-progress" title="progress.ts" />
 
-Called with the question "Is it raining in Hanoi?", it prints:
+To call it with a real model, use `pickModel()` in a small program, as in [Run it](../tool-loop/#run-it) of the tool loop guide. Called with the question "Is it raining in Hanoi?", it prints:
 
 <Output file="examples/guides/tools/progress-events/tool-progress.out.txt" />
 
@@ -82,6 +82,6 @@ Both receive the same events. Use listeners for what one caller wants to see, an
 ## Related pages
 
 - [Implement a tool loop](../tool-loop/)
-- [Events](../../../reference/events/)
+- [Events & observer hooks](../../../reference/events/)
 - [Observers, events & lifecycle](../../../concepts/observers-events-lifecycle/)
 - [Serving over HTTP](../../production/serving-over-http/)

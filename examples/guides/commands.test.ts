@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const scripts = ['./observability/commands.sh', './testing/commands.sh', './debugging/commands.sh', './persistence/postgres/commands.sh', './tools/mcp-servers/commands.sh'];
+const scripts = ['./observability/commands.sh', './testing/commands.sh', './debugging/commands.sh', './persistence/postgres/commands.sh', './tools/mcp-servers/commands.sh', './production/serving-over-http/commands.sh'];
 
 test('every package in the install commands is installed for the samples', () => {
   const manifest = JSON.parse(read('../package.json')) as { dependencies: Record<string, string>; devDependencies?: Record<string, string> };

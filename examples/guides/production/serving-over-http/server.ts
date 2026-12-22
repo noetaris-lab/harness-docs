@@ -143,6 +143,8 @@ export function createHttpServer(model: LLM, store: SessionStore): Server & { st
       // This process already runs a turn on the session. `agent.run` and `agent.resume` throw
       // this error at once: they do not resolve with `$error`.
       if (error instanceof SessionInFlightError) return send(response, 409, { status: 'busy' });
+      // `readJson` could not parse the body: a mistake of the client, not of the server.
+      if (error instanceof SyntaxError) return send(response, 400, { error: 'the body is not valid JSON' });
       return send(response, 500, { error: error instanceof Error ? error.message : String(error) });
     }
   });

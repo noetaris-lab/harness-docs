@@ -17,11 +17,13 @@ This guide shows how to offer an agent as an HTTP service. The sample uses Node'
 | `GET /sessions/:id` | Tells where the session stands | `agent.status` |
 | `POST /sessions/:id/stream` | A turn with progress events | `agent.run` with `listeners` |
 
+A turn is one request on a session, and everything the agent does to answer it. [Turns & requestId](../../../concepts/turns-and-request-id/) explains it.
+
 The session id is in the URL. The client chooses it, or your API hands one out. Use a [session store](../../persistence/choosing-a-store/), so that a session lives longer than one request.
 
 ## The agent
 
-The service is two files. The first one is the agent: a small support agent with one step. A message that mentions a refund needs a person's approval, asked with `ctx.interrupt` under the id `refund`. The step emits a `progress` event, and the loop ends with the signal `answered`.
+The service is two files. The first one is the agent: a small support agent with one step. A message that mentions a refund needs a person's approval, asked with [`ctx.interrupt`](../../../concepts/interrupts-and-replay/) under the id `refund`. The step emits a `progress` event, and the loop ends with the signal `answered`.
 
 <Snippet file="examples/guides/production/serving-over-http/agent.ts" title="agent.ts" />
 
@@ -55,7 +57,7 @@ Two requests and their answers, as status code and body:
 
 ## A status code for each outcome
 
-`agent.run` resolves also when a step or the store failed, so the handler reads the outcome and chooses the answer. `toResponse` stands above `createHttpServer` in the file:
+`agent.run` resolves also when a step or the store failed. A failure is the signal `$error`, with a copy of the error in `state.$error`, as [Error handling](../../../concepts/error-handling/) explains. So the handler reads the outcome and chooses the answer. `toResponse` stands above `createHttpServer` in the file:
 
 <Snippet file="examples/guides/production/serving-over-http/server.ts" region="outcome" title="server.ts" />
 
@@ -70,6 +72,8 @@ Two requests and their answers, as status code and body:
 | A stop: the signal is `null` | `503` | Try again. The turn continues. |
 
 One case does not come as an outcome. When this process already runs a turn on the session, `agent.run` and `agent.resume` throw `SessionInFlightError` at once. A double click or a client retry during a slow turn does this. The `catch` at the end of the server turns it into `409`, the same answer as for a session that is busy in another process.
+
+The same `catch` answers `400` for a body that is not JSON, which `readJson` reports with a `SyntaxError`. Any other error is `500`.
 
 Send a `requestId` with every request you may repeat. Then "try again" is always safe.
 
@@ -115,7 +119,25 @@ Call `stopRuns()` when the process gets `SIGTERM`, then close the server:
 
 Each stopped run is saved as paused. The client gets `503`, sends the request again, and another instance continues the turn.
 
-Start the service with a model and a store, for example `serve(model, new LocalFileSessionStore({ dir: './sessions' }), 3000)`. The model is an object of a provider package; see the provider guides, such as [Anthropic](../../providers/anthropic/) or [Ollama](../../providers/ollama/).
+## Run it
+
+A third small file starts the service with a model and a store:
+
+<Snippet file="examples/guides/production/serving-over-http/main.ts" region="main" title="main.ts" />
+
+`pickModel()` is the helper from [Your first agent](../../../getting-started/first-agent/). The store is the [local file store](../../persistence/in-memory-and-local-file/) of `@noetaris/harness-store`:
+
+<Snippet file="examples/guides/production/serving-over-http/commands.sh" region="install" title="" />
+
+Start the service. With Ollama:
+
+<Snippet file="examples/guides/production/serving-over-http/commands.sh" region="run" title="" />
+
+Then send a message from a second terminal, and ask where the session stands. `-i` makes `curl` print the status code:
+
+<Snippet file="examples/guides/production/serving-over-http/commands.sh" region="curl" title="" />
+
+The answers have the shape shown in [One turn per request](#one-turn-per-request), with the words of your model.
 
 ## Before production
 

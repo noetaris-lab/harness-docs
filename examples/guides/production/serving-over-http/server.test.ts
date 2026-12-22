@@ -89,6 +89,19 @@ test('a failing model gives 502, and the same request can be sent again', async 
   expect(mock.lastMessages).toHaveLength(1);
 });
 
+test('a body that is not JSON gets 400, and no turn runs', async () => {
+  const { base, call } = await start();
+
+  const post = (path: string) => fetch(`${base}${path}`, { method: 'POST', body: '{bad' });
+  const message = await post('/sessions/s10/messages');
+  const stream = await post('/sessions/s10/stream');
+
+  expect(message.status).toBe(400);
+  expect(await message.json()).toEqual({ error: 'the body is not valid JSON' });
+  expect(stream.status).toBe(400);
+  expect((await call('GET', '/sessions/s10')).body).toEqual({ phase: 'fresh' });
+});
+
 test('progress is sent as server-sent events, then the result', async () => {
   const { base } = await start();
 

@@ -5,7 +5,9 @@ description: Pick a session store for a harness agent - what each store can do, 
 
 import Output from '../../../../components/Output.astro';
 
-This guide helps you choose where an agent's sessions are saved. The choice decides what survives a restart, whether several processes can share sessions, and which features you can use.
+This guide helps you choose where an agent's sessions are saved. A session is one thread of work, such as a conversation, that continues over several `agent.run` calls. [Sessions & runs](../../../concepts/sessions-and-runs/) explains it.
+
+The choice decides what survives a restart, whether several processes can share sessions, and which features you can use.
 
 ## Do you need a store at all
 
@@ -38,7 +40,7 @@ A store must load and save the newest state of a session. Everything else is opt
 | History | Reading earlier runs of a session, branching, playback of recordings |
 | Branch | A new session that starts from an earlier state, for example "undo" |
 | `findRequest` | Recognising a repeated request that is not the newest one of its session |
-| Claims | Keeping two processes off the same session, and fencing a process that lost its claim |
+| [Claims](../../../concepts/concurrency/) | Keeping two processes off the same session, and refusing the saves of a process that lost its claim (fencing) |
 
 ## Which one to use
 
@@ -62,7 +64,14 @@ If you need any of these, use PostgreSQL.
 
 ### What you give up without claims
 
-The stores in memory and in files have no claims. Two processes that run the same session at the same time both do the work, and only the first save is accepted. For one process this never happens. For several, choose a store with claims.
+The stores in memory and in files have no claims. Two runs on the same session at the same time both do the work.
+
+| Store | What happens to the two saves |
+|---|---|
+| In memory | The first save is accepted. The second is refused and reported to `events.onStoreError`. Its run still ends with its own signal, so the caller is not told. |
+| Local files | The store has no locking. Two processes can both write. The file then holds two runs with the same version, and the session is damaged. |
+
+Use these stores from one process, with one run on a session at a time. For several processes, choose a store with claims.
 
 ## Your own storage
 
@@ -75,3 +84,5 @@ If your sessions must live somewhere else, such as another database, you can wri
 - [Redis store](../redis/)
 - [Write a custom store](../custom-store/)
 - [Store capabilities](../../../reference/store-capabilities/)
+- [Sessions & runs](../../../concepts/sessions-and-runs/)
+- [Concurrency](../../../concepts/concurrency/)

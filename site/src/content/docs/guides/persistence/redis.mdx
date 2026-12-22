@@ -6,7 +6,7 @@ description: Save sessions in Redis with harness-store-redis - setup, keys, clai
 import Snippet from '../../../../components/Snippet.astro';
 import Output from '../../../../components/Output.astro';
 
-This guide shows how to keep sessions in Redis. The Redis store is fast and has claims, so several processes can share sessions. It keeps only the newest run of each session. Read [what you give up](#what-this-store-does-not-keep) before you choose it.
+This guide shows how to keep sessions in Redis. The Redis store is fast and has [claims](../../../concepts/concurrency/), so several processes can share [sessions](../../../concepts/sessions-and-runs/). It keeps only the newest run of each session. Read [what you give up](#what-this-store-does-not-keep) before you choose it.
 
 ## Install
 
@@ -24,7 +24,7 @@ The samples of this page are in one file, with these imports. Note that `Redis` 
 
 <Snippet file="examples/guides/persistence/redis/store.ts" region="imports" title="store.ts" />
 
-`createWorker` is the small job agent of the [PostgreSQL store](../postgres/#several-workers) guide. It is used in the demo further down.
+`createWorker` is a small job agent in a file of its own, `worker.ts`. It is shown and used in [Several workers](#several-workers).
 
 <Snippet file="examples/guides/persistence/redis/store.ts" region="open" title="store.ts" />
 
@@ -36,70 +36,6 @@ The store does not own the connection. You create the client and you close it. T
 | `prefix` | The first part of every key the store writes. | `harness` |
 
 There is nothing to migrate. Give the store to the harness with `.store({ session: store })`.
-
-## What is stored
-
-| Key | Holds |
-|---|---|
-| `<prefix>:{<agent id>:<session id>}:runs` | The newest stored run of the session, as JSON |
-| `<prefix>:{<agent id>:<session id>}:claims` | The claim on the session, while a run works on it. It expires by itself. |
-
-The braces are a Redis Cluster hash tag. They put both keys of a session in the same slot, so the store works on a cluster. On a cluster, do not use `{` or `}` in the prefix, and do not start an agent id with `}`: that breaks the tag, and `save` fails with a `CROSSSLOT` error.
-
-The `runs` key has no expiry. Sessions stay until you delete their keys. Set your own policy for that.
-
-## Several workers
-
-The demo runs two workers on one session. `createWorker(store, instanceId)` builds an agent on the store, with one step that takes 100 ms and adds a line to a log:
-
-<Snippet file="examples/guides/persistence/postgres/store.ts" region="agent" title="createWorker, from the PostgreSQL guide" />
-
-<Snippet file="examples/guides/persistence/redis/store.ts" region="demo" title="store.ts" />
-
-`await demo(process.env.REDIS_URL!, 'order-1')` prints the lines below. They come from a run against a real Redis server:
-
-<Output file="examples/guides/persistence/redis/demo.out.txt" />
-
-The claims work as with PostgreSQL: the second worker got `SessionBusyError` while the first one worked, and ran on top of its result afterwards. One key is left for the session. The claim key is gone.
-
-The claim record holds the `instanceId` of the worker that made the claim, when the agent has one. So `GET` on the claim key tells you which worker holds a session now. The stored run tells you who saved it: its `metadata.instanceId`.
-
-The store also checks `instanceId` when your own code calls `claim()`. A value that is not a non-empty string rejects with a `TypeError`, before anything is sent to Redis. So does a string with a lone surrogate, half of a UTF-16 pair such as `'\ud800'`: the Lua scripts of the store could not read it back. The harness never passes such a value.
-
-`SessionBusyError.retryAfter` can be absent with this store. That happens when the claim ended just after the refused claim. It also happens with a cluster client that reads from replicas, when a replica that lags behind does not have the claim key yet.
-
-## Text with a lone surrogate
-
-A JavaScript string is a list of UTF-16 units. An emoji such as 👋 takes two of them, a pair. Text that is cut in the middle of the pair keeps one half, a **lone surrogate**, for example `'Hello 👋'.slice(0, -1)`. The Lua scripts of this store cannot read such a string back.
-
-So the store refuses it before anything is sent to Redis:
-
-- An agent id or session id with a lone surrogate: `claim`, `save`, `load` and `claimExpiresIn` reject with a `TypeError`.
-- A run that holds a lone surrogate anywhere, object keys included: `save` rejects with a `TypeError` that names the path of the first bad string. Nothing is written.
-
-Valid pairs, such as emoji, are fine. The harness reports a refused save to `events.onStoreError`, like any other failed save:
-
-| Save | Phase | What happens |
-|---|---|---|
-| The final save of a run | `persist` | The run keeps its outcome. The session stays at its last saved version. |
-| A checkpoint | `checkpoint` | The run goes on. The next checkpoint tries again. |
-| The answer of `resume()` | `claim` | The error is a `StoreLoadError` with the `TypeError` as its `cause`. The resume ends with `$error`. |
-
-### Clean text where it enters
-
-The fix is to clean text before it goes into the state: user input, tool results, text from files. `text.toWellFormed()` replaces each lone surrogate with U+FFFD (�) and leaves valid pairs as they are. The sample agent keeps the notes a user sends:
-
-<Snippet file="examples/guides/persistence/redis/well-formed.ts" region="agent" title="well-formed.ts" />
-
-<Snippet file="examples/guides/persistence/redis/well-formed.ts" region="clean" title="well-formed.ts" />
-
-The demo sends cut text once as it came, and once through `addNote`:
-
-<Snippet file="examples/guides/persistence/redis/well-formed.ts" region="demo" title="well-formed.ts" />
-
-<Output file="examples/guides/persistence/redis/well-formed.out.txt" title="From a run against a real Redis server" />
-
-The first run ended with `done`, but nothing was saved. The cleaned run was saved. Clean the text at the place where it enters, not in the step that saves: by then it may already be in the state.
 
 ## What this store does not keep
 
@@ -121,9 +57,81 @@ If you need any of these, use the PostgreSQL store.
 
 Keep in mind that Redis must be set up to keep its data. A Redis that is only a cache can drop a session at any time, and a paused run is gone with it.
 
+## What is stored
+
+| Key | Holds |
+|---|---|
+| `<prefix>:{<agent id>:<session id>}:runs` | The newest stored run of the session, as JSON |
+| `<prefix>:{<agent id>:<session id>}:claims` | The claim on the session, while a run works on it. It expires by itself. |
+
+The braces are a Redis Cluster hash tag. They put both keys of a session in the same slot, so the store works on a cluster. On a cluster, do not use `{` or `}` in the prefix, and do not start an agent id with `}`: that breaks the tag, and `save` fails with a `CROSSSLOT` error.
+
+The `runs` key has no expiry. Sessions stay until you delete their keys. Set your own policy for that.
+
+## Several workers
+
+The demo runs two workers on one session. `createWorker(store, instanceId)` is in a file of its own. It builds an agent on the store, with one step that takes 100 ms and adds a line to a log:
+
+<Snippet file="examples/guides/persistence/worker.ts" title="worker.ts" />
+
+<Snippet file="examples/guides/persistence/redis/store.ts" region="demo" title="store.ts" />
+
+`await demo(process.env.REDIS_URL!, 'order-1')` prints the lines below. They come from a run against a real Redis server:
+
+<Output file="examples/guides/persistence/redis/demo.out.txt" />
+
+A run claims its session before it starts. So the second worker got `SessionBusyError` while the first one worked, and ran on top of its result afterwards. One key is left for the session. The claim key is gone.
+
+The claim record holds the `instanceId` of the worker that made the claim, when the agent has one. So `GET` on the claim key tells you which worker holds a session now. The stored run tells you who saved it: its `metadata.instanceId`.
+
+`SessionBusyError.retryAfter` can be absent with this store. That happens when the claim ended just after the refused claim. It also happens with a cluster client that reads from replicas, when a replica that lags behind does not have the claim key yet.
+
+## Edge cases
+
+You do not need this section for a first try. It says what the store refuses, and how to keep such values out.
+
+### A bad `instanceId`
+
+The store checks `instanceId` when your own code calls `claim()`. A value that is not a non-empty string rejects with a `TypeError`, before anything is sent to Redis. So does a string with a lone surrogate, half of a UTF-16 pair such as `'\ud800'`: the Lua scripts of the store could not read it back. The harness never passes such a value.
+
+### Text with a lone surrogate
+
+A JavaScript string is a list of UTF-16 units. An emoji such as 👋 takes two of them, a pair. Text that is cut in the middle of the pair keeps one half, a **lone surrogate**, for example `'Hello 👋'.slice(0, -1)`. The Lua scripts of this store cannot read such a string back.
+
+So the store refuses it before anything is sent to Redis:
+
+- An agent id or session id with a lone surrogate: `claim`, `save`, `load` and `claimExpiresIn` reject with a `TypeError`.
+- A run that holds a lone surrogate anywhere, object keys included: `save` rejects with a `TypeError` that names the path of the first bad string. Nothing is written.
+
+Valid pairs, such as emoji, are fine. The harness reports a refused save to `events.onStoreError`, like any other failed save:
+
+| Save | Phase | What happens |
+|---|---|---|
+| The final save of a run | `persist` | The run keeps its outcome. The session stays at its last saved version. |
+| A checkpoint | `checkpoint` | The run goes on. The next checkpoint tries again. |
+| The answer of `resume()` | `claim` | The error is a `StoreLoadError` with the `TypeError` as its `cause`. The resume ends with `$error`. |
+
+#### Clean text where it enters
+
+The fix is to clean text before it goes into the state: user input, tool results, text from files. `text.toWellFormed()` replaces each lone surrogate with U+FFFD (�) and leaves valid pairs as they are. The sample agent keeps the notes a user sends:
+
+<Snippet file="examples/guides/persistence/redis/well-formed.ts" region="agent" title="well-formed.ts" />
+
+<Snippet file="examples/guides/persistence/redis/well-formed.ts" region="clean" title="well-formed.ts" />
+
+The demo sends cut text once as it came, and once through `addNote`:
+
+<Snippet file="examples/guides/persistence/redis/well-formed.ts" region="demo" title="well-formed.ts" />
+
+<Output file="examples/guides/persistence/redis/well-formed.out.txt" title="From a run against a real Redis server" />
+
+The first run ended with `done`, but nothing was saved. The cleaned run was saved. Clean the text at the place where it enters, not in the step that saves: by then it may already be in the state.
+
 ## Related pages
 
 - [Choosing a store](../choosing-a-store/)
 - [PostgreSQL store](../postgres/)
 - [Running in a cluster](../../production/running-in-a-cluster/)
+- [Sessions & runs](../../../concepts/sessions-and-runs/)
+- [Concurrency](../../../concepts/concurrency/)
 - [Store schemas](../../../reference/store-schemas/)

@@ -6,7 +6,9 @@ description: Continue turns that were cut short because a process died - what is
 import Snippet from '../../../../components/Snippet.astro';
 import Output from '../../../../components/Output.astro';
 
-This guide shows how to finish turns whose process died while it was working. The harness saves what is needed to continue. It does not start the continuation: nothing in it looks for dead runs. That part is yours.
+This guide shows how to finish turns whose process died while it was working. A turn is one request on a session, and everything the agent does to answer it. [Turns & requestId](../../../concepts/turns-and-request-id/) explains them.
+
+The harness saves what is needed to continue. It does not start the continuation: nothing in it looks for dead runs. That part is yours.
 
 ## What a crash leaves behind
 

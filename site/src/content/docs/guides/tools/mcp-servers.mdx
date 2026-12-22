@@ -48,7 +48,7 @@ With a `prefix`, every tool of the server is listed as `<prefix>__<tool>`. Two s
 
 <Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="call" title="connect.ts" />
 
-`callTool` takes the name that `tools()` lists. That is the name the model uses in a tool call, so there is nothing to look up and nothing to cut off. A name that is not in the list rejects with `MCPToolNotFoundError`, and nothing is sent to the server.
+`callTool` takes the name that `tools()` lists. That is the name the model uses in a tool call, so there is nothing to look up and nothing to cut off. For a name the client does not know, it first lists the server's tools once more. A name that is still unknown rejects with `MCPToolNotFoundError`, and the call is not sent to the server.
 
 An MCP result is a list of content parts and a flag `isError`. The function keeps the text, and turns an error result into a thrown error. In the tool loop, a thrown error becomes a message for the model.
 
@@ -62,7 +62,7 @@ Then merge them with your own tools. The loop does not change. This function put
 
 <Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="together" title="connect.ts" />
 
-With a sample server that keeps notes, started with `askWithNotes(model, question, 'node', ['--import', 'tsx', 'notes-server.ts'])`, the function prints the tool list of the agent. It has one local tool and the two tools of the server:
+With a sample server that keeps notes, started with `askWithNotes(model, question, 'node', ['--import', 'tsx', 'notes-server.ts'])`, the function prints the tool list of the agent. It has one local tool and the two tools of the server. For the model, use `pickModel()` in a small program, as in [Run it](../tool-loop/#run-it) of the tool loop guide.
 
 <Output file="examples/guides/tools/mcp-servers/tools.out.txt" />
 
@@ -97,7 +97,11 @@ Prefixed names used `/` before: `notes/add`. Saved conversations with tool calls
 
 `mcpTools` above takes a manager as well as a client. Here the tools are `work__add`, `work__list`, `home__add` and `home__list`. The manager does not guess a server for a name without a prefix: such a call rejects with `MCPToolNotFoundError`.
 
-A client of the manager that was disconnected is skipped. Its tools are left out of `tools()`, and calls for the tools of the other servers still work. A call that only the disconnected client could serve rejects with `MCPNotConnectedError`, whose `server` field names that server. Take such a client out with `manager.removeServer()`.
+A manager does not close its servers by itself, and it has no method that closes all of them. So `connectTwo` returns the clients too, and `closeAll` disconnects each one. Call it when your program stops.
+
+A client of the manager that was disconnected is skipped. Its tools are left out of `tools()`, and calls for the tools of the other servers still work. A call that only the disconnected client could serve rejects with `MCPNotConnectedError`, whose `server` field names that server.
+
+`manager.removeServer(key)` takes one server out of the manager and disconnects it. `key` is the URL of an HTTP server, or the command of a stdio server. When several servers have the same command, as the two of `connectTwo` do, it removes the first one.
 
 A manager can also load its servers from a config file with `MCPManager.fromConfig(path)`, and follow changes of that file with `manager.watch(path)`. A reload is all or nothing: when one server of the new file fails to connect, the manager keeps the servers it had.
 
@@ -116,12 +120,12 @@ The tutorial asks before every MCP call in [chapter 6](../../../tutorial/ch-06/)
 ## Refresh and clean up
 
 - **The tool list is read once,** when the client connects. If a server's tools can change while your program runs, call `await client.discover()` to read them again, for example before each turn.
-- **Disconnect at the end.** `await client.disconnect()` closes the connection, and stops a server that was started as a child process. Put it in a `finally`, as `askWithNotes` does. After that, `client.connected` is `false`, and `tools()` and `callTool()` throw `MCPNotConnectedError`.
+- **Disconnect at the end.** `await client.disconnect()` closes the connection, and stops a server that was started as a child process. Put it in a `finally`, as `askWithNotes` does. For the clients of a manager, see `closeAll` in [Several servers](#several-servers). After that, `client.connected` is `false`, and `tools()` and `callTool()` throw `MCPNotConnectedError`.
 - **One client can serve many runs.** Create clients when your program starts, give the tools to the agent, and disconnect when it stops.
 
 ### List the tools again at each run
 
-A manager can list the tools again by itself, each time a run starts. Mark its clients with `rediscover: 'per-session'`, and give the observer from `manager.observer()` to the agent.
+A manager can list the tools again by itself, each time a run starts. Set `rediscover: 'per-session'` on the manager, as the sample does, or on single clients. Then give the observer from `manager.observer()` to the agent.
 
 <Snippet file="examples/guides/tools/mcp-servers/connect.ts" region="rediscover" title="connect.ts" />
 
