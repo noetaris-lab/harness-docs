@@ -36,6 +36,8 @@ The exporters send to `http://localhost:4318` by default. So you need something 
 
 No endpoint yet? Pass `spanProcessor: new SimpleSpanProcessor(new ConsoleSpanExporter())` to `startTelemetry`. Both classes are exports of `@opentelemetry/sdk-trace-node`, and the spans are then printed to the console.
 
+Metrics still go to the OTLP address. With nothing there, `shutdown()` waits a few seconds for them. To avoid the wait, pass a `metricReader` of your own too.
+
 ## 3. Give the observer to your runs
 
 Call `startTelemetry` once, when the process starts. Pass `telemetry.observer` with each run. Call `shutdown()` before the process ends, or the last spans are lost.
@@ -43,6 +45,10 @@ Call `startTelemetry` once, when the process starts. Pass `telemetry.observer` w
 <Snippet file="examples/guides/observability/opentelemetry-setup/app.ts" title="app.ts" />
 
 `agent` is any agent you made with `createAgent`, and `input` is its input. One observer serves every run of every agent. A run without the observer is not recorded, and works the same.
+
+`observer` is a key of the second argument of `agent.run`, next to your own resources. The samples of the observability guides give the model when the agent is created. If your agent takes it at run time, as the [first agent](../../../getting-started/first-agent/) does, pass both: `{ model, observer: telemetry.observer }`.
+
+To give the observer to every run of an agent, pass it once as the `observer` option of `createAgent`. [Where to give an observer](../../../concepts/observers-events-lifecycle/#where-to-give-an-observer) lists the ways.
 
 ## What you get
 
@@ -52,7 +58,7 @@ A run of a small tool agent gives this trace:
 
 | Span | Is | Comes from |
 |---|---|---|
-| `invoke_agent {agent id}` | The run. | The bridge. The name comes from the extension: without it, the span is `harness.run`. |
+| `invoke_agent {agent id}` | The run. | The bridge. The name comes from the extension: without it, the span is `harness.run {agent id}`. |
 | `harness.step {step name}` | One step. | The bridge. |
 | `chat {model}` | One model call. | The extension. `mock` here, because the sample uses a mock model. |
 | `execute_tool {tool name}` | One tool call. | The extension. |
@@ -67,7 +73,7 @@ And these metrics:
 
 The bridge sees runs and steps by itself. For model calls and tool calls it depends on events:
 
-- **Model calls.** The adapters of this project emit the events. Give the model to the harness as a resource with `provide`, and call it as `ctx.model` in the step. A model that a step creates itself, or takes from a variable outside, is not connected to the run.
+- **Model calls.** The adapters of this project emit the events. Give the model to the harness as a resource with [`provide`](../../../concepts/providers-and-ctx/), and call it as `ctx.model` in the step. A model that a step creates itself, or takes from a variable outside, is not connected to the run.
 - **Tool calls.** Run each tool with `runTool` from `@noetaris/harness-types`. A tool that is called directly gets no span.
 
 [The tool loop](../../tools/tool-loop/) shows both in one agent.

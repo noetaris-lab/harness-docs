@@ -16,7 +16,7 @@ Every hook is optional. Implement the ones you need.
 
 | Hook | Called |
 |---|---|
-| `onRunStart(ctx)` | once, before the first step |
+| `onRunStart(ctx)` | once for the run, before the first step. Once more for each branch of a fork. |
 | `onStepStart(ctx)` | before each step's `run` |
 | `onStepEnd(ctx, { durationMs })` | after a step that succeeded |
 | `onStepError(ctx, { error, durationMs })` | after a step that threw an error. Not for a step that a stop cut. |
@@ -24,9 +24,9 @@ Every hook is optional. Implement the ones you need.
 | `onEvent(ctx, type, payload)` | for each event: from adapters, from `runTool`, from `ctx.emit` |
 | `onStepSettled(ctx, event)` | once for every step, on every path, when its outcome and next step are final |
 | `onCheckpoint(ctx, { step, version, durationMs })` | after a checkpoint was saved |
-| `onRunEnd(ctx, { signal, durationMs, error? })` | once, when the run settles |
+| `onRunEnd(ctx, { signal, durationMs, error? })` | once for the run, when it settles. Once more for each branch of a fork, when the branch ends. |
 
-The run hooks get the agent id, the session id and the run id. The step hooks also get the step's name, and inside a fork the branch path.
+The run hooks get the agent id, the session id and the run id. The step hooks also get the step's name. Inside a [fork](../../../concepts/fork-join/), both also get `ctx.branchPath`: the names of the branches from the outside in. For the run itself, `ctx.branchPath` is `undefined`.
 
 Two more hooks, `wrap` and `carry`, are for tracing bridges. Most observers do not need them.
 
@@ -39,6 +39,8 @@ The type `Observer` is an export of `@noetaris/harness`, so there is nothing mor
 The observer:
 
 <Snippet file="examples/guides/observability/custom-observer/audit-log.ts" region="observer" title="audit-log.ts" />
+
+`onRunStart` and `onRunEnd` test `ctx.branchPath`, so that a run with a fork still gets one record for its start and one for its end.
 
 `onStepSettled` is the hook to use when you want one record for each step. It is called on every path: success, error, question, stop. Its event tells the `outcome`, which is `ok`, `error`, `interrupt` or `stopped`.
 
@@ -81,12 +83,12 @@ Each hook is passed to every observer, in the order of the list. This is how you
 - **An observer only watches.** It cannot change the state, the route or the result. For that, use a step.
 - **A repeated request calls no hooks.** A run with a `requestId` that already finished returns its stored outcome, and no observer hears of it.
 - **Test for `error` in `onRunEnd`.** A route may return `$error` as an ordinary signal. Only an ending that carries `error` is a failure.
-- **Fork branches call the step hooks too**, with `ctx.branchPath` set. Branches run at the same time, so do not keep "the current step" in one variable.
-- **One observer object can serve many runs at once.** Keep state per run in a map by `ctx.runId`, and remove it in `onRunEnd`.
+- **Fork branches call the run hooks and the step hooks too**, with `ctx.branchPath` set and with the run id of their run. Branches run at the same time, so do not keep "the current step" in one variable.
+- **One observer object can serve many runs at once.** Keep state per run in a map by `ctx.runId`. Remove it in the `onRunEnd` of the run itself, where `ctx.branchPath` is `undefined`.
 - **Events can carry content.** With an adapter's `captureIO` on, `llm.request` and `llm.response` hold prompts and answers. Think before you write payloads to a log.
 
 ## Related pages
 
-- [Events](../../../reference/events/)
+- [Events & observer hooks](../../../reference/events/)
 - [OpenTelemetry setup](../opentelemetry-setup/)
 - [Mock providers & observers](../../testing/mock-providers-and-observers/)

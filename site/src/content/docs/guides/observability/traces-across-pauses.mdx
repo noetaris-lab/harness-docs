@@ -12,7 +12,7 @@ A trace shows one run. But the work you care about is often more than one run: a
 
 Each run is its own trace. A session that pauses on a question and is resumed is two runs, so two traces. A new turn on the session is a third.
 
-The sample agent writes a draft, then asks a person a question with the id `publish`. The file's imports serve all samples of this page:
+The sample agent writes a draft, then asks a person a question with the id `publish`. Its first step has no `route`, so the run goes on to the step declared after it. The file's imports serve all samples of this page:
 
 <Snippet file="examples/guides/observability/traces-across-pauses/agents.ts" region="writer" title="agents.ts" />
 
@@ -63,6 +63,8 @@ In the sample the editor's step calls the researcher:
 <Snippet file="examples/guides/observability/traces-across-pauses/agents.ts" region="sub-agent" title="agents.ts" />
 
 <Output file="examples/guides/observability/traces-across-pauses/sub-agent.out.txt" title="One trace" />
+
+`parentRunId` is not needed for the trace. It puts the caller's run id on the sub agent's run: its root span gets the attribute `harness.parent_run.id`, and observers get `ctx.parentRunId`.
 
 The sub agent's root span is a child of the step that called it. When the call happens inside a tool that runs with `runTool`, it is a child of that tool's span.
 

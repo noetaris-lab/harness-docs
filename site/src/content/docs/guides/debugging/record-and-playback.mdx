@@ -63,7 +63,7 @@ A playback has the runs of the session, every step in order, and the state aroun
 
 <Output file="examples/guides/debugging/record-and-playback/playback.out.txt" title="One session: a run that paused, and the run that resumed it" />
 
-The step `confirm` is there twice. The first attempt paused on its question. The second ran again after the answer. Its `attemptOf` is the index of the first.
+The step `confirm` is there twice. The first attempt paused on its question. The second ran again after the answer. Its `attemptOf` is the index of the first, which the sample prints as `retry of 2`.
 
 A step that was stopped, by `handle.stop()` or the caller's signal, is linked the same way. Its first attempt has the outcome `stopped`, and the attempt in the next run has `attemptOf`. [Recording & playback](../../../concepts/recording-and-playback/#a-stopped-step-runs-again) shows it.
 
@@ -73,7 +73,7 @@ The same call on a session that was recorded at `trace` level:
 
 ## 4. Find the step that went wrong
 
-The total in the output above is negative. Which step did that? With the state after every step, a short loop answers it:
+The total in the first playback output is negative: `-7` after step 1. Which step did that? With the state after every step, a short loop answers it:
 
 <Snippet file="examples/guides/debugging/record-and-playback/recording.ts" region="find" title="recording.ts" />
 

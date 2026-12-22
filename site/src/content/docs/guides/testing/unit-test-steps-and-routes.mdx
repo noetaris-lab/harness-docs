@@ -20,6 +20,10 @@ The samples test a support agent with four steps: `classify`, `approve`, `write`
 
 <Snippet file="examples/guides/testing/triage.ts" title="triage.ts" />
 
+The step `write` has no `route`: the run goes on to the step declared after it, `send`.
+
+The samples of the testing guides give the model when the agent is created, with `required()`. If your agent takes it at run time with `runtime()`, a step test is the same: `slots` holds the model either way. In a test of the whole agent, pass the model in the second argument of `agent.run`.
+
 ## Test a step
 
 The test file starts with its imports, the harness, and two small helpers of its own. `text` builds the full response object that a mock model takes:
@@ -85,7 +89,7 @@ A step that throws does not make `runStep` reject. The error is in the result:
 
 - **Reducers.** The result is the update. How it merges into the state is tested with a run.
 - **The path.** Which step follows which is tested with a run.
-- **Observers.** There is none in `runStep`. `ctx.within` just runs its function.
+- **Observers.** There is none in `runStep`. [`ctx.within`](../../../concepts/observers-events-lifecycle/#wrapping-work-in-a-scope), which lets observers wrap a piece of a step's work, just runs its function.
 - **The store.** Nothing is saved.
 
 For those, read [End-to-end tests](../end-to-end-tests/).

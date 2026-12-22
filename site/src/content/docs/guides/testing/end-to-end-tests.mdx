@@ -42,6 +42,8 @@ The script must have the model's answers in the order the agent asks. Here that 
 
 <Snippet file="examples/guides/testing/end-to-end.test.ts" region="pause" title="triage.e2e.test.ts" />
 
+The first run ends with the signal `$interrupt`: the step `approve` asked its question, and the session is saved as paused. `agent.resume(answer, sessionId, interruptId)` gives the answer. `'refund'` is the id that the step gave its question. [Interrupts & replay](../../../concepts/interrupts-and-replay/) and [Sessions & runs](../../../concepts/sessions-and-runs/) explain both.
+
 This test proves things no step test can: that the question is saved, that nothing was sent while the run waited, and that the resumed run goes on to the end.
 
 `agent.status` reads what is in the store. Use it to assert a paused session without looking into the store's data.
@@ -104,4 +106,6 @@ If you depend on that, add a few tests against a real database, and skip them un
 - [Unit-test steps & routes](../unit-test-steps-and-routes/)
 - [Mock providers & observers](../mock-providers-and-observers/)
 - [Idempotent requests](../../production/idempotent-requests/): why a repeated `requestId` does not run twice.
+- [Interrupts & replay](../../../concepts/interrupts-and-replay/)
+- [Sessions & runs](../../../concepts/sessions-and-runs/)
 - [Tutorial: Writing tests](../../../tutorial/ch-11/)

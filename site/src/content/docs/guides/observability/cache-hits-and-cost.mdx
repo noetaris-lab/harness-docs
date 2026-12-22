@@ -34,7 +34,7 @@ A cache count can be missing. That means the provider did not report it, which i
 
 ## Measure with a small observer
 
-An observer gets every `llm.response` event of a run. The sample observer adds the counts up for each model. Its file starts with the types it works with:
+An observer gets every `llm.response` event of a run. [Write a custom observer](../custom-observer/) explains observers and their hooks. The sample observer adds the counts up for each model. Its file starts with the types it works with:
 
 <Snippet file="examples/guides/observability/cache-hits-and-cost/usage-meter.ts" region="types" title="usage-meter.ts" />
 

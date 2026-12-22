@@ -16,7 +16,11 @@ export function createAuditLog(write: (record: AuditRecord) => void, now: () => 
     write({ at: now().toISOString(), sessionId, what, ...more });
 
   return {
-    onRunStart: (ctx) => record(ctx.sessionId, 'run started', { agent: ctx.agentId }),
+    // A fork calls the run hooks once more for each branch, with `ctx.branchPath` set.
+    // Without a branch path, it is the run itself.
+    onRunStart: (ctx) => {
+      if (ctx.branchPath === undefined) record(ctx.sessionId, 'run started', { agent: ctx.agentId });
+    },
 
     // Called once for every step, whatever happened in it.
     onStepSettled: (ctx, event) =>
@@ -34,11 +38,13 @@ export function createAuditLog(write: (record: AuditRecord) => void, now: () => 
     },
 
     // Test for `error`, not for the signal: a route may return '$error' as an ordinary signal.
-    onRunEnd: (ctx, event) =>
+    onRunEnd: (ctx, event) => {
+      if (ctx.branchPath !== undefined) return;
       record(ctx.sessionId, 'run ended', {
         signal: event.signal,
         ...(event.error !== undefined ? { error: String((event.error as Error).message ?? event.error) } : {}),
-      }),
+      });
+    },
   };
 }
 // #endregion observer

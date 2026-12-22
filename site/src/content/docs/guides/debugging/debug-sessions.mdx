@@ -10,7 +10,9 @@ A debug session is a run that you drive by hand. It holds before each step you c
 
 Debugging is part of `@noetaris/harness`. There is nothing to install.
 
-The samples use a small agent with three steps: `score`, `review` and `notify`. `review` asks a person when the score is low. A debug session needs a session store; the samples use `InMemorySessionStore` from `@noetaris/harness-store`.
+The samples use a small agent with three steps: `score`, `review` and `notify`. `review` asks a person when the score is low. The steps `score` and `review` have no `route`: the run goes on to the step declared after them, as [The loop](../../../concepts/the-loop/) explains.
+
+The samples give the agent a session store, `InMemorySessionStore` from `@noetaris/harness-store`. A debug session also works on an agent without a store.
 
 <Snippet file="examples/guides/debugging/debug-sessions/review-agent.ts" title="review-agent.ts" />
 
@@ -21,6 +23,8 @@ The samples print one line for each stop, with two small helpers. `show` picks t
 ## Step through a run
 
 `agent.debug` takes the same arguments as `agent.run`. It starts the run and holds it before the first step.
+
+The sample agent has no model. If your agent takes its model at run time, pass it in the second argument, as you do for `agent.run`: `agent.debug(input, { model, sessionId })`.
 
 <Snippet file="examples/guides/debugging/debug-sessions/debug.test.ts" region="step" title="debug.ts" />
 
@@ -88,6 +92,8 @@ While the run is held at a `step` stop, you can overwrite keys of the state. Use
 
 A branch is named by its branch path: an array of branch names, for example `['papers']`. The top-level run is `[]`. When the branch you drive ends, the focus moves to the next held one, and the stop has the reason `branch-end`.
 
+Each entry of `frames` has a `status`: `held`, `running`, `in-fork` or `ended`. `in-fork` is the run itself while it waits for the branches of its fork, so it has no next step.
+
 This agent has a fork `search` with the branches `web` and `papers`, one step each:
 
 <Snippet file="examples/guides/debugging/debug-sessions/fork.test.ts" region="fork" title="debug.ts" />
@@ -105,7 +111,7 @@ This agent has a fork `search` with the branches `web` and `papers`, one step ea
 
 `stop()` ends the session at any time. `dbg.done` is a promise of the run's outcome, the same as you get from `await agent.run(...)`.
 
-At a question, `stop()` leaves the question open and saved. You can answer it later with `agent.resume`.
+At a question, `stop()` leaves the question open and saved. You can answer it later with `agent.resume`. This needs a session store.
 
 ## Rules
 

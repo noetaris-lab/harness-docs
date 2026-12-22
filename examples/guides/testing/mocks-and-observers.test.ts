@@ -103,15 +103,25 @@ test('a mock observer collects events by name', async () => {
 test('a mock observer sees questions and failures', async () => {
   const observer = new MockObserver();
   const failingMail = async () => Promise.reject(new Error('mail server down'));
-  const agent = createTriageAgent(new MockOllama([text('refund')]), failingMail);
 
-  const outcome = await agent.run({ ...input, message: 'Money back, please.' }, { observer });
+  // A refund: the run ends on the question of "approve", before any mail.
+  const refund = createTriageAgent(new MockOllama([text('refund')]), failingMail);
+  const paused = await refund.run({ ...input, message: 'Money back, please.' }, { observer });
 
   // No session store here, so the question cannot wait: the run ends on it.
   expect(observer.calls.onInterrupt.map((call) => call.event.interruptId)).toEqual(['refund']);
-  expect(outcome.signal).toBe('$interrupt');
+  expect(paused.signal).toBe('$interrupt');
 
+  // The same observer serves a second run. Empty its lists first.
   observer.reset();
   expect(observer.calls.onStepStart).toEqual([]);
+
+  // A question: the run gets to "send", and the mail fails there.
+  const question = createTriageAgent(new MockOllama([text('question'), text('We open at nine.')]), failingMail);
+  const failed = await question.run(input, { observer });
+
+  expect(failed.signal).toBe('$error');
+  expect(observer.calls.onStepError.map((call) => call.ctx.stepName)).toEqual(['send']);
+  expect(observer.calls.onStepError[0]?.event.error).toMatchObject({ message: 'mail server down' });
 });
 // #endregion observer-interrupt

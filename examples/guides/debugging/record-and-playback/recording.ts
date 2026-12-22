@@ -66,7 +66,9 @@ export function describe(playback: Playback): string[] {
   return playback.steps.map((step) => {
     const { after } = playback.stateAt(step.index);
     const state = after.known ? JSON.stringify(after.values) : `unknown (${after.reason})`;
-    return `${step.index}  ${step.step.padEnd(9)} ${step.outcome.padEnd(10)} update=${JSON.stringify(step.update ?? null)}  state=${state}`;
+    // A step that ran again has `attemptOf`: the index of its first attempt.
+    const retry = step.attemptOf !== undefined ? `  retry of ${step.attemptOf}` : '';
+    return `${step.index}  ${step.step.padEnd(9)} ${step.outcome.padEnd(10)} update=${JSON.stringify(step.update ?? null)}  state=${state}${retry}`;
   });
 }
 // #endregion print

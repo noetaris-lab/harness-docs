@@ -1,4 +1,4 @@
 0  price     ok         update={"total":43}  state={"items":["tea","cup","pot"],"total":43,"approved":false}
 1  discount  ok         update={"total":-7}  state={"items":["tea","cup","pot"],"total":-7,"approved":false}
 2  confirm   interrupt  update=null  state={"items":["tea","cup","pot"],"total":-7,"approved":false}
-3  confirm   ok         update={"approved":true}  state={"items":["tea","cup","pot"],"total":-7,"approved":true}
+3  confirm   ok         update={"approved":true}  state={"items":["tea","cup","pot"],"total":-7,"approved":true}  retry of 2

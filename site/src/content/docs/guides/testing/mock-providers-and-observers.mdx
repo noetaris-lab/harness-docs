@@ -76,6 +76,8 @@ Inside a fork, pass the branch path: `settled(['web'])` returns the steps of tha
 
 <Snippet file="examples/guides/testing/mocks-and-observers.test.ts" region="observer-interrupt" title="triage.test.ts" />
 
+The test makes two runs with one observer. The first ends on the question of `approve`, and `onInterrupt` has the call. The second gets to `send`, where the mail fails, and `onStepError` has the call.
+
 `observer.calls` has a list for each hook: `onRunStart`, `onRunEnd`, `onStepStart`, `onStepEnd`, `onStepError`, `onInterrupt`, `onEvent` and `onStepSettled`. Each entry holds the `ctx` and, for hooks that have one, the `event` of that call. An `onEvent` entry holds `ctx`, `name` and `payload`. `reset()` empties all lists, when one observer serves several runs in a test.
 
 ## What to assert

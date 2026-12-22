@@ -43,6 +43,18 @@ This one is for the order agent of [Record & playback](../record-and-playback/).
 
 Every field is optional. The default export is the object, or a function that returns it. A function runs once per command, so it can read the environment and open connections.
 
+### An agent that takes its model at run time
+
+The order agent has no model. An agent with a `runtime()` slot, such as the [first agent](../../../getting-started/first-agent/), gets its model from `resources`. The function returns what you would pass as the second argument of `agent.run`:
+
+<Snippet file="examples/guides/debugging/harness-cli/model.config.ts" region="config" title="harness.config.ts" />
+
+`pickModel` is the helper of Getting Started that builds the adapter the environment names. The CLI adds `sessionId` and `signal` itself, so `resources` must not return a `signal`.
+
+Without `resources`, `harness debug` ends with `error: runtime slot "model" was not provided in agent.debug() resources`. `harness inspect` cannot warn you. It prints the keys that `resources` returns, but it does not compare them with the slots of the agent.
+
+### Recording
+
 The CLI does not record by itself. To play a debug run back later, the agent must have a recorder, as this one has.
 
 The config is loaded, not type-checked. Run your type check yourself.
@@ -72,6 +84,8 @@ The CLI does not read `.env` files by itself. Pass `--env-path <file>` to load o
 <Snippet file="examples/guides/debugging/commands.sh" region="cli-debug" title="" />
 
 `--input` is the input of the run, as JSON. `--input-file <path>` reads it from a file. `--session` is optional for `debug`: without it the run gets a new session id.
+
+A session id that already exists continues that session. A finished session gets a new turn on its saved state. A session that still waits for an answer prints `ended: $error` at once. To start again from nothing, use a new session id, or delete the data folder.
 
 The agent runs inside the CLI's process, held before its first step. You type commands at the prompt. The run below got these commands, one after the other:
 
@@ -125,6 +139,8 @@ The list has every step of every run. `confirm` is there twice: the attempt that
 
 `show 1` moves to step 1 and prints it. The line `patches` tells that the state was changed by hand before this step.
 
+`state diff` prints what the current step changed. It says `(no change)` here: `discount` got a total of 20 and returned 20.
+
 ### Commands of `playback`
 
 | Command | Does |
@@ -153,8 +169,10 @@ With `--json`, every command prints exactly one JSON object on one line, errors 
 | Exit code | When |
 |---|---|
 | `0` | The command finished. |
-| `1` | A runtime error. Or, with commands piped in, a command that failed. |
-| `2` | A usage error or a config error. |
+| `1` | A runtime error: thrown by your config, a store or `close()`. Or, with commands piped in, a command that failed. |
+| `2` | A usage error, such as an unknown flag. Or a config that is missing or has a wrong field. |
+
+So the failing config of step 3 exits with `1`: its own code threw the error.
 
 ## Limits
 

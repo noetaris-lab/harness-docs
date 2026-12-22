@@ -2,6 +2,8 @@ import { composeObservers, type Observer } from '@noetaris/harness';
 import { expect, test, vi } from 'vitest';
 import { saveOutput } from '../../../_shared/capture.ts';
 import { callTools, say, scripted } from '../../../_shared/scripted.ts';
+import { InMemorySessionStore } from '@noetaris/harness-store';
+import { createResearchAgent } from '../../debugging/debug-sessions/research-agent.ts';
 import { createToolAgent, weatherTools } from '../../tools/tool-loop/tool-loop.ts';
 import { createUsageMeter } from '../cache-hits-and-cost/usage-meter.ts';
 import { createAuditLog, createBufferedSender, type AuditRecord } from './audit-log.ts';
@@ -22,6 +24,22 @@ test('the audit log has one record for each thing that happened', async () => {
   const lines = records.map((record) => JSON.stringify(record));
   expect(records.map((record) => record.what)).toEqual(['run started', 'step', 'tool called', 'step', 'step', 'run ended']);
   saveOutput(import.meta.url, 'audit', lines.join('\n'));
+});
+
+test('a run with a fork has one "run started" and one "run ended" record, whatever the number of branches', async () => {
+  const records: AuditRecord[] = [];
+  // This agent has a fork with two branches, "web" and "papers", and then a join step.
+  const agent = createResearchAgent(new InMemorySessionStore());
+
+  await agent.run({ topic: 'tea' }, { sessionId: 'research-1', observer: createAuditLog((record) => records.push(record)) });
+
+  const whats = records.map((record) => record.what);
+  expect(whats.filter((what) => what === 'run started')).toHaveLength(1);
+  expect(whats.filter((what) => what === 'run ended')).toHaveLength(1);
+  expect(whats.at(-1)).toBe('run ended');
+  expect(records.at(-1)).toMatchObject({ signal: 'done' });
+  // The step hooks are called for the fork "search", for the step of each branch, and for the join.
+  expect(records.filter((record) => record.what === 'step').map((record) => record.step).sort()).toEqual(['combine', 'search', 'searchPapers', 'searchWeb']);
 });
 
 test('a tool error that goes back to the model still gives a complete log', async () => {

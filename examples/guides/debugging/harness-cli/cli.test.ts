@@ -84,3 +84,18 @@ test('with --json every command prints one JSON object', () => {
   expect(objects.map((object) => object.type)).toEqual(['session', 'value', 'error']);
   saveOutput(import.meta.url, 'json', text.trimEnd());
 }, 30_000);
+
+test('a session id that exists continues that session', () => {
+  const debug = (commands: string[]) => harness(['debug', '--session', 'debug-order-2', '--input', '{"items":["tea"]}'], commands);
+
+  // The first try leaves at the question of "confirm".
+  expect(debug(['c', 'quit']).text).toContain('prompt: "Charge 4?"');
+  // The session waits for an answer, so a second debug run on it ends at once.
+  const waiting = debug(['c']);
+  expect(waiting.text).toContain('ended: $error');
+  expect(waiting.code).toBe(1);
+
+  // A finished session gets a new turn on its saved state: the items are added to the old ones.
+  const finished = harness(['debug', '--session', 'debug-order-1', '--input', '{"items":["tea"]}'], ['c', 'state after items']);
+  expect(JSON.parse(finished.text.slice(finished.text.lastIndexOf('[')))).toEqual(['tea', 'cup', 'pot', 'tea']);
+}, 30_000);
