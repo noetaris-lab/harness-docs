@@ -7,3 +7,5 @@ run with a required slot:              throws RequiredSlotInRunError
 run with an empty sessionId:           throws InvalidRunResourceError
 a signal with no .on():                rejects UnknownSignalError
 resume with no open question:          rejects NoInterruptError
+a step that throws:                    resolves with $error: RangeError
+run on a session that waits:           resolves with $error: SessionPendingInterruptError

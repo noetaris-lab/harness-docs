@@ -31,7 +31,7 @@ Every adapter is created with `new Adapter(model, options?)`. The mocks report t
 | Accepted image types | jpeg, png, gif, webp | jpeg, png, gif, webp | any type is passed on | jpeg, png, webp, bmp |
 | An image type that is not accepted | throws before the request | throws before the request | Gemini decides | throws before the request |
 | `captureIO` | yes | yes | yes | yes |
-| Thinking text in `reasoning` | when the model thinks, unless `display: 'omitted'` | usually not: the adapter asks for no summary | with `includeThoughts: true` | from a thinking model, unless `think: false` |
+| Thinking text in `reasoning` | when the model thinks, unless `display: 'omitted'` | usually not: the adapter asks for no summary | with `includeThoughts: true` | from a thinking model. `think: false` asks the model to stop thinking, and some models then put their thinking into `text` instead |
 | Reasoning kept on tool calls (`providerState`) | yes | yes | yes, the thought signature | no |
 
 ## Prompt caching

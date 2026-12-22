@@ -44,10 +44,10 @@ Three keys are always in the state. Only the harness writes them. A step can rea
 |---|---|---|
 | `$error` | `ErrorInfo \| null` | A plain copy of what the last failed step threw: `name`, `message`, `stack`, `cause` and the error's own fields. Set on the error path, `null` otherwise. |
 | `$interrupt` | `{ interruptId, prompt, response? } \| null` | The open question of a paused run. |
-| `$interruptResponses` | `{ [interruptId]: response }` | The answers given so far in this turn. `ctx.interrupt` reads them. |
+| `$interruptResponses` | `{ [interruptId]: response }` | The answers that the paused step has not used yet. `ctx.interrupt` reads them when the step runs again. The harness empties it when that step finishes. |
 
 - They start fresh in each new turn.
-- A `route` sees `$error` only when its step has `optin: '$error'`.
+- A `route` sees `$error` only when its step has the option `optin: '$error'`. See [Error handling](../../concepts/error-handling/).
 - `$error` is plain data, so it is the same after a store saved and loaded it. `instanceof` is always `false` on it: compare `name`. [Errors](../errors/#the-shape-of-stateerror) has every field.
 - All three are part of the type `FrameworkState`, so a step and `outcome.state` read them without a cast. `$interruptResponses` is optional in that type.
 - `setState` of a debug session refuses keys that start with `$`.

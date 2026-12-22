@@ -109,6 +109,7 @@ export const tree = [
   group('Reference', [
     'reference/api',
     'reference/cli',
+    'reference/harness-and-loop-builder',
     'reference/run-resources-and-ctx',
     'reference/errors',
     'reference/signals-and-framework-state',

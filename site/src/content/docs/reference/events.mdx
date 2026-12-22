@@ -1,11 +1,11 @@
 ---
-title: Events
-description: Reference of the events in a run - the model and tool events with their payloads, your own events, who receives them, and the observer hooks that are not events.
+title: Events & observer hooks
+description: Reference of the events in a run - the model and tool events with their payloads, your own events, who receives them - and of every observer hook with the fields of its context.
 ---
 
 import Output from '../../../components/Output.astro';
 
-An event is a name and a payload that is sent while a step runs. This page lists the events the packages send. For the idea, read [Observers, events & lifecycle](../../concepts/observers-events-lifecycle/).
+An event is a name and a payload that is sent while a step runs. This page lists the events the packages send, and the hooks of an observer. For the idea, read [Observers, events & lifecycle](../../concepts/observers-events-lifecycle/).
 
 ## Who gets an event
 
@@ -118,10 +118,66 @@ A step can emit any name with any payload. Some advice on names:
 | `llm.request` | the adapters | The call to the provider. |
 | `tool.call` | `runTool` | The tool function. |
 
-## Hooks that are not events
+## Observer hooks
 
-The lifecycle of a run does not come as events. It comes through the observer's own hooks: `onRunStart`, `onRunEnd`, `onStepStart`, `onStepEnd`, `onStepError`, `onStepSettled`, `onInterrupt` and `onCheckpoint`. [Write a custom observer](../../guides/observability/custom-observer/) lists them.
+The lifecycle of a run does not come as events. It comes through the hooks of an observer, an object of the type `Observer` from `@noetaris/harness`. Every hook is optional.
 
-The `events` resource of `agent.run` and `agent.resume` is a third thing: a set of plain callbacks of the framework, such as `onStoreError`. [Run resources & ctx](../run-resources-and-ctx/) lists them.
+A fork runs each branch as a small run of its own, so some hooks are also called for branches. The last column says which.
+
+| Hook | Called | In a fork |
+|---|---|---|
+| `onRunStart(ctx)` | Once when a run begins, before its first step. | Also once for each branch, with `ctx.branchPath`. |
+| `carry(ctx)` | Once for each run, right after `onRunStart`. It returns a map of strings for a later run, or `undefined`. Only string values are kept. | Not for a branch. |
+| `onStepStart(ctx)` | Just before a step runs. | For the fork itself, and for each step of a branch. |
+| `wrap(ctx, scope, fn)` | Around the `run` of each step, with `scope.kind: 'step'`. Around work that a step marks with `ctx.within`, with `scope.kind: 'event'`, and with `scope.type` and `scope.payload`. It must return the promise of `fn()`. | For each step of a branch. Not around the fork itself. |
+| `onEvent(ctx, type, payload)` | For each event: from `ctx.emit`, from a model adapter, from `runTool`, and `debug.setState`. | With the `ctx` of the branch's step. |
+| `onInterrupt(ctx, { prompt, interruptId })` | When `ctx.interrupt` pauses the run. | For the step of the branch that asked. Not for the fork itself. |
+| `onStepError(ctx, { error, durationMs })` | When the `run` of a step throws. Not for a step that a stop cut. Not when a `route` throws. | For the step that failed, then for the fork itself with the same error. Not for a step of another branch that the failing fork cut. |
+| `onStepEnd(ctx, { durationMs })` | After the `run` of a step returned and its update was applied. Not for a step that has only a `route`. | For each step of a branch. For the fork itself when every branch is done. |
+| `onStepSettled(ctx, event)` | Once for each step that started, when its outcome and its next place are final. After `onStepEnd`, `onStepError` or `onInterrupt`, and before `onRunEnd`. | For the fork itself, with `event.fork`, and for each step of a branch. |
+| `onCheckpoint(ctx, event)` | After a checkpoint was saved, with `checkpoint: 'step'`. Not for a checkpoint that was skipped or that failed: those go to `events.onStoreError`. | Not inside a branch. Checkpoints are saved between top-level steps only. |
+| `onRunEnd(ctx, { signal, durationMs, error? })` | Once when a run settles: at an end, on a pause, on a stop, or just before it rejects. | Also once for each branch, with `ctx.branchPath`. |
+
+- `onRunStart`, `carry`, `onCheckpoint` and `onRunEnd` get a `RunContext`. The other hooks get a `StepContext`.
+- `signal` of `onRunEnd` is the signal of the loop's end, `$interrupt`, `$error`, or `$stopped` for a run that was stopped. `error` is the thrown object. It is present only when the run ended because of an error.
+- The harness does not wait for a hook, except `wrap`. A hook that throws does not change the run. The error goes to `onObserverError` with the hook's name as `hookName`.
+- `wrap` cannot change the work. `fn` runs exactly once, and the step gets the result of `fn`, whatever the wrapper does.
+
+### Fields of the contexts and events
+
+Fields with `?` are left out when they have no value. They are never set to `undefined`.
+
+| In | Field | Type | Is |
+|---|---|---|---|
+| `RunContext` | `agentId` | string | The agent's id. |
+| | `sessionId` | string | The session of the run. |
+| | `runId` | string | The id of this run. A branch has the id of its top-level run. |
+| | `parentRunId?` | string | The `parentRunId` resource of the call, when one was given. |
+| | `instanceId?` | string | The `instanceId` option of the agent, when it has one. |
+| | `branchPath?` | string[] | The names of the branches, from the outside in. Only on the context of a fork branch. |
+| | `resumedFrom?` | `{ runId, carrier? }` | The run that paused the session, on the top-level run that continues it. |
+| | `branchedFrom?` | `{ runId, carrier?, sessionId }` | The run and the session that this session was branched from. On the first top-level run of the new session only. |
+| | `continuedFrom?` | `{ runId, carrier? }` | The run of the turn before, on the top-level run that starts a new turn. |
+| | `requestId?` | string | The `requestId` of the turn. Also on a branch. Absent for a turn without one, and without a session store. |
+| `StepContext` | `agentId`, `sessionId`, `runId` | string | As in `RunContext`. |
+| | `stepName` | string | The name of the step, or of the fork. |
+| | `branchPath?` | string[] | As in `RunContext`. Only for a step inside a branch. The fork itself has none. |
+| `StepSettledEvent` | `outcome` | `'ok'` \| `'error'` \| `'interrupt'` \| `'stopped'` | How the step ended. `'stopped'`: a stop or a failing fork cut it. |
+| | `durationMs` | number | From `onStepStart` until the next place is known. The `route` is included. |
+| | `update?` | object | What `run` returned, when it was applied to the state. The same object, not a copy. |
+| | `signal?` | string | What `route` returned, when it was called. |
+| | `next` | `{ kind: 'step', name }` \| `{ kind: 'end' }` \| `{ kind: 'pause' }` \| `{ kind: 'throw' }` | Where the run goes. `'throw'`: the run is about to reject for a mistake in the loop. |
+| | `error?` | `Error` | Only with the outcome `'error'`. |
+| | `interrupt?` | `{ interruptId, prompt }` | Only with the outcome `'interrupt'`, on a step that is not a fork. |
+| | `fork?` | `{ branches: { name, status, touchedKeys }[] }` | Only on a fork whose branches all ended done or paused. `status` is `'done'` or `'paused'`. |
+| `CheckpointEvent` | `step` | string | The step the session continues from. |
+| | `version` | number | The version of the saved run. |
+| | `durationMs` | number | The time the checkpoint took. |
+
+The carrier in `resumedFrom`, `branchedFrom` and `continuedFrom` is what `carry` of that earlier run returned. For why the hooks are shaped like this, read [Observers, events & lifecycle](../../concepts/observers-events-lifecycle/). [Write a custom observer](../../guides/observability/custom-observer/) builds one.
+
+## The `events` callbacks
+
+The `events` resource of `agent.run` and `agent.resume` is a third thing: a set of plain callbacks of the framework, such as `onStoreError`. [Run resources & ctx](../run-resources-and-ctx/#events) lists them.
 
 These callbacks only watch. One that throws does not change the run: the error goes to `onObserverError` with a `hookName` such as `'events.onAfterStep'`.

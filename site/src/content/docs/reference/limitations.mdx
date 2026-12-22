@@ -39,8 +39,9 @@ A session that pauses and continues gives one trace for each run, not one long t
 - `LocalFileTraceStore` has no locking. Use one process per folder.
 - There is no trace store for a database in the package.
 - Sessions in the Redis session store cannot be played back.
+- `flush()` waits for a write that is in progress. A trace store call that never settles keeps it waiting.
 
-**Today:** call `flush()` on shutdown. For several machines, write a trace store over your own storage.
+**Today:** call `flush()` on shutdown, with a timeout of your own around it. For several machines, write a trace store over your own storage.
 
 ### The Redis store
 
@@ -77,6 +78,12 @@ A run that was stopped is saved as paused, and the next `agent.run` on its sessi
 One case works without a store: a `handle.resume` that is stopped before its first step. It settles with `signal: '$interrupt'`, and `resume` works on it again. See [Cancellation](../../concepts/cancellation/#stopping-a-resumed-run).
 
 **Today:** use a session store when your runs can be stopped. The in-memory store is enough for one process.
+
+### Reload of an MCP config module
+
+`manager.watch()` of `@noetaris/harness-mcp` reloads a `.ts`, `.js` or `.mjs` config file on every change. Each reload leaves one more copy of that module in memory until the process ends. A change in a file that the config imports is not seen. A `.json` config has neither limit.
+
+**Today:** use a `.json` config for a file that changes often. Put what changes into the config file itself, not into a file it imports.
 
 ### The CLI
 
@@ -115,6 +122,7 @@ The local file store writes each session to a file named by its ids. On a file s
 Things you may look for and not find:
 
 - **Streaming of model output.** The adapters return the full response.
+- **More than 5 minutes for one call to Ollama.** The adapter calls the server with Node's `fetch`, which waits 5 minutes at most for the start of a response. A slower call ends with `TypeError: fetch failed`. Pass a signal with a shorter limit of your own: [Cancel & time out LLM calls](../../guides/providers/cancel-and-timeout/).
 - **Image output.** Images are input only. The Gemini adapter drops image parts of a reply, with a process warning.
 - **A scheduler or a queue.** The harness runs a turn when you call it. Something of yours must call again after a crash.
 - **A "list sessions" method** on stores.

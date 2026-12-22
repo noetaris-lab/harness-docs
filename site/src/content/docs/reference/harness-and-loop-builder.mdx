@@ -1,0 +1,167 @@
+---
+title: Harness & loop builder
+description: Reference of createHarness, field, provide, store and the loop builder - every method and option, what it takes, and the errors of a wrong definition.
+---
+
+This page lists what you call to define an agent: the harness, its state fields, its slots, its store, and the steps of its loop. It is for looking up a method or an option. The values hold for `@noetaris/harness` 0.16.
+
+For the why, read [The Loop](../../concepts/the-loop/), [State](../../concepts/state/) and [Providers & ctx](../../concepts/providers-and-ctx/).
+
+## `createHarness`
+
+`createHarness` is called in two steps: first with the type of the slots, then with the state schema.
+
+| Call | Takes | Returns |
+|---|---|---|
+| `createHarness<Ctx>()` | The type parameter `Ctx`: the type of the slots that steps read on `ctx`. Without it, the slots are not typed. | A function that takes the schema. |
+| `(schema)` | An object with one `field()` for each state key. Optional. Without it, the state is a plain record. | A harness. |
+
+A harness has four methods. `provide`, `store` and `loop` each return a new harness. The harness they were called on does not change.
+
+| Method | Takes | Does |
+|---|---|---|
+| `.provide(key, value)` | A key of `Ctx`, and a value or a marker | Declares one slot. See [`provide`](#provide). |
+| `.store(stores)` | `{ session }` | Sets the session store. See [`store`](#store). |
+| `.loop(builder)` | A function that gets the loop builder `l` | Defines the steps and checks the graph. See [The loop builder](#the-loop-builder). |
+| `.definition()` | Nothing | Returns the frozen loop definition. Throws `LoopNotDefinedError` before `.loop()`. |
+
+## `field`
+
+`field<T>(options)` declares one state key of the type `T`. Both options are optional.
+
+| Option | Type | Is |
+|---|---|---|
+| `default` | `() => T` | Makes the value when a run starts and the key has none: it is not in the input and not in the stored state. |
+| `reduce` | `(current, update) => T` | Merges a new value into the current one. Without it, an update replaces the value. |
+
+`reduce` is called in these cases, and not in the others:
+
+| Case | `reduce` is called with |
+|---|---|
+| A step returns an update for the key | The current value and the update. |
+| The input of `agent.run` has the key, and the session has stored state | The stored value and the input. |
+| The input of a session's first run has the key, and the field has a `default` | `default()` and the input. |
+| The input of a first run has the key, and the field has no `default` | Not called. The input is the value. |
+| Several branches of a fork wrote the key | The value from before the fork, and each update of the branches in turn. Without a `reduce`, the run rejects with `MissingReducerError`. |
+| The answer of an interrupt, and `setState` of a debug session | Not called. |
+
+## `provide`
+
+`.provide(key, value)` declares one slot of `ctx`. The second argument decides where the value comes from.
+
+| Second argument | The value is given | A mistake throws |
+|---|---|---|
+| A value | Here. Every agent of this harness gets it. | |
+| `required()` | In the slots of `createAgent(id, harness, slots)` | `MissingSlotError` when it is missing there. `RequiredSlotInRunError` when it is passed to `agent.run`. |
+| `runtime()` | In the resources of `agent.run`, `agent.resume` and `agent.debug` | `MissingRuntimeSlotError` when it is missing there. `RuntimeSlotInAgentError` when it is passed to `createAgent`. |
+
+- `required()` and `runtime()` are functions of `@noetaris/harness`. They take no argument.
+- A key that the harness does not declare is refused: `UnknownSlotError` in `createAgent`, and `UnknownRunSlotError` in a run.
+- A `runtime()` slot cannot have the name of a reserved resources key, such as `signal` or `sessionId`. `createAgent` throws `ReservedRuntimeSlotError`.
+- In TypeScript, most of these mistakes do not compile.
+
+[Errors](../errors/#setting-up-an-agent) has every error of this group.
+
+## `store`
+
+`.store({ session })` sets the session store of the harness. Without this call the agent has no session store.
+
+| `session` is | The store is given |
+|---|---|
+| A store object | Here. Every agent of this harness uses it. |
+| `required()` | In the options of `createAgent`, as `{ stores: { session: myStore } }`. `MissingStoreSlotError` when it is missing there. |
+
+`options.stores.session` for a harness that did not declare `session` as `required()` throws `UnexpectedStoreSlotError`. [Store capabilities](../store-capabilities/) lists what a store object must have.
+
+## The loop builder
+
+`.loop((l) => …)` calls your function once with the builder `l`. Every method returns the builder, so the calls form one chain.
+
+| Method | Does |
+|---|---|
+| `l.start()` | Marks the entry. The first step or fork declared after it is where a run begins. |
+| `l.step(name, options)` | Declares a step. See [Step options](#step-options). |
+| `.next(name)` | Sets the step that follows the last declared step or fork. Not allowed on a step with a `route`. |
+| `.on(signal).to(name)` | For the last declared step: when its `route` returns `signal`, the run goes to the step `name`. |
+| `.on(signal).end()` | For the last declared step: when its `route` returns `signal`, the loop ends. The signal becomes the `signal` of the outcome. |
+| `l.onError(name)` | Names the step that runs when a step throws and does not handle the error itself. One for each loop: the last call wins. |
+| `l.fork(name)` | Declares a fork. Its branches follow with `.branch`. |
+| `.branch(name, (b) => …)` | Declares one branch of the fork. `b` is a loop builder of its own for the steps of the branch. |
+| `.join(name, options)` | Declares the step after a fork. It is `l.step` under another name. |
+
+### Step options
+
+The second argument of `l.step` and `.join`. A step needs `run`, `route`, or both.
+
+| Option | Type | Is |
+|---|---|---|
+| `run` | `(state, ctx) => update` | The work of the step. It returns the state keys to change, or a promise of them. [Run resources & ctx](../run-resources-and-ctx/#ctx) lists what is on `ctx`. |
+| `route` | `(state) => string` | Returns the signal that decides where the run goes. It is not `async`, and it gets no `ctx`. |
+| `optin` | `'$error'` | Makes the `route` see `state.$error`, and makes the harness call it also when `run` threw. |
+
+### Where a run goes after a step
+
+| The step | The run goes to |
+|---|---|
+| Has a `route`, and `run` succeeded or is absent | The target of the `.on()` for the signal that `route` returned. |
+| Has no `route` | The step of `.next(name)`. Without it, the step declared after this one. |
+| Threw in `run`, and has a `route` with `optin: '$error'` | The target of the `.on()` for the signal that `route` returned. |
+| Threw in `run`, in any other case | The step of `l.onError`. Without it, the run pauses and resolves with `signal: '$error'`. |
+| Threw in `route` | Nowhere. The run pauses and resolves with `signal: '$error'`. The step of `l.onError` does not run. |
+| Returned a signal that has no `.on()` | Nowhere. The run rejects with `UnknownSignalError`. |
+| Was cut by a stop | Nowhere. The run pauses on this step and resolves with `signal: null`. |
+
+[Error handling](../../concepts/error-handling/) explains the error rows. A branch has its own `onError` step, declared on the builder of the branch.
+
+### Fork, branch and join
+
+| Rule | Detail |
+|---|---|
+| A fork has at least 2 branches | Each `.branch` must follow `.fork` or another `.branch` directly. |
+| A branch is a loop of its own | Its builder needs `.start()`, and at least one `.on(signal).end()`. There, `.end()` ends the branch, not the run. |
+| A fork has no `route` | `.on()` after a fork throws. The join is the step of `.next(name)` on the fork, or the step declared after it. |
+| Each branch works on its own copy of the state | At the join, a key that one branch wrote takes the value of that branch. |
+| A key that several branches wrote needs a `reduce` | The join merges every update of the branches into the value from before the fork, in the order the branches were declared. Without a `reduce`, the run rejects with `MissingReducerError`. |
+| A name is used once | No two steps, forks or joins have the same name, also across branches and nested forks. Two branches of one fork cannot have the same name. |
+
+[Fork / Join](../../concepts/fork-join/) explains what a fork does when a branch pauses or fails.
+
+### What `.loop()` checks
+
+`.loop()` throws `LoopValidationError` when the graph breaks one of these rules. `error.violations` has one line for each broken rule. The rules hold for the loop and for each branch.
+
+| Rule | Checks that |
+|---|---|
+| Entry | `.start()` was called, and a step or fork is declared after it. |
+| Step | Each step has `run`, `route`, or both. |
+| Route | A step with a `route` has at least one `.on()`, and no `.next()`. A step without a `route` has no `.on()`. |
+| Targets | Each `.to(name)`, `.next(name)` and `l.onError(name)` names a step or fork that is declared in the same loop or branch. |
+| Names | Each name is used once. |
+| Way on | The last declared step or fork has a `route` or a `.next()`. |
+| Exit | At least one `.on(signal).end()`. |
+| Reach | Each step can be reached from the entry, or is the `l.onError` step. |
+| Fork | Each fork has at least 2 branches, with different names. |
+
+The check cannot see which signals a `route` returns. A signal with no `.on()` is found when a run reaches it.
+
+## `createAgent`
+
+`createAgent(id, harness, slots, options)` makes an agent from a harness that has a loop.
+
+| Argument | Is |
+|---|---|
+| `id` | The id of the agent. A session store saves the sessions under it. |
+| `harness` | A harness with a loop. Without a loop, `createAgent` throws `MissingLoopError`. |
+| `slots` | A value for every `required()` slot. `{}` when there is none. |
+| `options` | Optional. [Run resources & ctx](../run-resources-and-ctx/#agent-options) lists the options. |
+
+The same page lists what `agent.run` and `agent.resume` take, and what they return.
+
+## Related pages
+
+- [The Loop](../../concepts/the-loop/)
+- [State](../../concepts/state/)
+- [Providers & ctx](../../concepts/providers-and-ctx/)
+- [Fork / Join](../../concepts/fork-join/)
+- [Run resources & ctx](../run-resources-and-ctx/)
+- [Errors](../errors/)

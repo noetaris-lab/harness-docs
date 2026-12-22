@@ -75,6 +75,8 @@ The agent runs inside the CLI's process. The CLI records nothing by itself.
 
 ### Commands
 
+A frame is the top level of the run, or one branch of a fork that you entered with `into`. A held frame waits at a stop. Commands such as `next`, `continue` and `set` act on the focused frame. `into` focuses the first branch, and `focus` picks another frame.
+
 | Command | Alias | Does |
 |---|---|---|
 | `next` | `n` | Run one step of the focused frame. A whole fork counts as one step. |

@@ -1,11 +1,13 @@
 ---
 title: Ecosystem map
-description: Every package of Noetaris Harness, what it is for, how the packages depend on each other, and which ones you need.
+description: Every package of Noetaris Harness, what it is for, how the packages fit together, and which ones you need.
 ---
 
 Noetaris Harness is a set of small packages. You install the core and add the others one at a time, when you need what they do. This page is the map.
 
 ## The layers
+
+Read the diagram from the top: your agent uses the core and the model contract, and every other package plugs into one of the two.
 
 ```mermaid
 flowchart TD
@@ -27,6 +29,8 @@ flowchart TD
   app --> tools
   dev --> core
 ```
+
+An arrow means "uses". The arrows do not show what you must install together: [Compatibility](../../reference/compatibility/#what-each-package-needs) lists that.
 
 Two packages are in the middle, and they do not know each other:
 
@@ -73,14 +77,14 @@ The OpenAI adapter needs one more package next to it: `@noetaris/harness-openai-
 
 | Package | What it is | Start here |
 |---|---|---|
-| `@noetaris/harness-mcp` | Tools from MCP servers, as tools for your agent. | [Connect MCP servers](../../guides/tools/mcp-servers/) |
+| `@noetaris/harness-mcp` | Tools from MCP servers, as tools for your agent. MCP is the Model Context Protocol, a standard way for a server to offer tools to agents. | [Connect MCP servers](../../guides/tools/mcp-servers/) |
 
 ### Observability
 
 | Package | What it is | Start here |
 |---|---|---|
 | `@noetaris/harness-otel` | The OpenTelemetry bridge: runs and steps as spans, and a run metric. | [OpenTelemetry setup](../../guides/observability/opentelemetry-setup/) |
-| `@noetaris/harness-otel-genai` | An extension of the bridge: model calls and tool calls in the GenAI conventions. | [GenAI semantic conventions](../../guides/observability/genai-conventions/) |
+| `@noetaris/harness-otel-genai` | An extension of the bridge: model calls and tool calls in the OpenTelemetry GenAI semantic conventions, the standard names for model telemetry. | [GenAI semantic conventions](../../guides/observability/genai-conventions/) |
 | `@noetaris/harness-recorder` | Records every step of a run, and plays a session back later. | [Record & playback](../../guides/debugging/record-and-playback/) |
 
 ### Development
@@ -96,12 +100,13 @@ The OpenAI adapter needs one more package next to it: `@noetaris/harness-openai-
 |---|---|
 | A first agent | `harness`, `harness-types`, one adapter (OpenAI also needs `harness-openai-models`) |
 | An agent with a conversation that lasts | add `harness-store` |
-| A service with several instances | add `harness-store-postgres` |
+| A service with several instances | add `harness-store-postgres` or `harness-store-redis` |
+| An agent that uses tools from MCP servers | add `harness-mcp` |
 | Anything in production | add `harness-otel` and `harness-otel-genai` |
 | With tests | add `harness-testing` as a dev dependency |
 | With a way to see what went wrong | add `harness-recorder` and `harness-cli` |
 
-All names are in the scope `@noetaris/`. For versions, and for what each package needs next to it, see [Compatibility](../../reference/compatibility/).
+All names are in the scope `@noetaris/`. Some of these packages need a library next to them that you install yourself: `pg`, `ioredis`, or `@opentelemetry/api` with an OpenTelemetry SDK. For these and for the versions, see [Compatibility](../../reference/compatibility/).
 
 ## Versions
 

@@ -59,6 +59,27 @@ test('where each kind of error shows up', async () => {
   // resume with nothing to resume.
   lines.push(`resume with no open question:          ${await agent.resume(true, 'no-such-session', 'q', { user: 'u' }).then(() => 'resolves', (error: Error) => `rejects ${error.name}`)}`);
 
+  // A failure during the run: the handle resolves, and the error is in state.$error.
+  const resolved = (outcome: { signal: string | null; state: { $error: { name: string } | null } }) =>
+    `resolves with ${outcome.signal}: ${outcome.state.$error?.name}`;
+
+  const failing = createHarness()({ n: field<number>({ default: () => 0 }) })
+    .loop((l) => l.start()
+      .step('work', { run: () => { throw new RangeError('out of range'); }, route: () => 'done' })
+      .on('done').end());
+  lines.push(`a step that throws:                    ${resolved(await createAgent('c', failing, {}).run({}, {}))}`);
+
+  // agent.run on a session that waits for an answer.
+  const asking = createHarness()({ n: field<number>({ default: () => 0 }) })
+    .store({ session: new InMemorySessionStore() })
+    .loop((l) => l.start()
+      .step('ask', { run: async (_state, ctx) => { await ctx.interrupt('Go on?', 'q'); return {}; }, route: () => 'done' })
+      .on('done').end());
+  const waiting = createAgent('d', asking, {});
+  await waiting.run({}, { sessionId: 's' });
+  lines.push(`run on a session that waits:           ${resolved(await waiting.run({}, { sessionId: 's' }))}`);
+
   expect(lines.join('\n')).toContain('MissingSlotError');
+  expect(lines.filter((line) => line.includes('resolves with $error'))).toHaveLength(2);
   saveOutput(import.meta.url, 'errors', lines.join('\n'));
 });
