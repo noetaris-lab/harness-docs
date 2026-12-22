@@ -39,9 +39,15 @@ This code has four parts:
 | `provide('model', runtime())` | Says that the caller gives the model when a run starts. |
 | `loop` | The steps and how the run moves between them. This loop has one step. |
 
+`createHarness<Ctx>()({ ... })` is two calls on purpose. The first call takes the type `Ctx`, which you write. The second takes the fields, and TypeScript reads the type of the state from them.
+
+Inside `loop`, `l` is the loop builder. `l.start()` marks the entry: the first step after it runs first.
+
 A step can have a `run` function and a `route` function. `run` does the work and returns an update to the state. `route` looks at the state and returns a signal, a name for what happened. `.on('done').end()` says that the signal `done` ends the run.
 
 The harness never calls the model. Your step does, through `ctx.model`. The step also passes `ctx.signal`, so the model call is cancelled when the run is stopped.
+
+`ctx.signal` is an `AbortSignal` that the harness adds to `ctx` by itself. It is not the signal that a route returns.
 
 ## 3. Run it
 
@@ -49,7 +55,9 @@ Add the rest of the file:
 
 <Snippet file="examples/getting-started/first-agent.ts" region="run" title="first-agent.ts (continued)" />
 
-`createAgent` gives the agent an id. `agent.run` takes the first state and the runtime resources, here the model. It returns a handle that you can `await`.
+`createAgent` gives the agent an id. Its third argument holds the things an agent gets once, when it is created. This harness asks for none, so it is empty.
+
+`agent.run` takes the first state and the runtime resources, here the model. It returns a handle that you can `await`.
 
 Run it with the provider you installed. With Ollama:
 
