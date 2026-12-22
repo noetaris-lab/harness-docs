@@ -88,6 +88,18 @@ test('a message that is delivered twice gets the same answer and runs once', asy
   expect(first).toEqual({ status: 'answered', text: 'Your cups are on their way.' });
 });
 
+test('the same message twice at the same moment on one desk: one runs, the other is told to try again', async () => {
+  const { shop } = createFakeShop();
+  const model = scripted([say('We open at nine.'), say('never used')], { latencyMs: 30 });
+  const desk = createDesk(model, shop, new ClaimingMemoryStore());
+
+  const replies = await Promise.all([desk.customerSays('ticket-7', 'm1', 'When do you open?'), desk.customerSays('ticket-7', 'm1', 'When do you open?')]);
+  const later = await desk.customerSays('ticket-7', 'm1', 'When do you open?');
+
+  expect(replies.map((reply) => reply.status).sort()).toEqual(['answered', 'try-again']);
+  expect(later).toEqual({ status: 'answered', text: 'We open at nine.' });
+});
+
 test('many customers at once: each ticket is its own conversation', async () => {
   const { shop } = createFakeShop();
   const store = new ClaimingMemoryStore();
@@ -127,6 +139,39 @@ test('a model that never stops asking for tools: the customer gets a failure, no
   const reply = await desk.customerSays('ticket-4', 'm1', 'Where is order B-02?');
 
   expect(reply).toEqual({ status: 'failed', error: 'the agent needed too many rounds' });
+  // The turn is complete, so the same message id returns its stored reply.
+  expect(await desk.customerSays('ticket-4', 'm1', 'Where is order B-02?')).toEqual(reply);
+});
+
+test('after a turn that gave up, the next message sends a conversation with an answer for every tool call', async () => {
+  const { shop } = createFakeShop();
+  const model = scripted([callTools([{ name: 'find_order', input: { orderId: 'B-02' } }])]);
+  const desk = createDesk(model, shop, new ClaimingMemoryStore());
+  await desk.customerSays('ticket-5', 'm1', 'Where is order B-02?');
+
+  await desk.customerSays('ticket-5', 'm2', 'Hello?');
+
+  // What the model got for the second message: no tool call is left without a tool message.
+  const sent = model.lastMessages;
+  const open = sent.filter((message, i) => message.role === 'assistant' && message.toolCalls !== undefined && sent[i + 1]?.role !== 'tool');
+  expect(open).toEqual([]);
+  // The last call of the first turn was answered by the step that gives up.
+  expect(sent.filter((message) => message.role === 'tool' && message.content === 'Not run: too many rounds.')).toHaveLength(1);
+});
+
+test('a model call that is longer than the claim keeps the ticket, and the customer gets the answer', async () => {
+  const previous = process.env.HARNESS_CLAIM_TTL_MS;
+  process.env.HARNESS_CLAIM_TTL_MS = '60';
+  try {
+    const { shop } = createFakeShop();
+    // The model takes 150 ms, the claim lives 60 ms, and `think` renews it every 20 ms.
+    const desk = createDesk(scripted([say('We open at nine.')], { latencyMs: 150 }), shop, new ClaimingMemoryStore(), 'desk-1', 20);
+
+    expect(await desk.customerSays('ticket-6', 'm1', 'When do you open?')).toEqual({ status: 'answered', text: 'We open at nine.' });
+  } finally {
+    if (previous === undefined) delete process.env.HARNESS_CLAIM_TTL_MS;
+    else process.env.HARNESS_CLAIM_TTL_MS = previous;
+  }
 });
 
 // A smoke test with a real model: HARNESS_PROVIDER=ollama HARNESS_MODEL=gemma4:e4b pnpm test

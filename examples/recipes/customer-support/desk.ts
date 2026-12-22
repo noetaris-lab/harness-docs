@@ -17,8 +17,8 @@ export interface OpenApproval {
 }
 
 /** The support desk: what the customer's chat and the staff's screen call. */
-export function createDesk(model: LLM, shop: Shop, store: SessionStore, instanceId = 'desk-1') {
-  const agent = createSupportAgent(model, shop, store, instanceId);
+export function createDesk(model: LLM, shop: Shop, store: SessionStore, instanceId = 'desk-1', keepAliveMs?: number) {
+  const agent = createSupportAgent(model, shop, store, instanceId, keepAliveMs);
   /** Tickets with a turn that did not end yet. Use a table of your own in production. */
   const openTickets = new Set<string>();
 
@@ -49,12 +49,18 @@ export function createDesk(model: LLM, shop: Shop, store: SessionStore, instance
     /** The customer wrote a message. `messageId` comes from the chat client and makes repeats safe. */
     async customerSays(ticketId: string, messageId: string, text: string): Promise<Reply> {
       openTickets.add(ticketId);
-      const outcome = await agent.run(
-        { messages: [{ role: 'user', content: text }], rounds: 0 },
-        // One session for each ticket. One request for each message.
-        { sessionId: ticketId, requestId: messageId },
-      );
-      return toReply(ticketId, outcome);
+      try {
+        const outcome = await agent.run(
+          { messages: [{ role: 'user', content: text }], rounds: 0 },
+          // One session for each ticket. One request for each message.
+          { sessionId: ticketId, requestId: messageId },
+        );
+        return toReply(ticketId, outcome);
+      } catch (error) {
+        // This process already runs the ticket: the message came twice at the same moment.
+        if (error instanceof SessionInFlightError) return { status: 'try-again' };
+        throw error;
+      }
     },
     // #endregion customer
 

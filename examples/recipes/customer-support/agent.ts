@@ -48,7 +48,11 @@ export interface ApprovalRequest {
 
 export const MAX_ROUNDS = 6;
 
-export function createSupportAgent(model: LLM, shop: Shop, store: SessionStore, instanceId: string) {
+/**
+ * `keepAliveMs` is how often `think` renews the claim on the ticket while the model works.
+ * Choose about a third of the claim TTL: 10 seconds for the default of 30.
+ */
+export function createSupportAgent(model: LLM, shop: Shop, store: SessionStore, instanceId: string, keepAliveMs = 10_000) {
   const harness = createHarness<Ctx>()({
     messages: field<Message[]>({ default: () => [], reduce: (all, more) => [...all, ...more] }),
     rounds: field<number>({ default: () => 0 }),
@@ -61,10 +65,16 @@ export function createSupportAgent(model: LLM, shop: Shop, store: SessionStore, 
         .start()
         .step('think', {
           run: async (state, ctx) => {
-            const response = await ctx.model.invoke(state.messages, { system: SYSTEM, tools, signal: ctx.signal });
-            const message: Message = { role: 'assistant', content: response.text };
-            if (response.toolCalls.length > 0) message.toolCalls = response.toolCalls;
-            return { messages: [message], rounds: state.rounds + 1 };
+            // A model call can be longer than the claim on the ticket. Renew the claim while it runs.
+            const stopKeepAlive = ctx.keepAlive({ every: keepAliveMs });
+            try {
+              const response = await ctx.model.invoke(state.messages, { system: SYSTEM, tools, signal: ctx.signal });
+              const message: Message = { role: 'assistant', content: response.text };
+              if (response.toolCalls.length > 0) message.toolCalls = response.toolCalls;
+              return { messages: [message], rounds: state.rounds + 1 };
+            } finally {
+              stopKeepAlive();
+            }
           },
           route: (state) => {
             const last = state.messages.at(-1);
@@ -78,7 +88,7 @@ export function createSupportAgent(model: LLM, shop: Shop, store: SessionStore, 
         .on('answer')
         .end()
         .on('give_up')
-        .end()
+        .to('give_up')
         // #endregion think
         // #region act
         .step('act', {
@@ -106,8 +116,23 @@ export function createSupportAgent(model: LLM, shop: Shop, store: SessionStore, 
           },
         })
         // #endregion act
-        .next('think'),
+        // #region give-up
+        .next('think')
+        // The budget is used up. Answer the open calls, so that the conversation stays valid.
+        .step('give_up', {
+          run: (state) => {
+            const last = state.messages.at(-1);
+            const calls = last?.role === 'assistant' ? (last.toolCalls ?? []) : [];
+            return {
+              messages: calls.map((call): Message => ({ role: 'tool', toolCallId: call.id, content: 'Not run: too many rounds.' })),
+            };
+          },
+          route: () => 'give_up',
+        })
+        .on('give_up')
+        .end(),
     );
+  // #endregion give-up
 
   // #region run-call
   async function runCall(ctx: Parameters<typeof runTool>[0] & { shop: Shop }, call: ToolCall, approved: boolean | undefined): Promise<string> {
