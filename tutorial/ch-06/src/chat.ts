@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { LLM, Message, ToolCallEvent } from '@noetaris/harness-types';
+import type { LLM, ToolCallEvent } from '@noetaris/harness-types';
 import { AGENT_ID, createCodingAgent, type PermissionRequest } from './agent.ts';
 import { createSessionStore } from './sessions.ts';
 import type { Toolbox } from './tools.ts';
@@ -43,6 +43,17 @@ export async function chat(
   const agent = createCodingAgent(root, store, extraTools);
   let sessionId = startSessionId;
   // #endregion setup
+
+  // #region listeners
+  // What the program prints for the events of a run. Listeners are not saved with a session,
+  // so every call that starts or resumes a run gets them.
+  const listeners = {
+    // Called each time a step emits the event "tool.call".
+    'tool.call': (call: ToolCallEvent) => {
+      io.note(`[tool] ${call.toolName} ${describe(call.input)}`);
+    },
+  };
+  // #endregion listeners
 
   // #region cancel
   type RunHandle = ReturnType<typeof agent.run>;
@@ -121,7 +132,7 @@ export async function chat(
     const pending = status.pendingInterrupts[0]!;
     const answer = await askPermission(pending.prompt as PermissionRequest);
     if (answer === null) return;
-    if (!(await finishTurn(agent.resume(answer, sessionId, pending.interruptId, { model })))) return;
+    if (!(await finishTurn(agent.resume(answer, sessionId, pending.interruptId, { model, listeners })))) return;
   }
   // #endregion status
 
@@ -154,16 +165,7 @@ export async function chat(
     const run = agent.run(
       // Only what is new. The store has the rest of the conversation.
       { messages: [{ role: 'user', content: line }], changedFiles: [], rounds: 0 },
-      {
-        model,
-        sessionId,
-        // Called each time a step emits the event "tool.call".
-        listeners: {
-          'tool.call': (call: ToolCallEvent) => {
-            io.note(`[tool] ${call.toolName} ${describe(call.input)}`);
-          },
-        },
-      },
+      { model, sessionId, listeners },
     );
     if (!(await finishTurn(run))) break;
     // #endregion turn

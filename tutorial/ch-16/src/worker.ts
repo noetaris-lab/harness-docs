@@ -6,7 +6,6 @@ import type { SessionStore } from '@noetaris/harness';
 import type { LLM } from '@noetaris/harness-types';
 import { createCodingAgent, type PermissionRequest } from './agent.ts';
 import { BOT, type GitHubClient } from './github.ts';
-import type { ChatMessage } from './images.ts';
 
 export interface WorkerOptions {
   /** The checked-out repository the agent works in. */

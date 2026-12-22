@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { LLM, Message, ToolCallEvent } from '@noetaris/harness-types';
+import type { LLM, ToolCallEvent } from '@noetaris/harness-types';
 import { AGENT_ID, createCodingAgent } from './agent.ts';
 import { createSessionStore } from './sessions.ts';
 

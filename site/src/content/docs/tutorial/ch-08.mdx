@@ -28,10 +28,11 @@ flowchart TD
   action --> delegate
   delegate --> think
   think -->|answer| E([end])
-  think -->|too_many_rounds| E
+  think -->|too_many_rounds| close_calls
+  close_calls -->|too_many_rounds| E
 ```
 
-The loop gets a third step. `action` runs ordinary tools, as before. `delegate` runs the helper agents. Then the run goes back to `think`.
+The loop gets a new step, `delegate`. `action` runs ordinary tools, as before. `delegate` runs the helper agents. Then the run goes back to `think`.
 
 A helper agent, also called a **sub agent**, is not a special thing. It is a normal agent with its own id and its own session. The coding agent's model sees each helper as a tool, `ask_explorer` and `ask_reviewer`.
 
@@ -58,7 +59,7 @@ Create `src/specialists.ts`. Steps 2 and 3 show the whole file, in order. It sta
 <Snippet file="tutorial/ch-08/src/specialists.ts" region="types" title="src/specialists.ts" />
 
 - `Specialists` is what the steps see in `ctx.specialists`: the tool definitions, a check whether a name is a helper, and a function that calls a helper.
-- `CallerContext` lists the parts of a step's `ctx` that such a call uses: the model of the run among them. Every step has them. [Run resources & ctx](../../reference/run-resources-and-ctx/) lists all of `ctx`.
+- `CallerContext` lists what a call to a helper needs from the `ctx` of the calling step: the model, the session id and the run id, the signal, `interrupt` and `emit`. The steps of this agent have all of them, so a step can pass its `ctx` as it is. [Run resources & ctx](../../reference/run-resources-and-ctx/) lists all of `ctx`.
 - `noSpecialists` is the value for an agent that has no helpers.
 
 The third import takes the harness from `src/agent.ts` as a type only, under the name `codingHarness`. The file needs only its type, for a parameter.

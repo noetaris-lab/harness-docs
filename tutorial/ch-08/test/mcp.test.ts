@@ -61,7 +61,10 @@ test('merged tools go to the toolbox that owns them', async () => {
   expect(tools.needsPermission('edit_file')).toBe(true);
   expect(tools.needsPermission('git__status')).toBe(true);
   expect(tools.changesFile('git__status')).toBe(false);
-  expect(() => tools.needsPermission('nope')).toThrow('unknown tool: nope');
+  // A name that no toolbox has: the two questions answer no, and only `run` fails.
+  expect(tools.needsPermission('nope')).toBe(false);
+  expect(tools.changesFile('nope')).toBe(false);
+  await expect(tools.run('nope', {})).rejects.toThrow('unknown tool: nope');
 });
 
 test('the agent uses an MCP tool after the person allows it', async () => {

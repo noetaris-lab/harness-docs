@@ -108,7 +108,7 @@ The chapter's tests keep the spans in memory and print them as a tree. This is o
 | `chat mock` | extension | One model call. The name has the model id: here the mock, `chat qwen3:4b` in the picture above. |
 | `execute_tool read_file` | extension | One tool call made with `runTool`. |
 
-The loop is visible in the tree: `think`, `action`, the fork, the join, and `think` again.
+The loop is visible in the tree: `think`, `action`, the fork `delegate`, the join `collect`, and `think` again. The fork runs after every `action`. No helper had a task in this turn, so its three branches end at once.
 
 Spans also carry attributes. These are the attributes of three spans from a short turn:
 

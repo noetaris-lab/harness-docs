@@ -125,6 +125,8 @@ The last two functions in `createWorker` are a plain HTTP server:
 
 The server answers after the work is done. An error answer makes the sender deliver again later, and the request id makes that safe.
 
+There is one limit. When the run worked and only the comment could not be posted, the repeat is a duplicate, and the comment is never posted. A real worker would save what it still has to publish.
+
 Create `src/worker-main.ts`. It reads the settings from the environment and starts the server:
 
 <Snippet file="tutorial/ch-15/src/worker-main.ts" title="src/worker-main.ts" />
@@ -140,7 +142,7 @@ To try the worker without a GitHub account and without a model key, the chapter 
 | `src/scripted-model.ts` | A stand-in model that fixes the sample bug in three calls. It needs no key, and it gives the same answers every time. |
 | `fake-github/server.ts`, `fake-github/main.ts` | The stand-in for GitHub: issues, comments, pull requests, and webhooks with a delivery id that can be sent again. |
 | `sim.ts` | A script that plays the user: it opens an issue, repeats a delivery, approves, and repeats again. |
-| `test/fixtures/project/src/` | The sample project with the bug. It is the repository the agent works on. |
+| `test/fixtures/project/src/` | The sample project with the bug. It is the repository the agent works on. You made it in chapter 11. If you skipped that chapter, create the two files now. |
 
 <details>
 <summary>src/scripted-model.ts</summary>
@@ -219,7 +221,7 @@ Then play the user. `14010` is the port that the compose file gives the stand-in
 
 <Snippet file="tutorial/ch-15/commands.sh" region="sim" title="" />
 
-This output comes from the chapter's test, which runs the same simulation with the worker and the stand-in in one process and restarts the worker before the approval. With Docker you get the same lines:
+This output comes from the chapter's test, which runs the same simulation with the worker and the stand-in in one process and restarts the worker before the approval. With Docker you get the same lines, except `(the worker is restarted here)`. Only the test restarts the worker:
 
 <Output file="tutorial/ch-15/test/sim.out.txt" title="pnpm sim" />
 
@@ -227,12 +229,14 @@ Read the four steps:
 
 1. The issue's webhook started a turn. The agent read the file, wanted to edit it, and asked.
 2. The same delivery again: `duplicate delivery, nothing to do`. Still one comment.
-3. The approval resumed the run in a new worker process. The agent edited the file and answered, and the worker opened a pull request.
+3. The approval resumed the run. In the test, a new worker did that, because the worker was restarted. The agent edited the file and answered, and the worker opened a pull request.
 4. The approval again: the question is closed, nothing happens.
 
 The output has no `delivery-2`. That is the webhook for the agent's own comment, which `onComment` ignores in its first line.
 
-Four webhooks from the user's side and a restart, and the model was called three times: read, edit, answer. The test checks that number.
+Four webhooks from the user's side, and the model was called three times: read, edit, answer. The test checks that number, with its restart in the middle.
+
+The simulation works once on a fresh start. To run it again, first run `docker compose down -v`, then `docker compose up --build -d`.
 
 You can restart the worker at any time. The sessions are in PostgreSQL, so a paused issue is still paused afterwards:
 
@@ -242,6 +246,8 @@ To use a real model in place of the scripted one, the worker needs the provider'
 
 - **A cloud provider.** Add its key as a new line under `environment` of the worker in `docker-compose.yml`, for example `ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}`. Then start with `HARNESS_PROVIDER=anthropic HARNESS_MODEL=<model name> docker compose up --build -d`.
 - **Ollama on your machine.** Inside the container, `localhost` is the container itself, so the adapter does not find Ollama there. Pass `baseUrl` to `new Ollama(...)` in `src/pick-model.ts`, for example `http://host.docker.internal:11434`. On Linux, also add `extra_hosts: ['host.docker.internal:host-gateway']` to the worker service.
+
+`pnpm sim` is written for the scripted model. It waits one minute for each answer of the worker, and it expects the agent to ask for one edit. A real model can be slower or take another path. The simulation then stops with an error, even if the worker itself works.
 
 When you are done:
 

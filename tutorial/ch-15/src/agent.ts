@@ -133,7 +133,7 @@ export const harness = createHarness<Ctx>()(schema)
       .on('answer')
       .end()
       .on('too_many_rounds')
-      .end()
+      .to('close_calls')
       .on('stopped')
       .end()
       // #endregion think
@@ -235,11 +235,27 @@ export const harness = createHarness<Ctx>()(schema)
       })
       .next('think')
       // #endregion collect
+      // #region close-calls
+      // The limit ended the turn before `action` could run the last tool calls.
+      // Each of them still gets a `tool` message.
+      .step('close_calls', {
+        run: (state) => ({
+          messages: answerOpenCalls(state.messages, 'Not run: this turn reached its limit of rounds.'),
+        }),
+        route: () => 'too_many_rounds',
+      })
+      .on('too_many_rounds')
+      .end()
+      // #endregion close-calls
       // #region give-up
       // Any step that throws ends up here. `state.$error` is what it threw.
       .step('give_up', {
         run: (state) => {
-          return { failure: state.$error?.message ?? 'unknown error' };
+          return {
+            failure: state.$error?.message ?? 'unknown error',
+            // The step may have failed after the model asked for tools. Answer those calls too.
+            messages: answerOpenCalls(state.messages, 'Not run: the turn failed.'),
+          };
         },
         route: () => 'failed',
       })
@@ -248,6 +264,24 @@ export const harness = createHarness<Ctx>()(schema)
       .onError('give_up'),
       // #endregion give-up
   );
+
+// #region open-calls
+/**
+ * Makes one `tool` message for each tool call that has no result yet.
+ * A conversation must not keep a tool call without its `tool` message.
+ */
+function answerOpenCalls(messages: ChatMessage[], content: string): ChatMessage[] {
+  const asked = messages.findLastIndex((message) => message.role === 'assistant');
+  const last = messages[asked];
+  const calls = last?.role === 'assistant' ? (last.toolCalls ?? []) : [];
+  const answered = new Set(
+    messages.slice(asked + 1).map((message) => (message.role === 'tool' ? message.toolCallId : undefined)),
+  );
+  return calls
+    .filter((call) => !answered.has(call.id))
+    .map((call) => ({ role: 'tool', toolCallId: call.id, content }));
+}
+// #endregion open-calls
 
 // #region ask-helpers
 const BRANCHES = 3;

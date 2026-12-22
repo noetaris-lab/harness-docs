@@ -3,7 +3,8 @@ import type { LLM } from '@noetaris/harness-types';
 import { expect, test } from 'vitest';
 import { chat } from '../src/chat.ts';
 import { isRetryable, withFallback, withRetry, withTimeout } from '../src/resilient.ts';
-import { copyOfProject, say, scriptedTerminal } from './support.ts';
+import type { Toolbox } from '../src/tools.ts';
+import { copyOfProject, say, scriptedTerminal, useTools } from './support.ts';
 
 /** A model that fails `failures` times with `error`, then answers. */
 function failing(failures: number, error: unknown, answer = 'ok') {
@@ -150,11 +151,21 @@ test('the chat survives a model that fails twice, then answers', async () => {
 
 test('when every try fails, the turn ends as failed and the session stays usable', async () => {
   const down = failing(3, httpError(503), 'Back again. The project is a small shopping cart.');
-  const model = withRetry(down, { attempts: 3, delayMs: 1 });
+  const notes: string[] = [];
+  const model = withRetry(down, {
+    attempts: 3,
+    delayMs: 1,
+    onRetry: ({ attempt, error }) => notes.push(`[model] try ${attempt} after: ${(error as Error).message}`),
+  });
   const terminal = scriptedTerminal(['What is this project?', 'Are you there now?']);
+  const note = terminal.note;
+  // Print the retry notes where the person would see them.
+  const flush = () => notes.splice(0).forEach((line) => note(line));
+  terminal.print = ((print) => (text: string) => (flush(), print(text)))(terminal.print);
 
   await chat(terminal, model, copyOfProject(), 'session-1');
 
+  expect(terminal.transcript).toContain('[model] try 3 after: HTTP 503');
   expect(terminal.transcript).toContain('The turn failed: HTTP 503');
   expect(terminal.transcript).toContain('Back again.');
 });
@@ -167,4 +178,30 @@ test('a bug in a step also ends the turn as failed, with the error message', asy
   await chat(terminal, broken, copyOfProject(), 'session-1');
 
   expect(terminal.transcript.match(/The turn failed: /g)).toHaveLength(2);
+});
+
+test('a step that fails after the model asked for tools leaves no tool call open', async () => {
+  // A connected toolbox with a bug: it throws when `action` asks whether a call needs permission.
+  const broken: Toolbox = {
+    definitions: [{ name: 'deploy', description: 'Deploys the project.', inputSchema: { type: 'object' } }],
+    needsPermission: () => {
+      throw new Error('the deploy toolbox is broken');
+    },
+    changesFile: () => false,
+    run: async () => 'deployed',
+  };
+  const model = new MockOllama([
+    useTools({ name: 'list_files', input: { path: '.' } }, { name: 'deploy', input: {} }),
+    say('The deploy tool does not work.'),
+  ]);
+  const terminal = scriptedTerminal(['Deploy the project.', 'What went wrong?']);
+
+  await chat(terminal, model, copyOfProject(), 'session-1', [broken]);
+
+  expect(terminal.transcript).toContain('The turn failed: the deploy toolbox is broken');
+  // The next model call gets a result for both calls of the failed turn.
+  expect(model.lastMessages.map((message) => message.role)).toEqual(['user', 'assistant', 'tool', 'tool', 'user']);
+  expect(model.lastMessages[2]).toMatchObject({ role: 'tool', content: 'Not run: the turn failed.' });
+  expect(model.lastMessages[3]).toMatchObject({ role: 'tool', content: 'Not run: the turn failed.' });
+  expect(terminal.transcript).toContain('The deploy tool does not work.');
 });

@@ -53,6 +53,8 @@ Create `src/sessions.ts`. This is the whole file:
 
 Each session becomes one file, `<dir>/<agent id>/<session id>.jsonl`. The store appends one line each time a turn is saved.
 
+The folder `.coding-agent` is in the project that the agent works on. Add `.coding-agent/` to the `.gitignore` of that project, so that the saved conversations are not committed.
+
 The session files are inside the project, so hide their folder from the tools. In `src/tools.ts`, add `.coding-agent` to the skip list:
 
 <Diff from="tutorial/ch-03/src/tools.ts" to="tutorial/ch-04/src/tools.ts" title="src/tools.ts" />
@@ -87,7 +89,7 @@ The rule to remember: use a reducer for state that grows over the whole session,
 
 Open `src/chat.ts`. The chat loop no longer keeps the conversation. It has a session id and sends only what is new. The next four blocks are all the changes, from the top of the file to the bottom.
 
-First the imports: a function that makes ids, the agent id, and the store from step 1.
+First the imports: a function that makes ids, the agent id, and the store from step 1. The type `Message` leaves the import, because the next block removes the only line that used it.
 
 <Diff from="tutorial/ch-03/src/chat.ts" to="tutorial/ch-04/src/chat.ts" title="src/chat.ts" context={2} hunks={[1]} />
 
@@ -128,6 +130,8 @@ A store that keeps history can start a new session from any record. The `/rewind
 `store.branch` does not change the old session. It creates a new session whose state is the state after the chosen turn, and returns the new id. The chat loop continues in the new session, so the last turn is no longer part of the conversation.
 
 The new session has one record: the state it started from. The records before it stay in the old session. So `/rewind` takes back one turn, and a second `/rewind` right after it prints `nothing to rewind to`. After your next message, `/rewind` works again and takes that message back.
+
+That one record has the phase `paused`, because the new session has a saved state and no finished turn yet. If you restart the program on it before your next message, the `[session]` line says `paused`. Nothing failed.
 
 :::caution
 `/rewind` takes back the conversation, not the files. If the last turn edited a file, the edit stays on disk. Use version control to undo file changes.

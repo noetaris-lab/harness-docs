@@ -109,7 +109,7 @@ The output below is the bad run from the chapter's test, where a scripted model 
 Read it from the top:
 
 - **`steps`** lists what ran. The turn was two runs: run 0 ended on the permission question, run 1 continued after your yes. Step 2 is marked `retry of #1`: the step `action` ran again from its first line, as chapter 5 explained.
-- **Steps 3 to 7** are the fork from chapter 9. It runs after every `action`. Here no helper had a task, so each branch ended at once.
+- **Steps 3 to 7** are the fork from chapter 9 and its join: three branches, `delegate`, then `collect`. The fork runs after every `action`. Here no helper had a task, so each branch ended at once.
 - **`>`** marks the step you are on.
 - **`goto action`**, twice, moves to step 1 and then to step 2.
 - **`update`** prints what step 2 returned. There is the cause: the tool result is `Error: old_text was not found in the file`, and `changedFiles` is empty.
@@ -128,11 +128,17 @@ Other useful commands at this prompt:
 
 ## Step 4: Run a turn step by step
 
-Playback looks at the past. `harness debug` runs the agent now, inside the tool, and holds it before each step you choose:
+Playback looks at the past. `harness debug` runs the agent now, inside the tool, and holds it before each step you choose.
+
+:::caution
+A debug run is a real run. Tools run, files change, and the model is called. Debug in a copy of your project when the turn edits files.
+:::
 
 <Snippet file="tutorial/ch-14/commands.sh" region="debug" title="" />
 
-`--input` is the first state, as you would pass it to `agent.run`. This run uses six commands: `break action`, `c`, `update`, `c`, `answer true`, `c`.
+`--input` is the first state, as you would pass it to `agent.run`. `--session` names the session of the debug run. It is saved like any other session, so use a new name for each try. Without the option, the tool makes a new id.
+
+The output below is from the chapter's test, with the scripted model of the bad run. It uses six commands: `break action`, `c`, `update`, `c`, `answer true`, `c`.
 
 <Output file="tutorial/ch-14/test/debug.out.txt" title="harness debug" />
 
@@ -141,6 +147,8 @@ Playback looks at the past. `harness debug` runs the agent now, inside the tool,
 - **`c`** continues. `action` asks its permission question, so the run stops on the interrupt.
 - **`answer true`** answers it, as your yes did. The run resumes and stops before `action` again.
 - **`c`** runs to the end.
+
+Your run can take another path. A real model usually reads the file first, so the run stops before `action` once more before the question. Use `c` until you see `stopped: interrupt`, then `answer true`.
 
 At a stop you can also change the state with `set <key> <json>`, for example to try a different value without running the earlier steps again.
 
@@ -153,10 +161,6 @@ At a stop you can also change the state with `set <key> <json>`, for example to 
 | `state`, `update`, `show` | Look at the state and at the last step. |
 | `set <key> <json>` | Changes one state field while the run is held. |
 | `answer [<id>] <json>` | Answers an interrupt. |
-
-:::caution
-A debug run is a real run. Tools run, files change, and the model is called. Debug in a copy of your project when the turn edits files.
-:::
 
 Because the config gives the recorder to the agent, debug runs are recorded too. You can play one back like any other session.
 

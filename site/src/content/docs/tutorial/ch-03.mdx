@@ -25,10 +25,11 @@ flowchart TD
   think -->|use_tools| action
   action --> think
   think -->|answer| E([end])
-  think -->|too_many_rounds| E
+  think -->|too_many_rounds| close_calls
+  close_calls -->|too_many_rounds| E
 ```
 
-The loop keeps its two steps. `think` gets a third signal, `too_many_rounds`, which also ends the run.
+`think` gets a third signal, `too_many_rounds`, for a turn that goes on too long. It leads to a small third step, `close_calls`, and from there the run ends.
 
 ## Step 1: Add the write tools
 
@@ -77,13 +78,15 @@ Put the merge rule in the reducer, not in the steps. Then every step can return 
 
 ## Step 3: Update the fields from the steps
 
-Both steps change a little. `think` counts the rounds, and its `route` uses the count. `action` records the files that were changed:
+Both steps change a little. `think` counts the rounds, and its `route` uses the count. `action` records the files that were changed. Below `action` comes a new step, `close_calls`, and below the loop a helper function for it:
 
 <Diff from="tutorial/ch-02/src/agent.ts" to="tutorial/ch-03/src/agent.ts" hunks={[3]} title="src/agent.ts" />
 
 `think` returns two fields in one update. The route can now give three answers, so it first puts the test from chapter 2 in the variable `wantsTools`. The test itself means the same as before.
 
-When the model wants tools but the turn has used all its rounds, the route returns `too_many_rounds`, and `.on('too_many_rounds').end()` ends the run. A small model can get stuck asking for the same tool again and again. This limit makes sure the run always ends.
+When the model wants tools but the turn has used all its rounds, the route returns `too_many_rounds`. A small model can get stuck asking for the same tool again and again. This limit makes sure the run always ends.
+
+The run does not end right there, because the last message of the model still asks for tools. A tool call must always get a `tool` message: [providers reject](../../guides/tools/tool-loop/#every-call-needs-a-result) a conversation that has a call without one. So `.on('too_many_rounds').to('close_calls')` goes to the step `close_calls`. It answers each open call with a short text, then ends the run with the same signal.
 
 In `action`, a path goes on the list only when the tool did not throw. The step does not check for doubles: the reducer does.
 

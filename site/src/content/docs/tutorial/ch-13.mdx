@@ -25,13 +25,14 @@ A provider can keep the work it did for the start of a request. When a later req
 
 The second call starts with everything the first call sent. Only the tool result at the end is new.
 
-Three facts follow, and they hold for every provider:
+Four facts follow, and they hold for every provider:
 
 | Fact | What it means for your agent |
 |---|---|
 | Only the start of a request can be cached. | Put what never changes first: the system prompt and the tools. |
 | One changed character ends the match. | Do not put the time, a random id or the session name in the system prompt. Only add to the end of the conversation. |
 | A cache entry expires. | Calls close together in time are cheap. A session that waits for an hour starts again. |
+| A start must have a minimum length. | A short start is not cached at all. The minimum depends on the provider and the model. |
 
 The agent already follows the first two. Its prompt is a constant, its tools come in a fixed order, and its conversation only grows.
 
@@ -44,6 +45,12 @@ In `src/agent.ts`, in the step `think`, send the system prompt as a block with t
 <Diff from="tutorial/ch-12/src/agent.ts" to="tutorial/ch-13/src/agent.ts" title="src/agent.ts" />
 
 The `system` option takes a string or a list of text blocks. One block with a mark is enough here. The tools are sent before the system prompt, so the mark covers them too.
+
+This changes what the step sends, so one test from chapter 11 must change with it. In `test/steps.test.ts`, the test of `think` expects the block in place of the string:
+
+<Diff from="tutorial/ch-12/test/steps.test.ts" to="tutorial/ch-13/test/steps.test.ts" title="test/steps.test.ts" />
+
+Run `pnpm test`. Every test passes again.
 
 Each adapter does the right thing with the mark for its provider:
 
@@ -116,6 +123,8 @@ The agent may already have the tracing observer from chapter 12. `composeObserve
 
 Use a provider that reports cache counts, so you can see the effect. Until now you used Ollama, and you installed only its adapter. A cloud provider needs its own adapter and its API key, for example `pnpm add @noetaris/harness-anthropic` and the variable `ANTHROPIC_API_KEY` (see [Installation](../../getting-started/installation/)).
 
+Replace `<model name>` with a model of your provider:
+
 <Snippet file="tutorial/ch-13/commands.sh" region="start" title="" />
 
 This session comes from the chapter's test. The scripted model reports token counts the way a provider with a cache does:
@@ -126,6 +135,8 @@ Read the two `[tokens]` lines:
 
 - **First turn, two calls.** The first call found nothing in the cache and wrote 2,000 tokens to it. The second call read those 2,000 tokens and wrote the new part.
 - **Second turn, one call.** Almost the whole input, 97%, came from the cache.
+
+With a real provider, your first turns may show `cached 0`. The system prompt and the tools of this agent are short, and they can be below the minimum length of your model. The cache then starts to work when the conversation has grown, for example after the agent read a file or two. [Prompt caching](../../concepts/prompt-caching/#when-the-cache-does-not-hit) lists the other reasons for a miss.
 
 The chapter also works with Ollama, as in the earlier chapters. Then the line says `cache not reported`. Ollama reuses the start of the prompt, and you notice it as speed, but it gives no numbers.
 

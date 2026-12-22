@@ -83,6 +83,8 @@ Now the worker can pass its options. In `src/worker.ts`, add `instanceId` to the
 - **`checkpoint: 'step'`** saves the session after each finished step of the main loop. By default a session is saved only when a run ends.
 - **The observer** fills the list `steps` with the steps this worker ran. Only the simulation needs it, to show who did what.
 
+The helpers get these options too, because step 1 passed them on. Their runs carry the same `instanceId` and are saved after each step in the same way.
+
 The name comes from the environment variable `INSTANCE_ID`. In `src/worker-main.ts`, read it and pass it to `createWorker`:
 
 <Diff from="tutorial/ch-15/src/worker-main.ts" to="tutorial/ch-16/src/worker-main.ts" title="src/worker-main.ts" />
@@ -118,6 +120,8 @@ The harness extends a claim at every step boundary. A single step that runs long
 `ctx.keepAlive({ every })` extends the claim in the background and returns a function that stops it. The `finally` calls that function when the model call ends, also when it fails.
 
 Choose the numbers together: the interval must be well below the claim TTL. Here it is 3 seconds for a TTL of 6. A short TTL means a dead worker is replaced sooner. A long one means fewer writes to the store.
+
+The command line program is not slowed down by this. Its file store has no claims, and `ctx.keepAlive` does nothing with such a store.
 
 ## Step 4: Start two workers
 
@@ -185,6 +189,8 @@ The rest of the changes in `src/worker.ts`:
 The simulation opens an issue, waits until `worker-a` is in the slow model call, and kills its container. Run it in the project folder, because it calls `docker compose kill`. The new `sim.ts` knows the ports of this chapter, so it needs no `GITHUB_URL`:
 
 <Snippet file="tutorial/ch-16/commands.sh" region="sim" title="" />
+
+The simulation kills `worker-a`, so it works once. To repeat it, first run `docker compose down -v`, then `docker compose up --build -d`.
 
 This output comes from a real run with Docker, saved by the chapter's test:
 

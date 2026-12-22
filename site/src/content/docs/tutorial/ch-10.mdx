@@ -86,7 +86,7 @@ The helper agents get the same protection. By default they use `model`. A helper
 
 In chapter 5 a Ctrl+C during a model call cut the step `think`. The run ended with `signal: null`, and the session paused in the middle of the turn. The harness never takes such a stop for a failure, so the error step that the next steps add will not see it.
 
-This chapter still handles the stop where it happens, to end the turn with a signal of its own. The session is then completed, not paused inside `think`. In `src/agent.ts`, put the model call of `think` in a `try` and catch the stop:
+So the error step works without the change of this step. This chapter still handles the stop where it happens, for one reason: the turn then ends with a signal of its own, `stopped`. Every ending of a turn has a name that the chat loop can read, and the session is completed, not paused inside `think`. In `src/agent.ts`, put the model call of `think` in a `try` and catch the stop:
 
 <Diff from="tutorial/ch-09/src/agent.ts" to="tutorial/ch-10/src/agent.ts" hunks={[2]} title="src/agent.ts" />
 
@@ -104,11 +104,13 @@ First add a state field for the reason:
 
 <Diff from="tutorial/ch-09/src/agent.ts" to="tutorial/ch-10/src/agent.ts" hunks={[1]} title="src/agent.ts" />
 
-Then add the error step at the end of the loop, after the `.next('think')` of the join. Remove the comma there, because the chain now goes on:
+Then add the error step at the end of the loop, after the `.end()` of the step `close_calls`. Remove the comma there, because the chain now goes on:
 
 <Diff from="tutorial/ch-09/src/agent.ts" to="tutorial/ch-10/src/agent.ts" hunks={[5]} title="src/agent.ts" />
 
 `.onError('give_up')` says: when a step throws, go to `give_up`. Inside it, `state.$error` is what was thrown. The step writes the message into `failure`, and the turn ends in the normal way, with the signal `failed`.
+
+The step also returns `messages`. A step can throw after the model asked for tools, and those calls would then stay without a `tool` message. `answerOpenCalls`, the helper from chapter 3, answers each of them, so the next turn can go on from this conversation.
 
 ```mermaid
 flowchart TD

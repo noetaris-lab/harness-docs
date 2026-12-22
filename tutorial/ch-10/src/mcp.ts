@@ -52,16 +52,19 @@ export async function connectMcp(servers: McpServer[]): Promise<McpToolbox> {
 // #region merge
 /** One toolbox out of several. A tool call goes to the toolbox that has the tool. */
 export function mergeTools(...boxes: Toolbox[]): Toolbox {
-  const owner = (name: string): Toolbox => {
-    const box = boxes.find((candidate) => candidate.definitions.some((tool) => tool.name === name));
-    if (box === undefined) throw new Error(`unknown tool: ${name}`);
-    return box;
-  };
+  // The toolbox that has the tool. Undefined for a name that no toolbox has.
+  const owner = (name: string): Toolbox | undefined =>
+    boxes.find((candidate) => candidate.definitions.some((tool) => tool.name === name));
   return {
     definitions: boxes.flatMap((box) => box.definitions),
-    needsPermission: (name) => owner(name).needsPermission(name),
-    changesFile: (name) => owner(name).changesFile(name),
-    run: (name, input) => owner(name).run(name, input),
+    // The two questions never throw. For an unknown name they answer no, and `run` reports it.
+    needsPermission: (name) => owner(name)?.needsPermission(name) ?? false,
+    changesFile: (name) => owner(name)?.changesFile(name) ?? false,
+    run: async (name, input) => {
+      const box = owner(name);
+      if (box === undefined) throw new Error(`unknown tool: ${name}`);
+      return box.run(name, input);
+    },
   };
 }
 // #endregion merge

@@ -158,6 +158,40 @@ test('stops a turn that keeps asking for tools', async () => {
   expect(terminal.transcript).toContain('Stopped: the agent used too many tool rounds.');
 });
 
+test('answers the open tool calls when the limit ends a turn, so the next message works', async () => {
+  const rounds = Array.from({ length: MAX_ROUNDS }, () => useTools({ name: 'list_files', input: { path: '.' } }));
+  const model = new MockOllama([...rounds, say('The project has a README, a package.json and a src folder.')]);
+  const terminal = scriptedTerminal(['Loop forever', 'What did you find?']);
+
+  await chat(terminal, model, copyOfProject());
+
+  // The model call of the second message: each tool call is followed by its result.
+  const sent = model.lastMessages;
+  sent.forEach((message, index) => {
+    if (message.role !== 'assistant' || message.toolCalls === undefined) return;
+    const results = sent.slice(index + 1, index + 1 + message.toolCalls.length);
+    expect(results.map((result) => (result.role === 'tool' ? result.toolCallId : result.role))).toEqual(
+      message.toolCalls.map((call) => call.id),
+    );
+  });
+  expect(sent.at(-2)).toMatchObject({ role: 'tool', content: 'Not run: this turn reached its limit of rounds.' });
+  expect(sent.at(-1)).toMatchObject({ role: 'user', content: 'What did you find?' });
+  expect(terminal.transcript).toContain('The project has a README, a package.json and a src folder.');
+});
+
+test('a tool name that no toolbox has comes back to the model as an error, and the turn goes on', async () => {
+  const model = new MockOllama([
+    useTools({ name: 'git_status', input: {} }),
+    say('I do not have that tool. I can read the files instead.'),
+  ]);
+  const terminal = scriptedTerminal(['What changed in this project?']);
+
+  await chat(terminal, model, copyOfProject());
+
+  expect(model.lastMessages.at(-1)).toMatchObject({ role: 'tool', content: 'Error: unknown tool: git_status' });
+  expect(terminal.transcript).toContain('I do not have that tool.');
+});
+
 test('continues a session after the program restarts', async () => {
   const root = copyOfProject();
   const model = new MockOllama([
@@ -360,6 +394,8 @@ test('keeps an open question when the program is closed, and asks it again on th
 
   expect(second.transcript).toContain('[session] continuing session session-1 (paused)');
   expect(second.transcript).toContain('Allow edit_file');
+  // The resumed run gets the listeners again, so the tool line is printed.
+  expect(second.transcript).toContain('[tool] edit_file');
   expect(readFileSync(join(root, 'src/cart.ts'), 'utf8')).toContain('item.price * item.quantity');
   expect(second.transcript).toContain('Fixed.');
 });

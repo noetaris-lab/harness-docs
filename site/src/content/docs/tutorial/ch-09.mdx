@@ -89,7 +89,7 @@ Two branches can pause at the same time, each with its own question. The outcome
 
 In `finishTurn` in `src/chat.ts`, the two lines that read `outcome.state.$interrupt` go away. The new lines take the question from the status. The two lines after them stay:
 
-<Diff from="tutorial/ch-08/src/chat.ts" to="tutorial/ch-09/src/chat.ts" hunks={[1]} title="src/chat.ts" />
+<Diff from="tutorial/ch-08/src/chat.ts" to="tutorial/ch-09/src/chat.ts" hunks={[2]} title="src/chat.ts" />
 
 `pendingInterrupts` has one entry for each paused branch. The chat loop answers the first one and resumes. The run pauses again while another question is open, and the loop comes back here.
 
@@ -105,7 +105,7 @@ With parallel work, a person wants to see what started and what is done. Make `c
 
 Print the two events in `src/chat.ts`. Add two entries to the `listeners` object of `agent.run`, after `'specialist.tool'`:
 
-<Diff from="tutorial/ch-08/src/chat.ts" to="tutorial/ch-09/src/chat.ts" hunks={[2]} title="src/chat.ts" />
+<Diff from="tutorial/ch-08/src/chat.ts" to="tutorial/ch-09/src/chat.ts" hunks={[1]} title="src/chat.ts" />
 
 ## Run it
 

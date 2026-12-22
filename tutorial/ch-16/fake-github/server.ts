@@ -144,8 +144,8 @@ export function createFakeGitHub(options: FakeGitHubOptions): Server {
         const delivery = deliveries.find((item) => item.id === match![1]);
         return delivery ? reply(response, 200, delivery) : reply(response, 404, { message: 'no such delivery' });
       }
-      // Sends a webhook again, with the same delivery id. GitHub does this after a timeout,
-      // and you can ask for it in the repository settings.
+      // Sends a webhook again, with the same delivery id. On GitHub you ask for this
+      // in the repository settings or through the API.
       if ((match = route.match(/^POST \/deliveries\/([\w-]+)\/redeliver$/))) {
         const delivery = deliveries.find((item) => item.id === match![1]);
         if (!delivery) return reply(response, 404, { message: 'no such delivery' });

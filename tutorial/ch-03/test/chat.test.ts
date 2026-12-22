@@ -158,3 +158,24 @@ test('stops a turn that keeps asking for tools', async () => {
   expect(terminal.transcript.match(/\[tool\] list_files/g)).toHaveLength(MAX_ROUNDS - 1);
   expect(terminal.transcript).toContain('Stopped: the agent used too many tool rounds.');
 });
+
+test('answers the open tool calls when the limit ends a turn, so the next message works', async () => {
+  const rounds = Array.from({ length: MAX_ROUNDS }, () => useTools({ name: 'list_files', input: { path: '.' } }));
+  const model = new MockOllama([...rounds, say('The project has a README, a package.json and a src folder.')]);
+  const terminal = scriptedTerminal(['Loop forever', 'What did you find?']);
+
+  await chat(terminal, model, project);
+
+  // The model call of the second message: each tool call is followed by its result.
+  const sent = model.lastMessages;
+  sent.forEach((message, index) => {
+    if (message.role !== 'assistant' || message.toolCalls === undefined) return;
+    const results = sent.slice(index + 1, index + 1 + message.toolCalls.length);
+    expect(results.map((result) => (result.role === 'tool' ? result.toolCallId : result.role))).toEqual(
+      message.toolCalls.map((call) => call.id),
+    );
+  });
+  expect(sent.at(-2)).toMatchObject({ role: 'tool', content: 'Not run: this turn reached its limit of rounds.' });
+  expect(sent.at(-1)).toMatchObject({ role: 'user', content: 'What did you find?' });
+  expect(terminal.transcript).toContain('The project has a README, a package.json and a src folder.');
+});

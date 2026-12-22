@@ -81,9 +81,13 @@ The chat loop needs two new things from the terminal, so `ChatIO` gets two membe
 
 ### New functions inside `chat`
 
-The next three blocks are new. They go inside `chat`, right after the line `let sessionId = startSessionId;`, in the order shown here. They must be inside, because they use `io` and `agent`.
+The next four blocks are new. They go inside `chat`, right after the line `let sessionId = startSessionId;`, in the order shown here. They must be inside, because they use `io` and `agent`.
 
-First a type for the handle that `agent.run` returns, and a variable for the run that is working:
+First the listeners. They move out of the `agent.run` call into a constant, because two calls need them now. Step 3 adds the second one:
+
+<Snippet file="tutorial/ch-05/src/chat.ts" region="listeners" title="src/chat.ts" />
+
+Then a type for the handle that `agent.run` returns, and a variable for the run that is working:
 
 <Snippet file="tutorial/ch-05/src/chat.ts" region="current" title="src/chat.ts" />
 
@@ -101,9 +105,9 @@ Then a function that waits for a run and resumes it as often as needed:
 
 A turn can now be several runs: the first run, then one resumed run for each answer. So the loop no longer awaits `agent.run`. It gives the handle to `finishTurn`.
 
-The lines that read `outcome` go away, because `report` does that work now. `/rewind` changes too:
+The lines that read `outcome` go away, because `report` does that work now. The options of `agent.run` become one line that uses the constant `listeners`. `/rewind` changes too:
 
-<Diff from="tutorial/ch-04/src/chat.ts" to="tutorial/ch-05/src/chat.ts" title="src/chat.ts" context={2} hunks={[5, 6]} />
+<Diff from="tutorial/ch-04/src/chat.ts" to="tutorial/ch-05/src/chat.ts" title="src/chat.ts" context={2} hunks={[5]} />
 
 Because a turn can have several runs, the session history can have several records for one turn. `/rewind` must not land on a run that paused in the middle of a turn, so it looks for the last completed one.
 
@@ -127,6 +131,8 @@ If you close the program while a question is open, the session stays paused. Han
 
 The fourth argument passes the model again. The model is a `runtime()` resource, and such values are not saved with a session, so every call that starts or continues a run brings its own. Without it, `agent.resume` throws `MissingRuntimeSlotError`. `handle.resume` needs nothing: it reuses the model of the `agent.run` call that made the handle.
 
+The same is true for `listeners`. They are not saved with a session, so the program passes them again. Without them the resumed run still works, but it prints no `[tool]` line.
+
 A session that is paused on an open question accepts only an answer. A new `agent.run` on it fails with `SessionPendingInterruptError`. That is why the program asks the open question before it lets you type.
 
 ## Step 4: Stop a turn with Ctrl+C
@@ -145,6 +151,8 @@ A stop is not an error. The run ends with `signal: null`, and the first check in
 | During a model call that uses `ctx.signal` | The step that was cut. It runs again from its start. |
 
 In both cases the session is saved as paused, with your question in it. This pause has no open question, so the next `agent.run` is accepted. Your next message is added, and the turn continues.
+
+One case is not covered. If the stop arrives after `think` asked for tools and before `action` ran them, those tool calls stay open: your next message comes after them, and no step answers them. Type `/rewind` then. It goes back to the end of the turn before.
 
 `src/main.ts` already has its part from step 2. Its `onCancel` stores the handler of the chat loop in the variable `cancel`, and the `SIGINT` handler calls it on Ctrl+C. When no turn is running, the handler returns `false`, and Ctrl+C ends the program.
 
@@ -166,7 +174,7 @@ The program is closed while the question is open, then started again:
 
 <Output file="tutorial/ch-05/test/reopen.out.txt" title="Close and continue" />
 
-The second part shows no `[tool]` line. The run resumed by `agent.resume` does not receive `listeners` yet, so the tool call is not printed. The edit still happened, as `[changed]` shows.
+The second part shows the `[tool]` line too, because `agent.resume` got the same listeners as `agent.run`.
 
 And Ctrl+C during a model call:
 

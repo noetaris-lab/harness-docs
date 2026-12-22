@@ -17,7 +17,7 @@ In this chapter you build the first version of the coding agent: a chat program 
 ```mermaid
 flowchart TD
   T[Terminal: main.ts] -->|one line| C[chat.ts]
-  C -->|"agent.run(messages, { model })"| A[agent.ts: step think]
+  C -->|"agent.run({ messages }, { model })"| A[agent.ts: step think]
   A -->|"invoke(messages, { system })"| M[Model]
   M -->|answer| A
   A -->|"{ state, signal }"| C
@@ -46,6 +46,8 @@ Then create `tsconfig.json` in the project folder:
 
 `tsx` runs the code without this file. Your editor and `tsc` need it: the files of this tutorial import each other with the `.ts` extension, and the editor reports that as an error without these settings. The folder `test` in `include` does not exist yet. Chapter 11 adds it.
 
+The setup commands also added a script named `typecheck`. `pnpm typecheck` runs `tsc --noEmit`: it checks the types of the whole project and writes no files. `tsx` does not check types, so run it after each chapter.
+
 ## Step 2: Choose the model from the environment
 
 Create `src/pick-model.ts`. It is the helper from [Your first agent](../../getting-started/first-agent/):
@@ -53,6 +55,8 @@ Create `src/pick-model.ts`. It is the helper from [Your first agent](../../getti
 <Snippet file="tutorial/ch-01/src/pick-model.ts" title="src/pick-model.ts" />
 
 The agent will never name a provider. This file is the only place that does.
+
+Your editor and `pnpm typecheck` report "cannot find module" for the adapters that you did not install. The program still runs, because it imports only the adapter you ask for. Delete the cases you do not use, and `pnpm typecheck` is clean.
 
 ## Step 3: Write the agent
 
@@ -81,6 +85,8 @@ Read it in three parts:
 3. **Loop.** One step, `think`. Its `run` function calls the model and returns the answer as an update to the state. Its `route` function returns the signal `answer`, and `.on('answer').end()` ends the run on that signal.
 
 The system prompt goes in the `system` option of `invoke`, not in `messages`. Each adapter sends it in the place its provider expects.
+
+The step also passes `ctx.signal`, which is not in your `Ctx`. The harness adds a few things to `ctx` by itself, and this is one of them: an `AbortSignal` that aborts when the run [is stopped](../../concepts/cancellation/). Pass it to every model call, and chapter 5 can then stop a turn with Ctrl+C. It is not the signal that `route` returns: that one is a plain name.
 
 Last, turn the harness into an agent:
 

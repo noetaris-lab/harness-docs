@@ -6,6 +6,7 @@ Allow edit_file {"path":"src/cart.ts","old_text":"sum += item.price;","new_text"
 
 [session] continuing session session-1 (paused)
 Allow edit_file {"path":"src/cart.ts","old_text":"sum += item.price;","new_text":"sum += item.price * item.quantity;"}? [y/n] y
+[tool] edit_file {"path":"src/cart.ts","old_text":"sum += item.price;","new_text":"sum += item.price * item.quantity;"}
 
 Fixed.
 

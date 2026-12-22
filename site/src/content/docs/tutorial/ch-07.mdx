@@ -80,9 +80,9 @@ Change the type of the `messages` field to `ChatMessage[]`. Add the image store 
 
 This is the whole idea in two lines. `state.messages` is what the store saves. `messages` is what the model gets. They are no longer the same value.
 
-Two changes are left. The tool results in `action` get the new type, and the agent gets its image store when you create it:
+Three changes are left. The tool results in `action` and the helper `answerOpenCalls` get the new type, and the agent gets its image store when you create it:
 
-<Diff from="tutorial/ch-06/src/agent.ts" to="tutorial/ch-07/src/agent.ts" title="src/agent.ts" hunks={[6, 7]} />
+<Diff from="tutorial/ch-06/src/agent.ts" to="tutorial/ch-07/src/agent.ts" title="src/agent.ts" hunks={[6, 7, 8]} />
 
 ## Step 4: Attach images in the chat loop
 
@@ -90,11 +90,10 @@ Add a small parser to `src/images.ts`. It finds words like `@shots/bug.png`:
 
 <Snippet file="tutorial/ch-07/src/images.ts" region="attachments" title="src/images.ts" />
 
-`src/chat.ts` changes in four places:
+`src/chat.ts` changes in three places:
 
-- The imports. `Message` goes, `ChatMessage` and two functions come.
+- The imports. `ChatMessage` and two functions come.
 - An image store, `images`, is created next to the agent.
-- `report` reads the messages as `ChatMessage[]`.
 - In the loop, the message is built before the turn starts, and `agent.run` sends it in place of the plain text message.
 
 <Diff from="tutorial/ch-06/src/chat.ts" to="tutorial/ch-07/src/chat.ts" title="src/chat.ts" />
@@ -106,6 +105,8 @@ When a picture cannot be saved, for example because the path is wrong, the loop 
 You need a model that can read images and call tools. Small local models often do only one of the two. This one does both:
 
 <Snippet file="tutorial/ch-07/commands.sh" region="start" title="" />
+
+The first command downloads the model. It is a large download, about 6.6 GB.
 
 With a cloud provider, use any current model that accepts image input.
 
